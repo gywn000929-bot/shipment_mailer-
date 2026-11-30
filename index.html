@@ -13,7 +13,7 @@
 <script src="js/run.js?v=22" defer></script>
 <script src="js/mailtext.js?v=4" defer></script>
 <script src="js/internal.js?v=1" defer></script>
-<script src="js/order.js?v=2" defer></script>
+<script src="js/order.js?v=3" defer></script>
 <script src="js/ui.js?v=27" defer></script>
 <style>
 @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css");
@@ -188,7 +188,7 @@ a.btn{display:inline-block;border-radius:10px;padding:6px 10px;font-size:13px;ba
  <input type="file" id="ordList" accept=".xlsx,.xls" hidden><input type="file" id="ordErp" accept=".xlsx,.xls" multiple hidden>
  <div class="btns"><button class="pri big" id="btnOrd">점검하기 ▶</button><label class="hint" style="align-self:center;margin:0"><input type="checkbox" id="ordOnlyShort" checked> 부족 품목만 보기</label></div>
  <div id="ordOut"></div>
- <div class="hint">두 파일을 넣으면 바로 점검합니다. 품목(공장+M코드)마다 달별 필요량(ETD 월) · 기발주(ERP 납기월) · 재고를 맞춰 모자라는 달에 <b>추가 발주</b> 수량을 추천합니다. 결과 아래 메일 목록에 업체로 보낼 <b>발주 잔량 일정 확인 메일</b>도 만들어집니다. ERP가 없는 PC에서도 됩니다.</div>
+ <div class="hint">두 파일을 넣으면 바로 점검합니다. 품목(공장+M코드)마다 달별 필요량(ETD 월) · 기발주(ERP 납기월 — 엑셀에 있는 납기 달이 모두 열로 나옵니다) · 재고를 맞춰 모자라는 달에 <b>추가 발주</b> 수량을 추천합니다. 결과 아래 메일 목록에 업체로 보낼 <b>발주 잔량 일정 확인 메일</b>도 만들어집니다. ERP가 없는 PC에서도 됩니다.</div>
 </section>
 <section class="card full" id="intCard" data-modes="int"><h2><span class="step">2</span> 계장님께 보낼 메일</h2>
  <div class="drop big" id="dropInt"><b>주간 리스트 엑셀</b>을 여기에 끌어다 놓거나 클릭<small id="intName">아직 없음</small></div>

@@ -80,9 +80,14 @@ function ordCompute(list, erp) {
   const makers = new Set(vends.flatMap((n) => CONFIG.vendors[n].makers));
   const erpCodes = new Set(erp.map((e) => e.cd));
   const rows = list.filter((r) => erpCodes.has(r.cd) || makers.has(r.maker.toUpperCase()));
-  // 달: 리스트 ETD 월(필요가 있는 달) / ERP 납기월. 첫 달 이전 납기(밀린 것)는 첫 달 공급으로, 마지막 달 이후는 "이후"로 따로 보여 준다
-  const months = uniq(list.etdHeads.map((x) => monthKey(x.d))).sort();
-  const first = months[0], last = months[months.length - 1];
+  // 달: 리스트 ETD 월 + ERP 납기일자 월을 모두 펼친다(11월·12월·1월 납기가 있으면 세 달 다). 사이에 빈 달도 채운다.
+  // 시작 = 이번 달과 첫 ETD 달 중 빠른 달. 그보다 앞선 납기(밀린 것)는 시작 달 공급으로 본다. 오타 방지로 시작부터 24개월까지만 펼치고 그 뒤는 "이후"로
+  const nextMonth = (k) => { const y = +k.slice(0, 4), m = +k.slice(5); return m === 12 ? `${y + 1}-01` : `${y}-${pad2(m + 1)}`; };
+  const etdMs = list.etdHeads.map((x) => monthKey(x.d)), dueMs = erp.filter((e) => e.due).map((e) => monthKey(e.due));
+  const first = [monthKey(new Date()), ...etdMs].sort()[0];
+  let cap = first; for (let i = 0; i < 23; i++) cap = nextMonth(cap);
+  const last = [...etdMs, ...dueMs, first].filter((k) => k <= cap).sort().pop();
+  const months = []; for (let k = first; k <= last; k = nextMonth(k)) months.push(k);
   // 포장단위: 그 품목의 발주수량들의 최대공약수(발주 2건 이상) → 같은 계열(품명 첫 낱말: UL3271, AVSS, MG6…)의 최대공약수 → 1(올림 없음)
   const fam = (name) => (clean(name).toUpperCase().match(/^[A-Z]+\d{0,3}/) || [""])[0];
   const ordQ = new Map(), famG = new Map(), nameOf = new Map();
@@ -139,14 +144,14 @@ function renderOrder() {
   const box = $("ordOut"); if (!ORD) { box.innerHTML = ""; return; }
   const onlyShort = $("ordOnlyShort").checked, ms = ORD.months;
   const rows = ORD.rows.filter((r) => !onlyShort || ms.some((m) => r.sugg[m] || ordQty(r, m)));
-  const tot = (m) => ORD.rows.reduce((a, r) => a + toNum(ordQty(r, m)), 0);
+  const tot = (m) => ORD.rows.reduce((a, r) => a + toNum(ordQty(r, m)), 0), hasLater = ORD.rows.some((r) => r.later);
   box.innerHTML = `<div class="ordSum">${ms.map((m) => `<span><b>${monthLabel(m)}</b> 추가 발주 ${ORD.rows.filter((r) => ordQty(r, m) > 0).length}품목 · ${fmtNum(tot(m)) || 0}</span>`).join("")}
      <button class="ok" id="ordDl">📥 점검표·발주 목록 엑셀 받기</button></div>
-   <div class="ordWrap"><table class="ordTbl"><thead><tr><th rowspan="2">Fac</th><th rowspan="2">ITEM CD</th><th rowspan="2">ITEM NM</th><th rowspan="2">재고</th>${ms.map((m) => `<th colspan="3">${monthLabel(m)}</th>`).join("")}<th rowspan="2">이후 납기</th><th rowspan="2">B-R</th><th rowspan="2">단위</th></tr>
+   <div class="ordWrap"><table class="ordTbl"><thead><tr><th rowspan="2">Fac</th><th rowspan="2">ITEM CD</th><th rowspan="2">ITEM NM</th><th rowspan="2">재고</th>${ms.map((m) => `<th colspan="3">${monthLabel(m)}</th>`).join("")}${hasLater ? '<th rowspan="2">이후 납기</th>' : ""}<th rowspan="2">B-R</th><th rowspan="2">단위</th></tr>
      <tr>${ms.map(() => "<th>필요</th><th>기발주</th><th class='sg'>추가 발주</th>").join("")}</tr></thead><tbody>
      ${rows.map((r) => `<tr class="${ms.some((m) => r.short[m]) ? "short" : ""}"><td>${esc(r.fac)}</td><td>${esc(r.cd)}</td><td class="nm">${esc(r.name)}</td><td class="n">${fmtNum(r.stock)}</td>
        ${ms.map((m) => `<td class="n">${fmtNum(r.need[m])}</td><td class="n">${fmtNum(r.sup[m])}</td><td class="sg"><input type="text" inputmode="numeric" data-k="${esc(r.fac + "|" + r.cd + "|" + m)}" value="${ordQty(r, m) ? fmtNum(ordQty(r, m)) : ""}" placeholder="${r.short[m] ? "부족 " + fmtNum(r.short[m]) : ""}"></td>`).join("")}
-       <td class="n">${fmtNum(r.later)}</td><td class="n ${r.br < 0 ? "neg" : ""}">${r.br ? r.br.toLocaleString("en-US") : ""}</td><td class="n mut">${fmtNum(r.unit)}</td></tr>`).join("") || `<tr><td colspan="${7 + ms.length * 3}" class="hint">부족한 품목이 없습니다. "부족 품목만" 체크를 끄면 전체가 보입니다.</td></tr>`}
+       ${hasLater ? `<td class="n">${fmtNum(r.later)}</td>` : ""}<td class="n ${r.br < 0 ? "neg" : ""}">${r.br ? r.br.toLocaleString("en-US") : ""}</td><td class="n mut">${fmtNum(r.unit)}</td></tr>`).join("") || `<tr><td colspan="${6 + (hasLater ? 1 : 0) + ms.length * 3}" class="hint">부족한 품목이 없습니다. "부족 품목만" 체크를 끄면 전체가 보입니다.</td></tr>`}
    </tbody></table></div>
    <div class="hint">추가 발주 = 재고 + 그달까지의 기발주로 그달까지의 필요량이 모자라는 만큼을 포장단위(지난 발주수량들의 최대공약수)로 올린 값입니다. 칸을 고치면 엑셀에도 고친 값이 들어갑니다. 빨간 줄 = 부족이 있는 품목.</div>`;
   $("ordDl").onclick = ordDownload;
