@@ -156,6 +156,8 @@ python make_drafts.py --ship sample/ship_sample.xlsx --air sample/air_sample.xls
 ### 주간 리스트 만들기 (`list.html`, `js/build.js`)
 받은 파일을 그대로 넣으면 `선박 및 에어리스트` 엑셀을 만든다. 엑셀 매크로 `선박리스트_만들기`와 같은 규칙이며, 실제 한 주 치 파일로 완성본과 대조했다(선박 822줄 × 16열 일치).
 - 선박: 요청 파일의 `SUMMARY*` 시트에서 ITEM NM 바로 뒤 열들이 ETD 수량(F2처럼 머리글에 날짜가 없으면 시트 이름의 ETD 날짜 사용). SUM이 0인 줄은 제외
+- 받은 그대로(가공 안 한) 요청 파일도 그대로 넣으면 된다: Fac 열이 없으면 공장은 파일 이름(`…_F1.xlsx`, `F5_VSE_LIST…`)에서, ETD 하나에 1st·2nd… 여러 칸이면 더해서 한 칸으로, TOTAL 열과 `INV` 칸이 붙은 지난 ETD(F5 파일의 20 NOV·27 NOV 등)는 뺀다. 품목코드 `m010-…`/`MO50-…` 표기는 `M010-…`/`M050-…`로 고친다. 파일 이름에 공장이 없으면 "자리" 칸에서 고른다.
+- 12월 1주 받은 파일(F1·F2·F5) 그대로 대조: 품목별 ETD 합이 각 파일 TOTAL 열 합과 일치(F1 11,048,825 · F2 48,120,297), 선박 1,003줄
 - BALANCE/STOCK: `F1 Bal`, `F2 JST Bal`, `F2 Sto` 같은 이름의 시트(또는 파일 이름)에서 품목 코드로 조회. MAKER가 JST이고 비어 있으면 JST 시트에서 다시 조회
 - BALANCE 1 = BALANCE + STOCK, B-R = BALANCE 1 − SUM
 - 거래처: 예외표의 M코드가 같고 품목명이 예외 품목명으로 시작 → 품목명이 예외 품목명과 같음 → MAKER별 기본 거래처

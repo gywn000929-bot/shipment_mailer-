@@ -1,7 +1,9 @@
 /* 주간 리스트 만들기: 받은 요청 파일(F1·F2·F5 선박, 에어 리포트) + 전산 Balance/Stock + 거래처 표
    → "선박 및 에어리스트" 엑셀. (엑셀 매크로 "선박리스트_만들기"와 같은 규칙)
    규칙
-   - 선박: 각 요청 파일의 SUMMARY 시트에서 ITEM NM 바로 뒤 열들이 ETD 수량. SUM=ETD 합, SUM이 0인 줄은 뺀다.
+   - 선박: 각 요청 파일의 SUMMARY 시트에서 ITEM NM 뒤의 "ETD …" 열들이 ETD 수량. SUM=ETD 합, SUM이 0인 줄은 뺀다.
+     받은 그대로의 파일(Fac 열 없음, ETD 하나에 1st·2nd… 여러 칸)도 그대로 읽는다: 공장은 파일 이름(_F1, F5_…), 1st·2nd…는 더하고,
+     INV 칸이 붙은 지난 ETD(F5)와 TOTAL 열은 뺀다.
    - BALANCE/STOCK: 공장별 시트에서 품목 코드로 찾는다. MAKER가 JST이고 값이 비어 있으면 JST 시트에서 다시 찾는다.
    - BALANCE 1 = BALANCE + STOCK, B-R = BALANCE 1 - SUM (에어는 B-R = BALANCE 1 - 요청 수량)
    - 거래처: 1. 예외표에서 M코드가 같고 품목명이 예외 품목명으로 시작 2. 품목명이 예외 품목명과 같음 3. MAKER별 기본 거래처
@@ -35,7 +37,7 @@ function readInputs(fileName, wb) {
     const rows = sheetRows(wb, sn); if (!rows.length) continue;
     const base = { file: fileName, sheet: sn, rows, sheetNames: wb.SheetNames, ws: wb.Sheets[sn], styled: !!wb.__styled };
     if (headerRowOf(rows, ["매입업체", "MAKER"], 3) >= 0) { out.push({ ...base, kind: "vendor" }); continue; }
-    if (/^SUMMARY/i.test(sn.trim()) && headerRowOf(rows, ["ITEMCD"]) >= 0) { let facs = []; try { facs = parseSea(base).facs; } catch (e) { console.warn(e); } out.push({ ...base, kind: "sea", facs }); continue; }
+    if (/^SUMMARY/i.test(sn.trim()) && headerRowOf(rows, ["ITEMCD"]) >= 0) { let facs = [], noFac = false; try { const p = parseSea(base); facs = p.facs; noFac = p.noFac; } catch (e) { console.warn(e); } out.push({ ...base, kind: "sea", facs, noFac }); continue; }
     if (headerRowOf(rows, ["ITEMCD", "PARTNAME", "PURCHASEREQUEST"]) >= 0) { out.push({ ...base, kind: "air" }); continue; }
     const hb = headerRowOf(rows, ["거래처품목코드", "미납수량합계"], 5);
     if (hb >= 0) {   // 전산에서 받은 미납수량 합계 원본: 수주처 칸(F1/F2/F5)으로 공장을 알고, JST 여부는 파일 이름으로
@@ -183,22 +185,44 @@ function afterAdd() {
 
 // ---------------------------------------------------------------- 선박 요청 파일 읽기
 const etdKey = (s) => { const m = clean(s).toUpperCase().match(/(\d{1,2})[\s\-]*([A-Z]{3})/); return m ? `${+m[1]}-${m[2]}` : ""; };   // "ETD 04-DEC-26", "ETD 4 DEC" → "4-DEC"
+const facOfFile = (name) => { const m = clean(name).toUpperCase().match(/(?:^|[^A-Z0-9])F([125])(?![0-9])/); return m ? "F" + m[1] : ""; };   // "..._F1.xlsx", "F5_VSE_LIST..."
+const ordinal = (v) => /^\d+\s*(ST|ND|RD|TH)$/.test(nsp(v));   // 1st, 2nd … (한 ETD 안의 나눈 칸)
 function parseSea(inp) {
   const rows = inp.rows, h = headerRowOf(rows, ["ITEMCD"]);
-  const hd = rows[h].map(nsp), cCd = hd.indexOf("ITEMCD"), cFac = cCd - 1;
+  const hd = rows[h].map(nsp), cCd = hd.indexOf("ITEMCD");
   const cMk = hd.indexOf("MAKER"), cNm = hd.findIndex((c) => c === "ITEMNM");
   if (cMk < 0 || cNm < 0) throw new Error(`${inp.file}: SUMMARY 시트에서 MAKER / ITEM NM 열을 찾지 못했습니다`);
-  let names = [];
-  for (let c = cNm + 1; c < hd.length && hd[c].startsWith("ETD"); c++) names.push(clean(rows[h][c]));
-  if (!names.length) names = inp.sheetNames.filter((s) => /ETD\s*\d/i.test(s)).map((s) => "ETD " + (s.toUpperCase().match(/\d{1,2}[\s\-]*[A-Z]{3}(?:[\s\-]*\d{2})?/) || [""])[0].trim());   // F2처럼 머리글에 날짜가 없으면 시트 이름에서
+  // 가공한 파일: ITEM CD 왼쪽 칸이 Fac(F1/F2/F5). 받은 그대로(가공 안 한) 파일: 그 칸이 NO → 공장은 파일 이름에서
+  const cFac = cCd - 1, rowFac = cFac >= 0 && (hd[cFac] === "FAC" || rows.slice(h + 1, h + 40).some((r) => /^F\d$/.test(nsp((r || [])[cFac]))));
+  const fileFac = rowFac ? "" : inp.fac || facOfFile(inp.file);
+  // ETD 열 묶기: 머리글(또는 그 위·아래 줄)에 "ETD …"가 있는 칸부터, 다음 ETD/TOTAL 전까지 1st·2nd… 칸은 같은 ETD로 더한다.
+  // "INV …" 칸이 붙은 ETD(F5 파일의 지난 ETD 20 NOV 등)는 이미 나간 것이라 뺀다.
+  const up = rows[h - 1] || [], dn = rows[h + 1] || [];
+  const groups = []; let cur = null;
+  const width = Math.max(hd.length, up.length, dn.length);
+  for (let c = cNm + 1; c < width; c++) {
+    const labs = [up[c], rows[h][c]].map(clean).filter(Boolean), lab = labs.find((v) => /^ETD\s*\d/i.test(v));
+    if (lab) { cur = { name: lab.replace(/\s+/g, " ").trim(), cols: [c], past: false }; groups.push(cur); continue; }
+    const other = labs.find((v) => !ordinal(v));
+    if (other) { if (cur && /^INV/i.test(nsp(other))) cur.past = true; if (/^(TOTAL|SUM|합계)/i.test(nsp(other)) || !cur || !/^(INV|DIFF|REMARK)/i.test(nsp(other))) cur = null; continue; }
+    if (cur && (ordinal(rows[h][c]) || ordinal(dn[c]))) cur.cols.push(c);
+  }
+  let use = groups.filter((g) => !g.past);
+  let names = use.map((g) => g.name);
+  if (!names.length) {   // F2(가공본)처럼 머리글에 날짜가 없으면 시트 이름에서, 열은 ITEM NM 바로 뒤부터
+    names = inp.sheetNames.filter((s) => /ETD\s*\d/i.test(s)).map((s) => "ETD " + (s.toUpperCase().match(/\d{1,2}[\s\-]*[A-Z]{3}(?:[\s\-]*\d{2})?/) || [""])[0].trim());
+    use = names.map((n, k) => ({ name: n, cols: [cNm + 1 + k] }));
+  }
   if (!names.length) throw new Error(`${inp.file}: ETD 열을 알아내지 못했습니다`);
+  const past = groups.filter((g) => g.past).map((g) => g.name);
   const data = [];
   for (let i = h + 1; i < rows.length; i++) {
-    const r = rows[i] || [], fac = nsp(r[cFac]);
-    if (!/^F\d$/.test(fac) || !clean(r[cCd])) continue;
-    data.push({ fac, cd: clean(r[cCd]), maker: clean(r[cMk]), nm: clean(r[cNm]), q: names.map((_, k) => toNum(r[cNm + 1 + k])) });
+    const r = rows[i] || [], fac = rowFac ? nsp(r[cFac]) : fileFac;
+    let cd = clean(r[cCd]); if (!rowFac) cd = cd.toUpperCase().replace(/^([MS])O(\d)/, "$10$2");   // 받은 파일의 "m010-…", "MO50-…"(영문 O) 표기
+    if (!/^F\d$/.test(fac) || !cd || (!rowFac && !isCode(cd))) continue;
+    data.push({ fac, cd, maker: clean(r[cMk]), nm: clean(r[cNm]), q: use.map((g) => g.cols.reduce((a, col) => a + toNum(r[col]), 0)) });
   }
-  return { names, data, facs: uniq(data.map((d) => d.fac)) };
+  return { names, data, facs: uniq(data.map((d) => d.fac)), past, raw: !rowFac, noFac: !rowFac && !facOfFile(inp.file) };
 }
 
 // ---------------------------------------------------------------- Balance / Stock / 거래처 표
@@ -218,7 +242,9 @@ const rowSort = (a, b) => cmpStr(a.fac, b.fac) || cmpStr(xlSortKey(a.maker), xlS
 // ---------------------------------------------------------------- 만들기
 function buildLists() {
   const notes = [], I = BUILD.inputs;
-  const seas = I.filter((x) => x.kind === "sea").map(parseSea);
+  const seaIns = I.filter((x) => x.kind === "sea"), noFac = seaIns.filter((x) => x.noFac && !x.fac);
+  if (noFac.length) throw new Error(`${noFac.map((x) => x.file).join(", ")}: 어느 공장(F1·F2·F5) 파일인지 몰라요. 위 표의 "자리" 칸에서 골라 주세요.`);
+  const seas = seaIns.map(parseSea);
   const airIns = I.filter((x) => x.kind === "air");
   if (!seas.length && !airIns.length) throw new Error("선박 요청 파일(F1·F2·F5)이나 에어 리포트를 넣어 주세요.");
   const vt = I.find((x) => x.kind === "vendor") || currentVendorTable();   // 넣은 표 → 이 PC에 기억한 새 표 → 내장 표
@@ -234,11 +260,14 @@ function buildLists() {
   let etd = [], ship = [];
   if (seas.length) {
     const hasYear = (s) => (s.names.every((n) => /\d{2}\s*$/.test(n.replace(/^ETD\s*\d+/i, ""))) ? 1 : 0);
-    const master = seas.slice().sort((a, b) => b.names.length - a.names.length || hasYear(b) - hasYear(a))[0];
+    const master = seas.slice().sort((a, b) => hasYear(b) - hasYear(a) || b.names.length - a.names.length)[0];
     etd = master.names.slice();
     const pos = Object.fromEntries(etd.map((n, i) => [etdKey(n), i]));
     for (const s of seas) {
-      const idx = s.names.map((n) => pos[etdKey(n)]);
+      let idx = s.names.map((n) => pos[etdKey(n)]);
+      if (s.past && s.past.length) notes.push(`${s.facs.join(",")} 요청 파일의 지난 ETD(${s.past.join(", ")})는 이미 나간 것이라 뺐습니다.`);
+      const miss = s.names.filter((n, k) => idx[k] == null);
+      if (miss.length && miss.length < s.names.length) { notes.push(`${s.facs.join(",")} 요청 파일의 ETD ${miss.join(", ")}는 다른 공장 파일에 없는 날짜라 뺐습니다. 날짜를 확인하세요.`); idx = idx.map((x) => (x == null ? Infinity : x)); }
       if (idx.some((x) => x == null)) notes.push(`${s.facs.join(",")} 요청 파일의 ETD(${s.names.join(", ")}) 중 기준 날짜(${etd.join(", ")})에 없는 것이 있어 순서대로 맞췄습니다. 날짜를 확인하세요.`);
       for (const d of s.data) {
         const q = etd.map(() => 0); d.q.forEach((v, k) => { const p = idx[k] == null ? k : idx[k]; if (p < q.length) q[p] += v; });
@@ -336,6 +365,7 @@ function renderBuild() {
   const I = BUILD.inputs, saved = currentVendorTable();
   $("bdList").innerHTML = I.length ? "<tr><th>파일</th><th>시트</th><th>종류</th><th>자리</th></tr>" + I.map((x, i) => `<tr><td>${esc(x.file)}</td><td>${esc(x.sheet)}</td><td>${KIND_KO[x.kind]}</td><td>${x.kind === "bal"
     ? `<select data-b="${i}"><option value="">(골라 주세요)</option>${SLOTS.map((s) => `<option ${s === x.slot ? "selected" : ""}>${s}</option>`).join("")}</select>`
+    : x.kind === "sea" && x.noFac ? `<select data-f="${i}"><option value="">(공장을 골라 주세요)</option>${["F1", "F2", "F5"].map((f) => `<option ${f === x.fac ? "selected" : ""}>${f}</option>`).join("")}</select>`
     : x.kind === "sea" ? esc((x.facs || []).join(", ")) : ""}</td></tr>`).join("") : "";
   const has = (k) => I.some((x) => x.kind === k), slots = I.filter((x) => x.kind === "bal" && x.slot).map((x) => x.slot);
   const chip = (ok, t) => `<span class="chip ${ok ? "on" : ""}">${ok ? "✔" : "·"} ${t}</span>`;
@@ -360,7 +390,10 @@ function bindBuild() {
     pb.addEventListener("paste", (e) => { const d = e.clipboardData; if (!d) return; e.preventDefault(); addPasted(d.getData("text/html"), d.getData("text/plain")); pb.value = ""; });
     $("btnPaste").onclick = () => { addPasted("", pb.value); pb.value = ""; };
   }
-  $("bdList").addEventListener("change", (e) => { const t = e.target; if (t.dataset.b == null) return; BUILD.inputs[+t.dataset.b].slot = t.value; BUILD.out = null; renderBuild(); });
+  $("bdList").addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.dataset.f != null) { const x = BUILD.inputs[+t.dataset.f]; x.fac = t.value; try { x.facs = parseSea(x).facs; } catch (er) { x.facs = []; } BUILD.out = null; renderBuild(); return; }
+    if (t.dataset.b == null) return; BUILD.inputs[+t.dataset.b].slot = t.value; BUILD.out = null; renderBuild(); });
   $("btnBuildClear").onclick = () => { BUILD.inputs = []; BUILD.out = null; $("bdFiles").value = ""; $("bdName").textContent = "아직 없음"; $("dropBuild").classList.remove("has"); renderBuild(); };
   $("btnBuild").onclick = () => { try { buildLists(); } catch (e) { console.error(e); toast(String(e.message || e)); BUILD.out = null; } renderBuild(); };
   $("btnBuildDl").onclick = () => download(new Blob([listBytes()]), listFileName());
