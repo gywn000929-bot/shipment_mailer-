@@ -310,7 +310,13 @@ function buildLists() {
   air.sort(rowSort);
   const noVendor = uniq([...ship, ...air].filter((r) => !r.vendor).map((r) => r.maker || "(MAKER 없음)"));
   if (vt && noVendor.length) notes.push(`거래처를 못 붙인 MAKER: ${noVendor.join(", ")} → 거래처 표에 MAKER를 추가하세요.`);
-  BUILD.out = { etd, ship, air, notes, vt, tbl };
+  // 그 주 부족 경고: 같은 공장·품목의 첫 ETD 선박 수량 + 에어 요청 수량 > BALANCE (Balance 파일이 들어온 공장만)
+  const need = new Map();
+  const add = (r, k, v) => { if (!v) return; const key = `${r.fac}|${r.cd}`; const x = need.get(key) || { fac: r.fac, cd: r.cd, maker: r.maker, nm: r.nm, vendor: r.vendor, bal: r.bal, ship: 0, air: 0 }; x[k] += v; if (x.bal == null) x.bal = r.bal; need.set(key, x); };
+  for (const r of ship) add(r, "ship", r.q[0] || 0);
+  for (const r of air) add(r, "air", r.req || 0);
+  const short = [...need.values()].filter((x) => x.ship > 0 && x.air > 0 && tbl[`${x.fac} Bal`] && (x.bal || 0) < x.ship + x.air).sort(rowSort);
+  BUILD.out = { etd, ship, air, notes, vt, tbl, short };
   return BUILD.out;
 }
 
@@ -379,6 +385,9 @@ function renderBuild() {
     const byFac = (rows) => ["F1", "F2", "F5"].map((f) => `${f} ${rows.filter((r) => r.fac === f).length}`).join(" · ");
     $("bdSummary").innerHTML = `<div><span class="ok">✅ 리스트를 만들었습니다.</span> 선박 <b>${o.ship.length}</b>줄 (${byFac(o.ship)})${o.etd.length ? ` · ETD ${o.etd.length}개 (${esc(o.etd[0].replace(/^ETD\s*/i, ""))} ~)` : ""} / 에어 <b>${o.air.length}</b>줄</div>`
       + o.notes.map((n) => `<div class="warn">⚠ ${esc(n)}</div>`).join("")
+      + (o.short && o.short.length ? `<div class="warn" style="margin-top:6px">⚠ <b>이번 주 BALANCE 부족 ${o.short.length}건</b> (${esc((o.etd[0] || "첫 ETD").replace(/^ETD\s*/i, ""))} 선박 + 에어 수량이 BALANCE보다 많음)</div>`
+        + `<table><tr><th>FAC</th><th>ITEM CD</th><th>MAKER</th><th>품목명</th><th>업체</th><th>선박</th><th>에어</th><th>합계</th><th>BALANCE</th><th>모자람</th></tr>`
+        + o.short.map((x) => `<tr><td>${x.fac}</td><td>${esc(x.cd)}</td><td>${esc(x.maker)}</td><td>${esc(x.nm)}</td><td>${esc(x.vendor || "")}</td><td>${x.ship.toLocaleString()}</td><td>${x.air.toLocaleString()}</td><td>${(x.ship + x.air).toLocaleString()}</td><td>${(x.bal || 0).toLocaleString()}</td><td class="warn"><b>${(x.ship + x.air - (x.bal || 0)).toLocaleString()}</b></td></tr>`).join("") + `</table>` : "")
       + `<div class="hint">B-R이 음수(부족)인 품목: 선박 ${o.ship.filter((r) => r.br < 0).length}줄 / 에어 ${o.air.filter((r) => r.br < 0).length}줄 · BALANCE를 못 찾은 품목: 선박 ${o.ship.filter((r) => r.bal == null).length}줄</div>`;
   }
 }
