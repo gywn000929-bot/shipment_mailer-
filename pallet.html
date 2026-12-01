@@ -1,0 +1,32 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>파렛트 수량 취합</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="css/base.css?v=2">
+<script src="js/core.js?v=15" defer></script>
+<script src="js/pallet.js?v=1" defer></script>
+</head><body>
+<header><h1>🧱 주간 파렛트 수량 취합</h1><span class="hint">업체 회신의 파렛트 수를 적으면 양식 시트와 계장님께 보낼 메일 본문이 나옵니다</span><span class="sp"></span>
+<a class="btn" href="guide.html#pallet" target="_blank" rel="noopener">📖 사용 안내</a><a class="btn" data-nav href="ket.html">📦 KET 대기건</a><a class="btn" data-nav href="index.html">📮 메일 작성기</a></header>
+<main>
+<div class="full"><div class="steps"><span>1. 주 고르기</span><span>2. 업체 회신대로 칸 채우기 (3 · 3B · 8R · 0.5)</span><span>3. 메일 본문 복사 / 엑셀 받기</span></div></div>
+<section class="card full"><h2><span class="step">1</span> 이번 주 파렛트 수량</h2>
+ <div class="row"><label>주 (월요일)</label><input type="date" id="palWeek">
+  <button class="sm" id="btnPalVendors">업체 목록 고치기</button><button class="sm" id="btnPalReset">원래 목록으로</button><button class="sm" id="btnPalClear">이 주 비우기</button>
+  <label class="btn" style="cursor:pointer;font-size:13px">양식 파일에서 이 주 불러오기<input type="file" id="palImp" accept=".xlsx,.xls" hidden></label></div>
+ <div id="palSum" class="box"></div>
+ <div class="gwrap" id="palWrap"><table class="grid" id="palGrid"></table></div>
+ <div class="hint">숫자만 = 파렛트(P/T), 숫자 뒤 B = 박스, R = 롤. 합계는 단위별로 따로 더합니다(양식의 엑셀 합계는 3B·8R을 0으로 세서 틀렸습니다). 적은 내용은 이 PC에 저장됩니다.</div>
+</section>
+<section class="card"><h2><span class="step">2</span> 계장님께 보낼 메일 본문</h2>
+ <div class="row"><label>넣을 업체</label><select id="palWho"><option value="g2">아래 묶음 (남효주 업체)</option><option value="g1">위 묶음 (계장님 업체)</option><option value="all">전체</option></select><button class="pri sm" id="btnPalCopy">📋 본문 복사</button></div>
+ <textarea class="mail" id="palMail" readonly></textarea>
+</section>
+<section class="card"><h2><span class="step">3</span> 엑셀로 받기</h2>
+ <div class="btns"><button class="ok" id="btnPalDl">📥 이번 주 시트만 받기</button>
+  <label class="btn" style="cursor:pointer;padding:10px 14px;font-size:14px">📎 양식 파일에 이번 주 시트 넣어 받기<input type="file" id="palForm" accept=".xlsx" hidden></label></div>
+ <div class="hint">"양식 파일에 넣어 받기"는 「2026년 파렛트 갯수 기입 양식.xlsx」를 고르면 맨 앞에 이번 주 시트(예: 20261130)를 넣은 <b>새 파일</b>을 받습니다. 원본 파일은 바뀌지 않습니다.
+  다른 시트의 색·글꼴 일부가 단순해질 수 있으니, 원본에 시트만 옮기려면 "이번 주 시트만 받기"를 받아 엑셀에서 시트 이동/복사를 쓰세요.</div>
+</section>
+</main><div class="toast" id="toast"></div>
+<script>window.addEventListener("DOMContentLoaded", () => { document.querySelectorAll("a[data-nav]").forEach((a) => { a.href += location.search; }); initPal(); });</script>
+</body></html>
