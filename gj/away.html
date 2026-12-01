@@ -1,0 +1,47 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>부재 인수인계</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="gj.css?v=3"><script src="gj.js?v=3"></script>
+<style>.doc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 26px;max-width:820px}.doc h2{font-size:20px;margin:0 0 4px}.doc h3{font-size:15px;margin:16px 0 6px;border-left:4px solid var(--navy2);padding-left:8px}.doc ul{margin:4px 0;padding-left:20px}.doc li{margin:3px 0}
+@media print{.doc{border:0;padding:0;max-width:none}.top,nav.gn,footer.gf{display:none!important}}</style>
+</head><body>
+<main>
+<section class="card noprint"><h2>부재 인수인계 <small>휴가·외근 때 대신해 줄 분께</small></h2>
+ <p class="lead">기간과 대신할 분을 적으면 그 기간의 요일별 할 일, 회신 대기 업체, 꼭 알아야 할 메모, 쓰는 화면 주소를 한 장으로 만듭니다.</p>
+ <div class="row"><label>기간</label><input type="date" id="from"><span>~</span><input type="date" id="to"><label>대신할 분</label><input type="text" id="who" placeholder="예: 남효주" style="width:120px"></div>
+ <div class="row"><label>연락</label><input type="text" id="call" placeholder="급할 때 연락 방법 (예: 카톡 가능, 오후만 확인)" style="flex:1"></div>
+ <textarea id="extra" rows="3" placeholder="따로 부탁할 일 (예: 12/3 경신 잔량 메일 꼭 보내 주세요)"></textarea>
+ <div class="row"><button class="pri" onclick="print()">🖨 인쇄</button><button id="cp">📋 글로 복사</button></div>
+</section>
+<div class="doc" id="doc"></div>
+</main>
+<script>
+gjHeader("부재 인수인계", "대신할 분께 드리는 한 장");
+const KEY = "gj_away_v1", S = lsG.get(KEY, {});
+const today = new Date(); $g("from").value = S.from || ymdG(addD(mondayG(today), 7)); $g("to").value = S.to || ymdG(addD(mondayG(today), 11));
+["who", "call", "extra"].forEach((id) => { if (S[id]) $g(id).value = S[id]; });
+const SITE = "https://gywn000929-bot.github.io/shipment_mailer-/";
+const TOOLS = { mon: ["월요일 메일", "index.html?who=kim&mode=mon"], wed: ["수요일 메일", "index.html?who=kim&mode=wed"], po: ["주문서 메일", "index.html?who=kim&mode=po"], ket: ["KET 대기건", "ket.html?who=kim"], pal: ["파렛트 수량 취합", "pallet.html?who=kim"], air: ["에어 컨펌 도우미", "https://gywn000929-bot.github.io/air-confirm/"], diff: ["리스트 비교", "gj/diff.html"] };
+function render() {
+  ["from", "to", "who", "call", "extra"].forEach((id) => { S[id] = $g(id).value; }); lsG.set(KEY, S);
+  const a = new Date($g("from").value + "T00:00"), b = new Date($g("to").value + "T00:00"), who = $g("who").value.trim() || "〔대신할 분〕";
+  const days = []; for (let d = new Date(a); d <= b && days.length < 31; d = addD(d, 1)) if (d.getDay() >= 1 && d.getDay() <= 5) days.push(new Date(d));
+  const wkNow = ymdG(mondayG(today)), R = (lsG.get("gj_replies_v1", {})[wkNow] || { rows: [] }).rows.filter((r) => r.s === 0 || r.s === 2 || r.s === 3);
+  const pins = lsG.get("gj_notes_v1", []).filter((n) => n.pin);
+  const used = new Set();
+  let h = `<h2>업무 인수인계 (김민지 계장 부재)</h2><div class="muted">${escG(koFull(a))} ~ ${escG(koFull(b))} · 대신해 주실 분: <b>${escG(who)}</b>${$g("call").value.trim() ? ` · 급할 때: ${escG($g("call").value.trim())}` : ""}</div>`;
+  if ($g("extra").value.trim()) h += `<h3>꼭 부탁드릴 일</h3><ul>${$g("extra").value.split(/\n/).filter((x) => x.trim()).map((x) => `<li><b>${escG(x.trim())}</b></li>`).join("")}</ul>`;
+  h += `<h3>날짜별 할 일</h3>` + (days.length ? days.map((d) => { const [t, items] = GJ_ROUTINE[d.getDay()]; items.forEach((it) => it[1] && used.add(it[1]));
+    return `<div style="margin:8px 0"><b>${escG(koFull(d))}</b> <span class="muted">${escG(t)}</span><ul>${items.map((it) => `<li>${escG(it[0])}${it[1] ? ` <span class="muted">(${escG(TOOLS[it[1]][0])})</span>` : ""}</li>`).join("")}</ul></div>`; }).join("") : `<p class="muted">기간에 평일이 없습니다.</p>`);
+  h += `<h3>메일을 만든 뒤에는</h3><div>📦 전부 받기(ZIP) → 압축 풀기 → .eml 더블클릭 → Outlook에서 받는 사람·첨부 확인 → 보내기 → 화면 목록에서 「Outlook에서 보냈음」 체크. 메일은 <b>${escG(who)}</b> 이름으로 나가도록 메일 작성기의 설정 파일을 바꿔 쓰세요.</div>`;
+  if (R.length) h += `<h3>아직 끝나지 않은 회신 (${escG(weekText(today))})</h3><ul>${R.map((r) => `<li>${escG(r.v)}: ${r.s === 0 ? "회신 대기" : escG(r.no || "출하 불가")}${r.eta ? ` (입고 예정 ${escG(r.eta)})` : ""}</li>`).join("")}</ul>`;
+  if (pins.length) h += `<h3>꼭 알아 둘 업체 메모</h3><ul>${pins.map((n) => `<li><b>${escG(n.v)}</b>: ${escG(n.t)}</li>`).join("")}</ul>`;
+  h += `<h3>쓰는 화면</h3><ul>${[...used].map((k) => `<li>${escG(TOOLS[k][0])}: ${escG(TOOLS[k][1].startsWith("http") ? TOOLS[k][1] : SITE + TOOLS[k][1])}</li>`).join("")}<li>계장님 홈(업체 카드·메일 문안): ${SITE}gj/</li></ul>`;
+  h += `<p class="muted" style="margin-top:14px">막히면 화면을 캡처해서 남효주에게 알려 주세요.</p>`;
+  $g("doc").innerHTML = h;
+}
+["from", "to", "who", "call", "extra"].forEach((id) => $g(id).addEventListener("input", render));
+$g("cp").onclick = () => gjCopy($g("doc").innerText, "인수인계 글을 복사했습니다");
+render();
+</script>
+</body></html>

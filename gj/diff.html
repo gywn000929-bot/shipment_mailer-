@@ -1,0 +1,79 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>리스트 비교</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="gj.css?v=3"><script src="gj.js?v=3"></script>
+<style>.drop{border:2px dashed #b9c7dc;border-radius:12px;padding:16px;text-align:center;color:var(--mut);background:#f8fafd;cursor:pointer}.drop.has{border-style:solid;border-color:var(--ok);background:var(--okbg);color:var(--txt)}
+td.n{text-align:right}td.up{color:var(--err);font-weight:700}td.dn{color:var(--navy2);font-weight:700}tr.new td{background:var(--okbg)}tr.gone td{background:#f3f4f6;color:var(--mut)}
+.vh{display:flex;align-items:center;gap:8px;margin:16px 0 4px}.vh h3{margin:0;font-size:16px}</style>
+</head><body>
+<main>
+<section class="card noprint"><h2>리스트 비교 <small>지난 리스트 ↔ 새 리스트, 바뀐 것만</small></h2>
+ <p class="lead">월요일 오후 「에어 업데이트 된 전체 에어 리스트」가 오면, 아침 리스트와 비교해 <b>어느 업체 무엇이 바뀌었는지</b>만 봅니다. 바뀐 업체에만 다시 연락하면 됩니다.</p>
+ <div class="grid2">
+  <div><div class="drop" id="dA"><b>전(아침·지난주) 리스트</b><br><small id="nA">아직 없음</small></div><input type="file" id="fA" accept=".xlsx,.xls" hidden></div>
+  <div><div class="drop" id="dB"><b>후(새로 온) 리스트</b><br><small id="nB">아직 없음</small></div><input type="file" id="fB" accept=".xlsx,.xls" hidden></div>
+ </div>
+ <div class="row"><select id="part"><option value="all">선박 + 에어</option><option value="air">에어만</option><option value="ship">선박만</option></select>
+  <select id="scope"><option value="">모든 업체</option></select><label><input type="checkbox" id="mine" checked> 계장님 담당 업체만</label></div>
+</section>
+<section class="card" id="out" style="display:none"><h2>바뀐 것 <small id="sum"></small></h2>
+ <div class="row noprint"><button class="sm" id="cp">📋 전체 요약 복사</button><button class="sm" onclick="print()">🖨 인쇄</button></div>
+ <div id="list"></div>
+</section>
+</main>
+<script>
+gjHeader("리스트 비교", "바뀐 업체·품목만 보기");
+let A = null, B = null, MINE = null;
+const f0 = (n) => (n == null ? "" : Math.round(n).toLocaleString());
+const key = (r) => `${r.fac}|${r.cd}`;
+const nk = (x) => String(x).replace(/\(\s*주\s*\)|주식회사|\[[^\]]*\]|\([^)]*\)|[\s\-_.]/g, "").toUpperCase();
+function isMine(v) { if (!MINE) return true; const k = nk(v), inner = (String(v).match(/\(([^)]+)\)/) || [])[1]; return MINE.some((m) => m === k || (inner && m === nk(inner)) || (m && (k.includes(m) || m.includes(k)))); }
+function diff() {
+  const out = [], part = $g("part").value;
+  if (part !== "air") {   // 선박: 품목별 ETD 칸(날짜 이름으로 맞춤)과 SUM
+    const ea = A.etd.map((x) => x.replace(/\s+/g, "").toUpperCase()), eb = B.etd.map((x) => x.replace(/\s+/g, "").toUpperCase());
+    const ma = new Map(A.S.map((r) => [key(r), r])), mb = new Map(B.S.map((r) => [key(r), r]));
+    for (const k of new Set([...ma.keys(), ...mb.keys()])) {
+      const a = ma.get(k), b = mb.get(k), r = b || a, ch = [];
+      if (a && b) { for (const [i, n] of eb.entries()) { const j = ea.indexOf(n), qa = j >= 0 ? a.q[j] : 0; if ((b.q[i] || 0) !== (qa || 0)) ch.push(`${B.etd[i].replace(/^ETD\s*/i, "")} ${f0(qa)}→${f0(b.q[i])}`); }
+        for (const [j, n] of ea.entries()) if (!eb.includes(n) && a.q[j]) ch.push(`${A.etd[j].replace(/^ETD\s*/i, "")} ${f0(a.q[j])}→빠짐`);
+        if (!ch.length && a.sum === b.sum) continue; }
+      out.push({ part: "선박", v: r.v, fac: r.fac, cd: r.cd, nm: r.nm, a: a ? a.sum : null, b: b ? b.sum : null, how: !a ? "new" : !b ? "gone" : "chg", what: ch.join(" · ") });
+    }
+  }
+  if (part !== "ship") {   // 에어: 품목별 요청 합 · Short Del. · NEED ETD
+    const agg = (rows) => { const m = new Map(); for (const r of rows) { const k = key(r), x = m.get(k) || { ...r, q: 0, need: new Set() }; x.q += gjNum(r.req); if (r.ne) x.need.add(r.ne); m.set(k, x); } return m; };
+    const ma = agg(A.A), mb = agg(B.A);
+    for (const k of new Set([...ma.keys(), ...mb.keys()])) {
+      const a = ma.get(k), b = mb.get(k), r = b || a;
+      const na = a ? [...a.need].join(", ") : "", nb = b ? [...b.need].join(", ") : "";
+      if (a && b && a.q === b.q && na === nb) continue;
+      out.push({ part: "에어", v: r.v, fac: r.fac, cd: r.cd, nm: r.nm, a: a ? a.q : null, b: b ? b.q : null, how: !a ? "new" : !b ? "gone" : "chg", what: a && b && na !== nb ? `NEED ETD ${na || "-"} → ${nb || "-"}` : "" });
+    }
+  }
+  return out;
+}
+function render() {
+  if (!A || !B) return;
+  const all = diff(), sc = $g("scope").value, mine = $g("mine").checked;
+  const rows = all.filter((r) => (!sc || r.v === sc) && (!mine || isMine(r.v)));
+  const vs = [...new Set(all.map((r) => r.v))].sort((a, b) => a.localeCompare(b, "ko"));
+  const keep = $g("scope").value; $g("scope").innerHTML = `<option value="">모든 업체 (${vs.length}곳 바뀜)</option>` + vs.map((v) => `<option ${v === keep ? "selected" : ""}>${escG(v)}</option>`).join("");
+  const by = new Map(); rows.forEach((r) => { if (!by.has(r.v)) by.set(r.v, []); by.get(r.v).push(r); });
+  $g("out").style.display = "";
+  $g("sum").textContent = `${by.size}곳 · ${rows.length}품목 (새 품목 ${rows.filter((r) => r.how === "new").length} · 빠진 품목 ${rows.filter((r) => r.how === "gone").length} · 수량 바뀜 ${rows.filter((r) => r.how === "chg").length})`;
+  $g("list").innerHTML = [...by].sort((a, b) => a[0].localeCompare(b[0], "ko")).map(([v, rs]) => `<div class="vh"><h3>${escG(v)}</h3><span class="pill">${rs.length}품목</span><a class="btn sm noprint" href="mails.html?v=${encodeURIComponent(v)}">메일 문안</a></div><div class="tw"><table><tr><th>구분</th><th>FAC</th><th>ITEM CD</th><th>품목명</th><th>전</th><th>후</th><th>차이</th><th>바뀐 내용</th></tr>`
+    + rs.map((r) => { const d = (r.b || 0) - (r.a || 0); return `<tr class="${r.how === "new" ? "new" : r.how === "gone" ? "gone" : ""}"><td>${r.part}</td><td>${escG(r.fac)}</td><td>${escG(r.cd)}</td><td>${escG(r.nm)}</td><td class="n">${f0(r.a)}</td><td class="n">${f0(r.b)}</td><td class="n ${d > 0 ? "up" : d < 0 ? "dn" : ""}">${d ? (d > 0 ? "+" : "") + f0(d) : ""}</td><td>${r.how === "new" ? "새 품목" : r.how === "gone" ? "빠짐" : escG(r.what)}</td></tr>`; }).join("") + `</table></div>`).join("") || '<p class="muted">바뀐 것이 없습니다.</p>';
+  $g("cp").onclick = () => gjCopy([...by].map(([v, rs]) => `[${v}]\n` + rs.map((r) => `- ${r.part} ${r.nm}: ${r.how === "new" ? `새 품목 ${f0(r.b)}` : r.how === "gone" ? `빠짐 (전 ${f0(r.a)})` : `${f0(r.a)} → ${f0(r.b)}${r.what ? ` (${r.what})` : ""}`}`).join("\n")).join("\n\n"), "요약을 복사했습니다");
+}
+function bind(dz, fi, nm, set) {
+  const d = $g(dz), f = $g(fi);
+  const load = async (file) => { try { set(gjParseList(XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true }))); $g(nm).textContent = file.name; d.classList.add("has"); render(); } catch (e) { gjToast(`${file.name}: ${e.message || e}`); } };
+  d.onclick = () => f.click(); d.ondragover = (e) => e.preventDefault(); d.ondrop = (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); };
+  f.onchange = (e) => { if (e.target.files[0]) load(e.target.files[0]); e.target.value = ""; };
+}
+bind("dA", "fA", "nA", (x) => { A = x; }); bind("dB", "fB", "nB", (x) => { B = x; });
+["part", "scope", "mine"].forEach((id) => $g(id).addEventListener("input", render));
+gjVendors().then((r) => { MINE = r.mine.map((x) => nk(String(x["업체"]).trim())).filter(Boolean); render(); }).catch(() => { $g("mine").checked = false; });
+</script>
+</body></html>
