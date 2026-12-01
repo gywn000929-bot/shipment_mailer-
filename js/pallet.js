@@ -46,11 +46,11 @@ function renderPal() {
 }
 function palMail() {
   const wk = week(), R = rowsOf(wk), mon = new Date(+wk.slice(0, 4), +wk.slice(4, 6) - 1, +wk.slice(6));
-  const wn = Math.floor((mon.getDate() - 1) / 7) + 1;
+  const [mm, wn] = weekLabel(mon);   // 메일 작성기와 같은 주차(그 주 목요일 기준)
   const who = $("palWho").value === "g1" ? PV.g1 : $("palWho").value === "g2" ? PV.g2 : allVendors();
   const fmtV = (v) => DAYS.map((_, k) => { const p = parseCell((R[v] || [])[k]); return p && !p.bad && p.n ? `${DAYS_KO[k]}:${round(p.n)}${p.u || "P/T"}` : ""; }).filter(Boolean).join(" ");
   const lines = who.map((v) => `${v}  ${fmtV(v)}`.trimEnd());
-  return `제목: ${mon.getMonth() + 1}월 ${wn}주 선박 파렛트 수량의 건\n\n계장님 수고 많으십니다.\n하기 금주 선박 파렛트 수량입니다.\n취합 시 참조 부탁드립니다.\n\n${lines.join("\n")}\n\n감사합니다.`;
+  return `제목: ${mm}월 ${wn}주 선박 파렛트 수량의 건\n\n계장님 수고 많으십니다.\n하기 금주 선박 파렛트 수량입니다.\n취합 시 참조 부탁드립니다.\n\n${lines.join("\n")}\n\n감사합니다.`;
 }
 
 // ---------------------------------------------------------------- 엑셀 (양식과 같은 모양)
