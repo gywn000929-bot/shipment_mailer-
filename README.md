@@ -161,6 +161,7 @@ python make_drafts.py --ship sample/ship_sample.xlsx --air sample/air_sample.xls
 - BALANCE/STOCK: `F1 Bal`, `F2 JST Bal`, `F2 Sto` 같은 이름의 시트(또는 파일 이름)에서 품목 코드로 조회. MAKER가 JST이고 비어 있으면 JST 시트에서 다시 조회
 - BALANCE 1 = BALANCE + STOCK, B-R = BALANCE 1 − SUM
 - 이번 주 부족 경고: 같은 공장·품목에 첫 ETD 선박 수량과 에어 요청 수량이 둘 다 있고, 그 합이 BALANCE보다 크면 결과 화면에 표로 경고(Balance 파일이 들어온 공장만)
+- 리스트 엑셀 Air 시트의 `Purchase request` 오른쪽에 `선박 {첫 ETD}` 열: 같은 공장·품목의 그 주 선박 수량. 선박+에어가 BALANCE보다 많으면 그 칸을 붉게(메일 작성기는 열 이름으로 읽으므로 영향 없음)
 - 거래처: 예외표의 M코드가 같고 품목명이 예외 품목명으로 시작 → 품목명이 예외 품목명과 같음 → MAKER별 기본 거래처
 - 정렬: FAC → MAKER → 품목명(엑셀처럼 하이픈 무시)
 - 에어: 리포트의 `600>>2,100`은 2,100으로, `500>>0`은 제외

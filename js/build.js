@@ -315,6 +315,7 @@ function buildLists() {
   const add = (r, k, v) => { if (!v) return; const key = `${r.fac}|${r.cd}`; const x = need.get(key) || { fac: r.fac, cd: r.cd, maker: r.maker, nm: r.nm, vendor: r.vendor, bal: r.bal, ship: 0, air: 0 }; x[k] += v; if (x.bal == null) x.bal = r.bal; need.set(key, x); };
   for (const r of ship) add(r, "ship", r.q[0] || 0);
   for (const r of air) add(r, "air", r.req || 0);
+  for (const r of air) { const x = need.get(`${r.fac}|${r.cd}`); r.shipWk = x ? x.ship : 0; }   // 에어 시트에 그 주(첫 ETD) 선박 수량
   const short = [...need.values()].filter((x) => x.ship > 0 && x.air > 0 && tbl[`${x.fac} Bal`] && (x.bal || 0) < x.ship + x.air).sort(rowSort);
   BUILD.out = { etd, ship, air, notes, vt, tbl, short };
   return BUILD.out;
@@ -344,7 +345,7 @@ function listWorkbook(o) {
     XLSX.utils.book_append_sheet(wb, ws, "선박");
   }
   if (o.air.length) {
-    const hdr = ["FAC", "Item cd", "Maker", "Part Name", "Purchase request", "BALANCE", "STOCK", "BALANCE 1", "B-R", "Short Del.", "NEED ETD", "REMARK", "거래처명(매칭)"];
+    const hdr = ["FAC", "Item cd", "Maker", "Part Name", "Purchase request", `선박 ${(o.etd[0] || "첫 ETD").replace(/^ETD\s*/i, "")}`, "BALANCE", "STOCK", "BALANCE 1", "B-R", "Short Del.", "NEED ETD", "REMARK", "거래처명(매칭)"];
     const aoa = [hdr.map((h) => cell(h, { bold: true, align: "center", bg: "FFFFFF" }))];
     const dv0 = (v) => { if (!(v instanceof Date) || isNaN(v)) return cell(clean(v), { align: "center" }); const d = dayOf(v), c = cell((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 86400000, { align: "center" }); c.z = "dd-mmm-yy"; return c; };
     const dv = (v, st) => {   // 받은 파일의 칸 색(바탕·글자색·굵게)을 그대로 옮긴다
@@ -353,9 +354,9 @@ function listWorkbook(o) {
       if (st.font) c.s.font = { ...c.s.font, ...(st.font.color ? { color: st.font.color } : {}), ...(st.font.bold ? { bold: true } : {}), ...(st.font.italic ? { italic: true } : {}) };
       return c;
     };
-    for (const r of o.air) aoa.push([cell(r.fac, { align: "center", bg: FAC[r.fac] }), cell(r.cd), cell(r.maker), cell(r.nm), num(r.req, { bold: true }), num(r.bal), num(r.sto), num(r.b1), num(r.br, { bold: true }), dv(r.short, r.shortS), dv(r.need, r.needS), cell(r.remark), cell(r.vendor)]);
+    for (const r of o.air) aoa.push([cell(r.fac, { align: "center", bg: FAC[r.fac] }), cell(r.cd), cell(r.maker), cell(r.nm), num(r.req, { bold: true }), num(r.shipWk || 0, r.shipWk && (r.bal || 0) < r.shipWk + r.req ? { bold: true, bg: "FFC7CE" } : {}), num(r.bal), num(r.sto), num(r.b1), num(r.br, { bold: true }), dv(r.short, r.shortS), dv(r.need, r.needS), cell(r.remark), cell(r.vendor)]);
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = [5, 14, 14, 34, 14, 11, 11, 11, 11, 12, 12, 16, 24].map((w) => ({ wch: w }));
+    ws["!cols"] = [5, 14, 14, 34, 14, 13, 11, 11, 11, 11, 12, 12, 16, 24].map((w) => ({ wch: w }));
     XLSX.utils.book_append_sheet(wb, ws, "Air");
   }
   if (o.vt) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(o.vt.rows), "거래처코드");
