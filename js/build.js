@@ -310,7 +310,14 @@ function buildLists() {
   air.sort(rowSort);
   const noVendor = uniq([...ship, ...air].filter((r) => !r.vendor).map((r) => r.maker || "(MAKER 없음)"));
   if (vt && noVendor.length) notes.push(`거래처를 못 붙인 MAKER: ${noVendor.join(", ")} → 거래처 표에 MAKER를 추가하세요.`);
-  BUILD.out = { etd, ship, air, notes, vt, tbl };
+  // 그 주 부족 경고: 같은 공장·품목의 첫 ETD 선박 수량 + 에어 요청 수량 > BALANCE (Balance 파일이 들어온 공장만)
+  const need = new Map();
+  const add = (r, k, v) => { if (!v) return; const key = `${r.fac}|${r.cd}`; const x = need.get(key) || { fac: r.fac, cd: r.cd, maker: r.maker, nm: r.nm, vendor: r.vendor, bal: r.bal, ship: 0, air: 0 }; x[k] += v; if (x.bal == null) x.bal = r.bal; need.set(key, x); };
+  for (const r of ship) add(r, "ship", r.q[0] || 0);
+  for (const r of air) add(r, "air", r.req || 0);
+  for (const r of air) { const x = need.get(`${r.fac}|${r.cd}`); r.shipWk = x ? x.ship : 0; }   // 에어 시트에 그 주(첫 ETD) 선박 수량
+  const short = [...need.values()].filter((x) => x.ship > 0 && x.air > 0 && tbl[`${x.fac} Bal`] && (x.bal || 0) < x.ship + x.air).sort(rowSort);
+  BUILD.out = { etd, ship, air, notes, vt, tbl, short };
   return BUILD.out;
 }
 
@@ -338,7 +345,7 @@ function listWorkbook(o) {
     XLSX.utils.book_append_sheet(wb, ws, "선박");
   }
   if (o.air.length) {
-    const hdr = ["FAC", "Item cd", "Maker", "Part Name", "Purchase request", "BALANCE", "STOCK", "BALANCE 1", "B-R", "Short Del.", "NEED ETD", "REMARK", "거래처명(매칭)"];
+    const hdr = ["FAC", "Item cd", "Maker", "Part Name", "Purchase request", `선박 ${(o.etd[0] || "첫 ETD").replace(/^ETD\s*/i, "")}`, "BALANCE", "STOCK", "BALANCE 1", "B-R", "Short Del.", "NEED ETD", "REMARK", "거래처명(매칭)"];
     const aoa = [hdr.map((h) => cell(h, { bold: true, align: "center", bg: "FFFFFF" }))];
     const dv0 = (v) => { if (!(v instanceof Date) || isNaN(v)) return cell(clean(v), { align: "center" }); const d = dayOf(v), c = cell((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 86400000, { align: "center" }); c.z = "dd-mmm-yy"; return c; };
     const dv = (v, st) => {   // 받은 파일의 칸 색(바탕·글자색·굵게)을 그대로 옮긴다
@@ -347,9 +354,9 @@ function listWorkbook(o) {
       if (st.font) c.s.font = { ...c.s.font, ...(st.font.color ? { color: st.font.color } : {}), ...(st.font.bold ? { bold: true } : {}), ...(st.font.italic ? { italic: true } : {}) };
       return c;
     };
-    for (const r of o.air) aoa.push([cell(r.fac, { align: "center", bg: FAC[r.fac] }), cell(r.cd), cell(r.maker), cell(r.nm), num(r.req, { bold: true }), num(r.bal), num(r.sto), num(r.b1), num(r.br, { bold: true }), dv(r.short, r.shortS), dv(r.need, r.needS), cell(r.remark), cell(r.vendor)]);
+    for (const r of o.air) aoa.push([cell(r.fac, { align: "center", bg: FAC[r.fac] }), cell(r.cd), cell(r.maker), cell(r.nm), num(r.req, { bold: true }), num(r.shipWk || 0, r.shipWk && (r.bal || 0) < r.shipWk + r.req ? { bold: true, bg: "FFC7CE" } : {}), num(r.bal), num(r.sto), num(r.b1), num(r.br, { bold: true }), dv(r.short, r.shortS), dv(r.need, r.needS), cell(r.remark), cell(r.vendor)]);
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = [5, 14, 14, 34, 14, 11, 11, 11, 11, 12, 12, 16, 24].map((w) => ({ wch: w }));
+    ws["!cols"] = [5, 14, 14, 34, 14, 13, 11, 11, 11, 11, 12, 12, 16, 24].map((w) => ({ wch: w }));
     XLSX.utils.book_append_sheet(wb, ws, "Air");
   }
   if (o.vt) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(o.vt.rows), "거래처코드");
@@ -379,6 +386,9 @@ function renderBuild() {
     const byFac = (rows) => ["F1", "F2", "F5"].map((f) => `${f} ${rows.filter((r) => r.fac === f).length}`).join(" · ");
     $("bdSummary").innerHTML = `<div><span class="ok">✅ 리스트를 만들었습니다.</span> 선박 <b>${o.ship.length}</b>줄 (${byFac(o.ship)})${o.etd.length ? ` · ETD ${o.etd.length}개 (${esc(o.etd[0].replace(/^ETD\s*/i, ""))} ~)` : ""} / 에어 <b>${o.air.length}</b>줄</div>`
       + o.notes.map((n) => `<div class="warn">⚠ ${esc(n)}</div>`).join("")
+      + (o.short && o.short.length ? `<div class="warn" style="margin-top:6px">⚠ <b>이번 주 BALANCE 부족 ${o.short.length}건</b> (${esc((o.etd[0] || "첫 ETD").replace(/^ETD\s*/i, ""))} 선박 + 에어 수량이 BALANCE보다 많음)</div>`
+        + `<table><tr><th>FAC</th><th>ITEM CD</th><th>MAKER</th><th>품목명</th><th>업체</th><th>선박</th><th>에어</th><th>합계</th><th>BALANCE</th><th>모자람</th></tr>`
+        + o.short.map((x) => `<tr><td>${x.fac}</td><td>${esc(x.cd)}</td><td>${esc(x.maker)}</td><td>${esc(x.nm)}</td><td>${esc(x.vendor || "")}</td><td>${x.ship.toLocaleString()}</td><td>${x.air.toLocaleString()}</td><td>${(x.ship + x.air).toLocaleString()}</td><td>${(x.bal || 0).toLocaleString()}</td><td class="warn"><b>${(x.ship + x.air - (x.bal || 0)).toLocaleString()}</b></td></tr>`).join("") + `</table>` : "")
       + `<div class="hint">B-R이 음수(부족)인 품목: 선박 ${o.ship.filter((r) => r.br < 0).length}줄 / 에어 ${o.air.filter((r) => r.br < 0).length}줄 · BALANCE를 못 찾은 품목: 선박 ${o.ship.filter((r) => r.bal == null).length}줄</div>`;
   }
 }
