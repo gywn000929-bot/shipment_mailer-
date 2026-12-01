@@ -1,7 +1,7 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><title>업체별 품목 보기</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-<link rel="stylesheet" href="gj.css?v=2"><script src="gj.js?v=2"></script>
+<link rel="stylesheet" href="gj.css?v=3"><script src="gj.js?v=3"></script>
 <style>.drop{border:2px dashed #b9c7dc;border-radius:12px;padding:18px;text-align:center;color:var(--mut);background:#f8fafd;cursor:pointer}.drop.over{background:var(--sky);border-color:var(--navy2)}
 td.n{text-align:right}tr.neg td{background:var(--errbg)}td.urg{color:var(--err);font-weight:700}
 .vlist{display:flex;flex-wrap:wrap;gap:6px}.vlist button{background:#fff;border:1px solid var(--line)}.vlist button.on{background:var(--navy2);color:#fff;border-color:var(--navy2)}</style>
@@ -28,20 +28,7 @@ const nm = (v) => { const n = Number(String(v ?? "").replace(/,/g, "")); return 
 const f0 = (n) => n ? Math.round(n).toLocaleString() : "";
 let L = null, cur = "";
 function table(rows, hi) { for (let i = 0; i < Math.min(15, rows.length); i++) { const h = (rows[i] || []).map(hk); if (hi(h)) return i; } return -1; }
-function parse(wb) {
-  let ship = null, air = null;
-  for (const sn of wb.SheetNames) {
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: null, raw: true });
-    const hs = table(rows, (h) => h.includes("ITEMCD") && h.includes("MAKER") && h.some((c) => c.startsWith("ETD")));
-    if (hs >= 0 && (!ship || /선박/.test(sn))) { const h = rows[hs].map(hk); ship = { sn, rows: rows.slice(hs + 1), h: rows[hs].map(cl), c: (n) => h.indexOf(n), etd: h.map((c, i) => c.startsWith("ETD") ? i : -1).filter((i) => i >= 0), v: h.findIndex((c) => c.startsWith("거래처명")) }; }
-    const ha = table(rows, (h) => h.includes("ITEMCD") && h.includes("PURCHASEREQUEST"));
-    if (ha >= 0 && (!air || /air/i.test(sn) && !/up/i.test(sn))) { const h = rows[ha].map(hk); air = { sn, rows: rows.slice(ha + 1), c: (n) => h.indexOf(n), v: h.findIndex((c) => c.startsWith("거래처명")) }; }
-  }
-  if (!ship && !air) throw new Error("선박·에어 표를 찾지 못했습니다");
-  const S = ship ? ship.rows.filter((r) => r && cl(r[ship.c("ITEMCD")])).map((r) => ({ v: ship.v >= 0 ? cl(r[ship.v]) || "(미지정)" : "(업체 칸 없음)", fac: cl(r[ship.c("FAC")]), cd: cl(r[ship.c("ITEMCD")]), mk: cl(r[ship.c("MAKER")]), nm: cl(r[ship.c("ITEMNM")]), q: ship.etd.map((i) => nm(r[i])), sum: nm(r[ship.c("SUM")]), br: ship.c("B-R") >= 0 ? nm(r[ship.c("B-R")]) : null })) : [];
-  const A = air ? air.rows.filter((r) => r && cl(r[air.c("ITEMCD")])).map((r) => ({ v: air.v >= 0 ? cl(r[air.v]) || "(미지정)" : "(업체 칸 없음)", fac: cl(r[air.c("FAC")]), cd: cl(r[air.c("ITEMCD")]), mk: cl(r[air.c("MAKER")]), nm: cl(r[air.c("PARTNAME")]), req: cl(r[air.c("PURCHASEREQUEST")]), sd: cl(r[air.c("SHORTDEL.")]), ne: cl(r[air.c("NEEDETD")]), br: air.c("B-R") >= 0 ? nm(r[air.c("B-R")]) : null })) : [];
-  return { S, A, etd: ship ? ship.etd.map((i) => ship.h[i]) : [], shipSheet: ship && ship.sn, airSheet: air && air.sn };
-}
+const parse = gjParseList;   // gj.js
 function vendors() { const m = new Map(); for (const r of [...L.S, ...L.A]) m.set(r.v, (m.get(r.v) || 0) + 1); return [...m].sort((a, b) => a[0].localeCompare(b[0], "ko")); }
 function render() {
   if (!L) return;
