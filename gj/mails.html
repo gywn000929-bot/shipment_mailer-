@@ -1,7 +1,7 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><title>메일 문안</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-<link rel="stylesheet" href="gj.css?v=1"><script src="gj.js?v=1"></script>
+<link rel="stylesheet" href="gj.css?v=2"><script src="gj.js?v=2"></script>
 </head><body>
 <main>
 <section class="card"><h2>메일 문안 <small>메일 작성기로 만들지 않는 메일을 손으로 쓸 때</small></h2>
@@ -75,7 +75,13 @@ render();
 gjVendors().then((r) => {
   V = r; const names = r.all.map((x) => String(x["업체"]).trim());
   $g("vend").innerHTML = `<option value="">(업체 고르기)</option><optgroup label="계장님 담당">${r.mine.map((x) => `<option>${escG(String(x["업체"]).trim())}</option>`).join("")}</optgroup><optgroup label="그 밖의 업체">${names.filter((n) => !r.mine.some((m) => String(m["업체"]).trim() === n)).map((n) => `<option>${escG(n)}</option>`).join("")}</optgroup>`;
-  if (q.get("v")) $g("vend").value = q.get("v");
+  if (q.get("v")) {   // 리스트의 "대일 CST", "(주)더콘아이엔티엘 [4360]" 같은 이름도 설정 파일 이름에 맞춘다
+    const nk = (x) => String(x).replace(/\(\s*주\s*\)|주식회사|\[[^\]]*\]|\([^)]*\)|[\s\-_.]/g, "").toUpperCase();
+    const want = nk(q.get("v")), inner = (String(q.get("v")).match(/\(([^)]+)\)/) || [])[1] || "";
+    const hit = names.find((n) => nk(n) === want) || (inner && names.find((n) => nk(n) === nk(inner))) || names.find((n) => nk(n) && (want.includes(nk(n)) || nk(n).includes(want)));
+    if (hit) $g("vend").value = hit; else gjToast(`설정 파일에 "${q.get("v")}" 업체가 없습니다`);
+    const v = vals(); if (v.row && String(v.row["호칭"] || "").trim()) $g("title").value = String(v.row["호칭"]).trim();
+  }
   render();
 }).catch(() => gjToast("설정 파일을 읽지 못했습니다 (인터넷 연결 확인)"));
 </script>

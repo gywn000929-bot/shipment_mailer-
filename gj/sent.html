@@ -1,0 +1,37 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>보낸 메일 기록</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="gj.css?v=2"><script src="gj.js?v=2"></script>
+</head><body>
+<main>
+<section class="card"><h2>보낸 메일 기록 <small id="info"></small></h2>
+ <p class="lead">메일 작성기에서 <b>메일 파일을 받은 기록</b>을 주별로 보여 줍니다. Outlook에서 보냈으면 「보냈음」을 체크하세요. 메일 작성기 목록의 체크와 같은 기록이라 서로 맞춰집니다.</p>
+ <div class="row"><label>주</label><select id="wk"></select><select id="kind"><option value="">종류 전부</option></select>
+  <label><input type="checkbox" id="onlyNot"> 아직 안 보낸 것만</label><input type="search" id="q" placeholder="업체·PO 번호·제목 찾기" style="flex:1;min-width:180px"></div>
+ <div class="box" id="sum"></div>
+ <div class="tw"><table id="tbl"></table></div>
+ <div class="hint">기록은 이 PC에만 있습니다. 다른 PC에서 만든 메일은 여기 안 나옵니다. PO 번호를 찾으면 그 주문서를 언제 받았는지 바로 보입니다.</div>
+</section>
+</main>
+<script>
+gjHeader("보낸 메일 기록", "주별 · 종류별 · 보냈음 체크");
+let H = gjHist();
+const weeks = [...new Set(H.map((r) => r.wk))].sort().reverse(), thisWk = ymdG(mondayG(new Date()));
+if (!weeks.includes(thisWk)) weeks.unshift(thisWk);
+$g("wk").innerHTML = `<option value="">전체 기간</option>` + weeks.map((w) => `<option value="${w}" ${w === thisWk ? "selected" : ""}>${escG(weekText(new Date(w + "T00:00")))} (${w.slice(5).replace("-", "/")}~)</option>`).join("");
+$g("kind").innerHTML += [...new Set(H.map((r) => r.kind))].map((k) => `<option value="${k}">${KIND_KO[k] || k}</option>`).join("");
+function render() {
+  H = gjHist();
+  const wk = $g("wk").value, kd = $g("kind").value, q = $g("q").value.trim().toLowerCase(), only = $g("onlyNot").checked;
+  const rows = H.filter((r) => (!wk || r.wk === wk || (q && /^\d+$/.test(q))) && (!kd || r.kind === kd) && (!only || !r.sent)
+    && (!q || `${r.vendor} ${r.subject} ${r.pos.join(" ")}`.toLowerCase().includes(q))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const all = H.filter((r) => !wk || r.wk === wk);
+  const by = {}; all.forEach((r) => { const k = KIND_KO[r.kind] || r.kind; by[k] = by[k] || [0, 0]; by[k][0]++; if (r.sent) by[k][1]++; });
+  $g("sum").innerHTML = Object.keys(by).length ? Object.entries(by).map(([k, [n, s]]) => `<b>${escG(k)}</b> ${n}통 (보냈음 ${s}${n - s ? ` · <span style="color:var(--warn)">미표시 ${n - s}</span>` : ""})`).join(" · ") : "이 주에는 기록이 없습니다.";
+  $g("tbl").innerHTML = rows.length ? `<tr><th>받은 때</th><th>종류</th><th>업체</th><th>제목</th><th>PO</th><th>보냈음</th></tr>` + rows.map((r) => `<tr><td>${escG(koMD(new Date(r.at)))} ${p2(new Date(r.at).getHours())}:${p2(new Date(r.at).getMinutes())}</td><td><span class="pill">${escG(KIND_KO[r.kind] || r.kind)}</span></td><td>${escG(r.vendor)}</td><td>${escG(r.subject)}</td><td>${escG(r.pos.join(", "))}</td><td><input type="checkbox" data-i="${r.i}" ${r.sent ? "checked" : ""}></td></tr>`).join("") : `<tr><td class="muted">보여 줄 기록이 없습니다.</td></tr>`;
+  $g("info").textContent = `전체 ${H.length}건`;
+}
+$g("tbl").addEventListener("change", (e) => { const i = e.target.dataset.i; if (i == null) return; gjSetSent(+i, e.target.checked); gjToast(e.target.checked ? "보냈음으로 표시했습니다" : "표시를 지웠습니다"); render(); });
+["wk", "kind", "onlyNot", "q"].forEach((id) => $g(id).addEventListener("input", render));
+render();
+</script>
+</body></html>

@@ -1,0 +1,76 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>업체별 품목 보기</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="gj.css?v=2"><script src="gj.js?v=2"></script>
+<style>.drop{border:2px dashed #b9c7dc;border-radius:12px;padding:18px;text-align:center;color:var(--mut);background:#f8fafd;cursor:pointer}.drop.over{background:var(--sky);border-color:var(--navy2)}
+td.n{text-align:right}tr.neg td{background:var(--errbg)}td.urg{color:var(--err);font-weight:700}
+.vlist{display:flex;flex-wrap:wrap;gap:6px}.vlist button{background:#fff;border:1px solid var(--line)}.vlist button.on{background:var(--navy2);color:#fff;border-color:var(--navy2)}</style>
+</head><body>
+<main>
+<section class="card noprint"><h2>업체별 품목 보기 <small>업체 전화를 받을 때, 메일 쓰기 전에</small></h2>
+ <div class="drop" id="drop"><b>선박 및 에어리스트 엑셀</b>을 여기에 끌어다 놓거나 클릭<br><small id="fname">아직 없음</small></div>
+ <input type="file" id="file" accept=".xlsx,.xls" hidden>
+ <div class="row"><input type="search" id="q" placeholder="품목명·코드 찾기 (모든 업체에서)" style="flex:1;min-width:220px"><label><input type="checkbox" id="onlyNeg"> 부족(B-R 음수)만</label></div>
+ <div class="vlist" id="vlist"></div>
+ <div class="hint">넣은 파일은 이 PC 밖으로 나가지 않습니다. 업체 이름은 리스트의 「거래처명(매칭)」 칸을 그대로 씁니다.</div>
+</section>
+<section class="card" id="outCard" style="display:none"><h2 id="vt"></h2>
+ <div class="row noprint"><button class="sm" id="cpShip">선박 표 복사</button><button class="sm" id="cpAir">에어 표 복사</button><button class="sm" onclick="print()">🖨 인쇄</button><a class="btn sm" id="toMail" href="#">이 업체에 메일 문안 쓰기</a></div>
+ <h3 style="margin:10px 0 4px;font-size:15px">선박</h3><div class="tw"><table id="ship"></table></div>
+ <h3 style="margin:14px 0 4px;font-size:15px">에어</h3><div class="tw"><table id="air"></table></div>
+</section>
+</main>
+<script>
+gjHeader("업체별 품목", "리스트 엑셀 → 업체 하나만 보기");
+const hk = (v) => String(v ?? "").replace(/\s+/g, "").toUpperCase();
+const cl = (v) => v instanceof Date ? `${p2(v.getDate())}-${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][v.getMonth()]}-${String(v.getFullYear()).slice(2)}` : String(v ?? "").trim();
+const nm = (v) => { const n = Number(String(v ?? "").replace(/,/g, "")); return isNaN(n) ? 0 : n; };
+const f0 = (n) => n ? Math.round(n).toLocaleString() : "";
+let L = null, cur = "";
+function table(rows, hi) { for (let i = 0; i < Math.min(15, rows.length); i++) { const h = (rows[i] || []).map(hk); if (hi(h)) return i; } return -1; }
+function parse(wb) {
+  let ship = null, air = null;
+  for (const sn of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: null, raw: true });
+    const hs = table(rows, (h) => h.includes("ITEMCD") && h.includes("MAKER") && h.some((c) => c.startsWith("ETD")));
+    if (hs >= 0 && (!ship || /선박/.test(sn))) { const h = rows[hs].map(hk); ship = { sn, rows: rows.slice(hs + 1), h: rows[hs].map(cl), c: (n) => h.indexOf(n), etd: h.map((c, i) => c.startsWith("ETD") ? i : -1).filter((i) => i >= 0), v: h.findIndex((c) => c.startsWith("거래처명")) }; }
+    const ha = table(rows, (h) => h.includes("ITEMCD") && h.includes("PURCHASEREQUEST"));
+    if (ha >= 0 && (!air || /air/i.test(sn) && !/up/i.test(sn))) { const h = rows[ha].map(hk); air = { sn, rows: rows.slice(ha + 1), c: (n) => h.indexOf(n), v: h.findIndex((c) => c.startsWith("거래처명")) }; }
+  }
+  if (!ship && !air) throw new Error("선박·에어 표를 찾지 못했습니다");
+  const S = ship ? ship.rows.filter((r) => r && cl(r[ship.c("ITEMCD")])).map((r) => ({ v: ship.v >= 0 ? cl(r[ship.v]) || "(미지정)" : "(업체 칸 없음)", fac: cl(r[ship.c("FAC")]), cd: cl(r[ship.c("ITEMCD")]), mk: cl(r[ship.c("MAKER")]), nm: cl(r[ship.c("ITEMNM")]), q: ship.etd.map((i) => nm(r[i])), sum: nm(r[ship.c("SUM")]), br: ship.c("B-R") >= 0 ? nm(r[ship.c("B-R")]) : null })) : [];
+  const A = air ? air.rows.filter((r) => r && cl(r[air.c("ITEMCD")])).map((r) => ({ v: air.v >= 0 ? cl(r[air.v]) || "(미지정)" : "(업체 칸 없음)", fac: cl(r[air.c("FAC")]), cd: cl(r[air.c("ITEMCD")]), mk: cl(r[air.c("MAKER")]), nm: cl(r[air.c("PARTNAME")]), req: cl(r[air.c("PURCHASEREQUEST")]), sd: cl(r[air.c("SHORTDEL.")]), ne: cl(r[air.c("NEEDETD")]), br: air.c("B-R") >= 0 ? nm(r[air.c("B-R")]) : null })) : [];
+  return { S, A, etd: ship ? ship.etd.map((i) => ship.h[i]) : [], shipSheet: ship && ship.sn, airSheet: air && air.sn };
+}
+function vendors() { const m = new Map(); for (const r of [...L.S, ...L.A]) m.set(r.v, (m.get(r.v) || 0) + 1); return [...m].sort((a, b) => a[0].localeCompare(b[0], "ko")); }
+function render() {
+  if (!L) return;
+  const q = $g("q").value.trim().toUpperCase(), neg = $g("onlyNeg").checked;
+  $g("vlist").innerHTML = vendors().map(([v, n]) => `<button class="sm ${v === cur ? "on" : ""}" data-v="${escG(v)}">${escG(v)} <span class="muted">${n}</span></button>`).join("");
+  const pick = (r) => (q ? `${r.cd} ${r.nm} ${r.mk}`.toUpperCase().includes(q) : r.v === cur) && (!neg || r.br < 0);
+  const S = L.S.filter(pick), A = L.A.filter(pick);
+  $g("outCard").style.display = cur || q ? "" : "none";
+  $g("vt").innerHTML = q ? `"${escG(q)}" 찾은 결과 <small>선박 ${S.length} · 에어 ${A.length}</small>` : `${escG(cur)} <small>선박 ${S.length}품목 · 에어 ${A.length}품목 · 부족 ${[...S, ...A].filter((r) => r.br < 0).length}</small>`;
+  const etdIdx = L.etd.map((_, i) => i).filter((i) => S.some((r) => r.q[i]));
+  $g("ship").innerHTML = S.length ? `<tr>${q ? "<th>업체</th>" : ""}<th>FAC</th><th>ITEM CD</th><th>ITEM NM</th>${etdIdx.map((i) => `<th>${escG(L.etd[i].replace(/^ETD\s*/i, ""))}</th>`).join("")}<th>SUM</th><th>B-R</th></tr>`
+    + S.map((r) => `<tr class="${r.br < 0 ? "neg" : ""}">${q ? `<td>${escG(r.v)}</td>` : ""}<td>${escG(r.fac)}</td><td>${escG(r.cd)}</td><td>${escG(r.nm)}</td>${etdIdx.map((i) => `<td class="n">${f0(r.q[i])}</td>`).join("")}<td class="n"><b>${f0(r.sum)}</b></td><td class="n">${r.br == null ? "" : r.br.toLocaleString()}</td></tr>`).join("") : `<tr><td class="muted">선박 품목 없음</td></tr>`;
+  $g("air").innerHTML = A.length ? `<tr>${q ? "<th>업체</th>" : ""}<th>FAC</th><th>ITEM CD</th><th>Part Name</th><th>요청</th><th>Short Del.</th><th>NEED ETD</th><th>B-R</th></tr>`
+    + A.map((r) => `<tr class="${r.br < 0 ? "neg" : ""}">${q ? `<td>${escG(r.v)}</td>` : ""}<td>${escG(r.fac)}</td><td>${escG(r.cd)}</td><td>${escG(r.nm)}</td><td class="n"><b>${escG(r.req)}</b></td><td class="${/URGENT/i.test(r.sd) ? "urg" : ""}">${escG(r.sd)}</td><td class="${/URGENT/i.test(r.ne) ? "urg" : ""}">${escG(r.ne)}</td><td class="n">${r.br == null ? "" : r.br.toLocaleString()}</td></tr>`).join("") : `<tr><td class="muted">에어 품목 없음</td></tr>`;
+  $g("toMail").href = `mails.html?v=${encodeURIComponent(cur)}`;
+}
+const tsv = (id) => [...$g(id).querySelectorAll("tr")].map((tr) => [...tr.children].map((c) => c.textContent.trim()).join("\t")).join("\n");
+$g("cpShip").onclick = () => gjCopy(tsv("ship"), "선박 표를 복사했습니다 (엑셀·메일에 붙여넣기)");
+$g("cpAir").onclick = () => gjCopy(tsv("air"), "에어 표를 복사했습니다");
+$g("vlist").onclick = (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; cur = b.dataset.v; $g("q").value = ""; render(); };
+["q", "onlyNeg"].forEach((id) => $g(id).addEventListener("input", render));
+async function load(f) {
+  try { L = parse(XLSX.read(await f.arrayBuffer(), { type: "array", cellDates: true })); $g("fname").textContent = `${f.name} · 선박 ${L.S.length}줄(${L.shipSheet || "-"}) · 에어 ${L.A.length}줄(${L.airSheet || "-"})`; $g("drop").style.borderColor = "var(--ok)"; cur = (vendors()[0] || [""])[0]; render(); }
+  catch (e) { gjToast(`${f.name}: ${e.message || e}`); }
+}
+const dz = $g("drop");
+dz.onclick = () => $g("file").click();
+dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("over"); }; dz.ondragleave = () => dz.classList.remove("over");
+dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("over"); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); };
+$g("file").onchange = (e) => { if (e.target.files[0]) load(e.target.files[0]); e.target.value = ""; };
+</script>
+</body></html>

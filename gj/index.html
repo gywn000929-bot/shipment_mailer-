@@ -1,12 +1,15 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><title>계장님 홈</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="gj.css?v=1"><script src="gj.js?v=1"></script>
+<link rel="stylesheet" href="gj.css?v=2"><script src="gj.js?v=2"></script>
 </head><body>
 <main>
 <section class="card">
  <h2 id="hello">안녕하세요, 계장님</h2>
  <p class="lead" id="todayLine"></p>
  <div class="box" id="todayBox"></div>
+</section>
+<section class="card"><h2>이번 주 진행 <small>이 PC의 기록 기준</small></h2>
+ <div class="grid3" id="prog"></div>
 </section>
 <section class="card"><h2>바로 만들기 <small>누르면 메일 작성기가 그 메일로 맞춰진 채 열립니다</small></h2>
  <div class="grid3">
@@ -39,6 +42,10 @@ const DESC = {
   "calc.html": "포장 단위 올림 · 납기 경과일 · 입고 요망일 · USD 단가",
   "words.html": "ETD, B-R, REMAIN 같은 말 뜻 찾기",
   "help.html": "막힐 때 먼저 보는 곳",
+  "sent.html": "메일 작성기에서 받은 메일을 주별로, 보냈음 체크",
+  "replies.html": "업체별 회신 상태·불가 품목, 공유용 요약 복사",
+  "look.html": "리스트 엑셀에서 업체 하나의 선박·에어 품목만",
+  "notes.html": "단가·담당자·포장 단위 같은 업체별 메모",
   "print.html": "A4 한 장으로 뽑는 주간 흐름·연락처",
 };
 $g("pages").innerHTML = GJ_PAGES.filter(([h]) => h !== "index.html").map(([h, t]) => `<a class="tile" href="${h}"><b>${t}</b><span>${escG(DESC[h] || "")}</span></a>`).join("");
@@ -56,5 +63,19 @@ $g("todayBox").innerHTML = `<b>${escG(TODAY[d][0])}</b><br>${escG(TODAY[d][1])} 
 const mon = mondayG(now), W = ["월", "화", "수", "목", "금"], JOB = ["출하 요청 메일 · KET 긴급 자재", "에어 입고 · 회신 확인 · 에어 인보이스", "금요일 에어 메일(REMAIN)", "회신 확인 · 주문서 메일", "금요일 에어 입고 · 에어 컨펌"];
 $g("wkLabel").textContent = `${koMD(mon)} ~ ${koMD(addD(mon, 4))}`;
 $g("wkTbl").innerHTML = `<tr>${W.map((w, i) => `<th class="${i + 1 === d ? "today" : ""}">${w} ${koMD(addD(mon, i)).replace(/\(.\)/, "")}</th>`).join("")}</tr><tr>${JOB.map((j, i) => `<td class="${i + 1 === d ? "today" : ""}">${escG(j)}</td>`).join("")}</tr>`;
+// 이번 주 진행: 메일 작성기 기록 · 회신 추적 · 오늘 할 일 체크
+(function () {
+  const wk = ymdG(mondayG(new Date())), H = gjHist().filter((r) => r.wk === wk);
+  const cnt = (k) => { const a = H.filter((r) => r.kind === k); return [a.length, a.filter((r) => r.sent).length]; };
+  const [sh, shs] = cnt("ship"), [fr, frs] = cnt("airfri"), [po, pos] = cnt("po"), [ug, ugs] = cnt("urgent");
+  const R = (lsG.get("gj_replies_v1", {})[wk] || { rows: [] }).rows, wait = R.filter((r) => r.s === 0).length, bad = R.filter((r) => r.s === 2 || r.s === 3).length;
+  const T = lsG.get("gj_today_v1", {}), done = T.week === wk ? Object.values(T.done || {}).filter(Boolean).length : 0;
+  const tile = (href, t, main, sub, warn) => `<a class="tile" href="${href}"><b>${t}</b><span style="font-size:20px;font-weight:800;color:${warn ? "var(--warn)" : "var(--navy)"}">${main}</span><span>${sub}</span></a>`;
+  $g("prog").innerHTML = tile("sent.html", "📨 출하 요청 메일", `${sh}통`, sh ? `보냈음 ${shs} · 미표시 ${sh - shs}` : "아직 만든 기록 없음", sh && sh > shs)
+    + tile("sent.html", "✈ 금요일 에어 · 긴급", `${fr + ug}통`, `금요일 에어 ${fr}(보냄 ${frs}) · 긴급 ${ug}(보냄 ${ugs})`, fr + ug > frs + ugs)
+    + tile("sent.html", "📄 주문서 메일", `${po}통`, `보냈음 ${pos}`, po > pos)
+    + tile("replies.html", "💬 회신 대기", `${wait}곳`, R.length ? `전체 ${R.length}곳 · 불가 ${bad}곳` : "회신 추적에 아직 업체 없음", wait > 0)
+    + tile("today.html", "✅ 이번 주 체크", `${done}개`, "끝낸 일", false);
+})();
 </script>
 </body></html>

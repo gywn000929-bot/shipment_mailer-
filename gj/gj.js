@@ -1,7 +1,8 @@
 /* 계장님 전용 화면(gj/) 공통: 위쪽 메뉴, 날짜·주차, 복사, 저장, 설정 파일 읽기 */
 "use strict";
 const GJ_PAGES = [
-  ["index.html", "🏠 홈"], ["today.html", "✅ 오늘 할 일"], ["mails.html", "✉ 메일 문안"], ["vendors.html", "🏢 업체 카드"],
+  ["index.html", "🏠 홈"], ["today.html", "✅ 오늘 할 일"], ["sent.html", "📨 보낸 메일"], ["replies.html", "💬 회신 추적"], ["look.html", "🔍 업체별 품목"],
+  ["mails.html", "✉ 메일 문안"], ["vendors.html", "🏢 업체 카드"], ["notes.html", "📝 업체 메모"],
   ["calendar.html", "📅 달력"], ["closing.html", "📋 월말 마감"], ["calc.html", "🧮 계산기"], ["words.html", "📖 용어"],
   ["help.html", "🆘 막힐 때"], ["print.html", "🖨 한 장 요약"],
 ];
@@ -49,4 +50,17 @@ async function gjVendors() {
   const all = XLSX.utils.sheet_to_json(wb.Sheets["업체"], { defval: "" }).filter((r) => String(r["업체"]).trim() && !String(r["업체"]).startsWith("※") && !no(r["활성"]));
   const mine = all.filter((r) => !exc.includes(String(r["업체"]).trim()));
   return { set, all, mine, exc, no };
+}
+
+/* 메일 작성기가 이 PC에 남긴 기록(같은 사이트라 읽을 수 있음). 한 건 = {keys:[...], vendor, subject, at, sent, who}
+   keys: 출하 요청 "ship|월요일|업체", 금요일 에어 "airfri|월요일|업체", 긴급 "urgent|월요일|업체", 주문서 "po|번호", 발주 점검 "ordchk|월요일|업체" */
+const HIST_KEY = "mailmaker_hist_v2";
+const KIND_KO = { ship: "출하 요청", airfri: "금요일 에어", urgent: "긴급 자재", po: "주문서", ordchk: "발주 잔량 확인", internal: "사내", old: "예전 기록" };
+function gjHist() { return lsG.get(HIST_KEY, []).map((r, i) => { const k = (r.keys || [""])[0], parts = k.split("|"), kind = parts[0] || "old";
+  const wk = ["ship", "airfri", "urgent", "ordchk", "internal"].includes(kind) && /^\d{4}-\d{2}-\d{2}$/.test(parts[1] || "") ? parts[1] : ymdG(mondayG(new Date(r.at)));
+  return { ...r, i, kind, wk, pos: (r.keys || []).filter((x) => x.startsWith("po|")).map((x) => x.slice(3)) }; }); }
+function gjSetSent(i, sent) { const h = lsG.get(HIST_KEY, []); if (h[i]) { h[i].sent = sent; lsG.set(HIST_KEY, h); } }
+function gjDownload(wb, name) {   // 엑셀 받기 (한글 파일 이름 유지)
+  const blob = new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })]), a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
