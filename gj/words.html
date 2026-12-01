@@ -1,0 +1,57 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>용어</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="gj.css?v=1"><script src="gj.js?v=1"></script>
+<style>dl.w{margin:0}dl.w>div{display:grid;grid-template-columns:170px 1fr;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}dl.w dt{font-weight:800;color:var(--navy)}dl.w dd{margin:0}@media(max-width:600px){dl.w>div{grid-template-columns:1fr;gap:2px}}</style>
+</head><body>
+<main>
+<section class="card"><h2>용어 찾기 <small id="cnt"></small></h2>
+ <input type="search" id="q" placeholder="예: B-R, REMAIN, 수주처, 파렛트" style="width:100%">
+ <div class="row" id="cats"></div>
+ <dl class="w" id="list"></dl>
+</section>
+</main>
+<script>
+gjHeader("용어", "리스트·메일·전산에 나오는 말");
+const W = [
+  ["리스트", "ETD", "배가 태국으로 떠나는 날(선적일). 리스트의 ETD 04-DEC-26 같은 칸은 그 날 배에 실을 수량입니다."],
+  ["리스트", "SUM", "그 품목의 ETD 칸을 모두 더한 수량."],
+  ["리스트", "BALANCE", "전산의 미납수량 합계(업체에 발주했지만 아직 안 들어온 양)."],
+  ["리스트", "STOCK", "대아에 있는 재고(공장별 Stock 파일)."],
+  ["리스트", "BALANCE 1", "BALANCE + STOCK. 앞으로 쓸 수 있는 양."],
+  ["리스트", "B-R", "BALANCE 1 − 요청 수량(선박은 SUM, 에어는 Purchase request). 빨간 음수면 모자랍니다."],
+  ["리스트", "거래처명(매칭)", "그 품목을 어느 업체에 요청할지. 같은 MAKER도 품목에 따라 업체가 다를 수 있습니다(예: KET → 한국단자/태양단자)."],
+  ["에어", "Purchase request", "태국이 비행기로 요청한 수량. 600>>2,100처럼 바뀐 값은 뒤의 수를 씁니다."],
+  ["에어", "Short Del.", "태국 공장에서 자재가 떨어지는 날. URGENT면 급한 품목."],
+  ["에어", "NEED ETD", "태국이 원하는 출발일."],
+  ["에어", "화요일 에어", "월요일 리스트의 에어. KET·에어 장납 품목은 전부, 나머지는 URGENT만 화요일 입고로 요청."],
+  ["에어", "금요일 에어 · REMAIN", "수요일에 남효주가 보내는 REMAIN 리스트(요청 − 출고수량)로 금요일 입고를 요청하는 메일. 제목 끝에 (금요일 에어)."],
+  ["에어", "Air up", "금요일 컨펌 후 리스트 시트. 다음 주 월요일 에어 표의 바탕."],
+  ["에어", "에어 컨펌", "금요일에 태국에 보낼 에어 STOCK/CONFIRM을 정리하는 일(에어 컨펌 도우미)."],
+  ["공장", "F1 · F2 · F5", "태국 공장. 전산 수주처 코드는 F1=1010, F2=1060, F5=1150. F5는 따로 묶어 다룹니다."],
+  ["공장", "FC (Forecast)", "확정 전 예상 요청. 요청 파일 이름의 FC 11-25 DEC는 그 기간 예상치."],
+  ["공장", "1st · 2nd … (차수)", "요청 파일에서 같은 ETD를 다시 수정한 차수. 마지막(최종) 차수 칸을 씁니다."],
+  ["전산", "미납수량 합계", "업체별·품목별로 아직 안 들어온 발주 수량. 리스트의 BALANCE가 됩니다."],
+  ["전산", "수주번호", "F1DTP260930-016처럼 앞 두 글자가 공장. 태국 주문 번호."],
+  ["전산", "발주번호 (PO)", "PO-0000047685. 주문서 메일 제목은 업체-47685처럼 뒤 숫자."],
+  ["전산", "업체코드", "전산 업체코드(예: 대일CST 2090). 입고 파일 네 번째 칸."],
+  ["전산", "(K) 품목", "KET 품목 중 따로 관리하는 코드(K030-…). 출고 내역에 같은 품목이 (K)를 붙여 두 줄로 나옵니다."],
+  ["포장", "P/T", "파렛트. 파렛트 수량 양식에 숫자만 적으면 파렛트."],
+  ["포장", "B · R", "박스(B), 롤(R). 3B, 8R처럼 적습니다. 번영하이테크·대아산업은 롤 단위."],
+  ["포장", "MOQ · 포장단위", "한 번에 주문해야 하는 최소 수량 · 한 박스 수량. 발주 수량은 이 단위로 올립니다."],
+  ["메일", ".eml", "메일 작성기가 만드는 메일 파일. 더블클릭하면 Outlook 새 메일 창으로 열립니다."],
+  ["메일", "공통참조", "모든 메일에 들어가는 참조(ejkim, hjnam). 설정 파일에서 고칩니다."],
+  ["메일", "긴급 자재 메일", "월요일에 KET에 따로 보내는 「긴급 자재의 건」. 붉은 칸이 급한 품목."],
+  ["정산", "USD 출고단가", "한국단가 ÷ 1,330 × 1.06, 소수점 5자리. 정산에는 반올림·버림 중 낮은 쪽."],
+];
+const cats = [...new Set(W.map((w) => w[0]))]; let cat = "";
+$g("cats").innerHTML = ["전체", ...cats].map((c) => `<button class="sm" data-c="${c === "전체" ? "" : c}">${c}</button>`).join("");
+$g("cats").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; cat = b.dataset.c; render(); };
+function render() {
+  const q = $g("q").value.trim().toLowerCase(), hit = (s) => q ? escG(s).replace(new RegExp(escG(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), (m) => `<mark>${m}</mark>`) : escG(s);
+  const rows = W.filter((w) => (!cat || w[0] === cat) && (!q || (w[1] + w[2]).toLowerCase().includes(q)));
+  $g("list").innerHTML = rows.map((w) => `<div><dt>${hit(w[1])} <span class="pill">${w[0]}</span></dt><dd>${hit(w[2])}</dd></div>`).join("") || '<div class="muted">찾는 말이 없습니다.</div>';
+  $g("cnt").textContent = `${rows.length} / ${W.length}개`;
+}
+$g("q").addEventListener("input", render); render();
+</script>
+</body></html>

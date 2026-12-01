@@ -1,0 +1,45 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>업체 카드</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="gj.css?v=1"><script src="gj.js?v=1"></script>
+<style>.vc{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff}.vc h3{margin:0 0 6px;font-size:16px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.vc dl{display:grid;grid-template-columns:88px 1fr;gap:3px 10px;margin:0;font-size:13.5px}.vc dt{color:var(--mut)}.vc dd{margin:0;word-break:break-all}.vc .act{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}</style>
+</head><body>
+<main>
+<section class="card"><h2>업체 카드 <small id="info">불러오는 중…</small></h2>
+ <div class="row"><input type="search" id="q" placeholder="업체·MAKER·메일 주소 찾기" style="flex:1;min-width:220px">
+  <select id="scope"><option value="mine">계장님 담당</option><option value="all">전체 업체</option></select>
+  <select id="kind"><option value="">보내는 방식 전부</option><option value="x">엑셀 첨부</option><option value="b">본문 표</option><option value="n">출하 요청 메일 없음</option><option value="miss">메일 주소 없음</option></select></div>
+ <div class="hint">올려 둔 설정 파일(config_kim.xlsx) 기준입니다. 업체 정보를 고치면 여기도 저절로 바뀝니다.</div>
+</section>
+<div class="cards" id="cards"></div>
+</main>
+<script>
+gjHeader("업체 카드", "받는 사람 · 보내는 방식 · 업체코드");
+let R = null;
+const kind = (r) => R.no(r["출하요청발송"]) ? "n" : /^Y/i.test(r["엑셀첨부"]) ? "x" : "b";
+const TAG = { x: '<span class="pill ok">엑셀 첨부</span>', b: '<span class="pill">본문 표</span>', n: '<span class="pill warn">출하 요청 메일 없음</span>' };
+function render() {
+  if (!R) return;
+  const q = $g("q").value.trim().toLowerCase(), k = $g("kind").value, rows = ($g("scope").value === "mine" ? R.mine : R.all)
+    .filter((r) => !q || Object.values(r).join(" ").toLowerCase().includes(q))
+    .filter((r) => !k || (k === "miss" ? !String(r["받는사람"]).trim() : kind(r) === k));
+  $g("cards").innerHTML = rows.map((r, i) => {
+    const nm = String(r["업체"]).trim(), to = String(r["받는사람"] || "").trim(), cc = String(r["추가참조"] || "").trim();
+    return `<div class="vc"><h3>${escG(nm)} ${TAG[kind(r)]} ${R.no(r["발주서발송"]) ? '<span class="pill err">주문서 안 보냄</span>' : ""} ${String(R.set["긴급메일업체"] || "").split(/[,;]/).map((x) => x.trim()).includes(nm) ? '<span class="pill warn">긴급 자재 메일</span>' : ""}</h3><dl>`
+      + `<dt>받는 사람</dt><dd>${to ? escG(to) : '<b style="color:var(--err)">메일 주소 없음</b>'}</dd>`
+      + (cc ? `<dt>추가 참조</dt><dd>${escG(cc)}</dd>` : "")
+      + (String(r["호칭"] || "").trim() ? `<dt>호칭</dt><dd>${escG(r["호칭"])}</dd>` : "")
+      + `<dt>MAKER</dt><dd>${escG(r["MAKER"] || "-")}</dd><dt>업체코드</dt><dd>${escG(r["업체코드"] || "-")}</dd>`
+      + (String(r["주문서약칭"] || "").trim() ? `<dt>주문서 제목</dt><dd>${escG(r["주문서약칭"])}-번호</dd>` : "")
+      + (String(r["메모"] || "").trim() ? `<dt>메모</dt><dd>${escG(r["메모"])}</dd>` : "")
+      + `</dl><div class="act">${to ? `<button class="sm" data-cp="${i}">메일 주소 복사</button>` : ""}<a class="btn sm" href="mails.html?v=${encodeURIComponent(nm)}">메일 문안 쓰기</a></div></div>`;
+  }).join("") || '<div class="card">찾는 업체가 없습니다.</div>';
+  $g("cards").onclick = (e) => { const b = e.target.closest("button[data-cp]"); if (!b) return; const r = rows[+b.dataset.cp]; gjCopy([r["받는사람"], r["추가참조"]].filter((x) => String(x || "").trim()).join(", "), "메일 주소를 복사했습니다"); };
+}
+["q", "scope", "kind"].forEach((id) => $g(id).addEventListener("input", render));
+gjVendors().then((r) => { R = r; $g("info").textContent = `계장님 담당 ${r.mine.length}곳 · 전체 ${r.all.length}곳 · 메일 주소 없는 담당 업체 ${r.mine.filter((x) => !String(x["받는사람"]).trim()).length}곳`; render(); })
+  .catch(() => { $g("info").textContent = "설정 파일을 읽지 못했습니다 (인터넷 연결 확인)"; });
+</script>
+</body></html>

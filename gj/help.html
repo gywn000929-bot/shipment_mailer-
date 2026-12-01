@@ -1,0 +1,36 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>막힐 때</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="gj.css?v=1"><script src="gj.js?v=1"></script>
+<style>details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0;background:#fff}details summary{cursor:pointer;font-weight:700}details[open] summary{color:var(--navy2);margin-bottom:6px}details ol,details ul{margin:6px 0;padding-left:20px}</style>
+</head><body>
+<main>
+<section class="card"><h2>막힐 때 먼저 보는 곳</h2>
+ <input type="search" id="q" placeholder="예: eml, 주소, 404, 업체 모름" style="width:100%">
+ <div id="list"></div>
+</section>
+</main>
+<script>
+gjHeader("막힐 때", "자주 생기는 일과 해결 방법");
+const H = [
+  ["화면", "화면이 404(File not found)로 나와요", ["방금 고친 화면이면 사이트에 올라가는 데 1~2분 걸립니다.", "Ctrl+F5(맥은 Cmd+Shift+R)로 새로고침합니다.", "그래도 안 되면 주소 철자를 확인하고 남효주에게 알려 주세요."]],
+  ["화면", "고친 화면이 안 보이고 예전 화면이 나와요", ["Ctrl+F5를 한 번 누르세요.", "메일 작성기는 새 버전이 있으면 알아서 한 번 새로고침합니다."]],
+  ["메일", ".eml이 Outlook 새 메일 창으로 안 열려요", ["메일 작성기 ☰ 더보기 → 🔰 처음 확인을 해 봅니다.", "그래도 안 되면 각 메일의 「다른 방법」(새 메일 창 + 본문 복사 + 첨부 개별 받기)을 씁니다.", "새 Outlook이면 .eml이 읽기 창으로 열릴 수 있습니다. 이때도 「다른 방법」이 편합니다."]],
+  ["메일", "「받는 사람 없음」이 나와요", ["그 줄의 빈칸에 메일 주소를 적고 저장하면 다음부터 기억합니다.", "계속 쓰려면 🏢 업체 메일 주소에서 고치고 「저장하고 설정 파일 받기」 → 남효주에게 전달."]],
+  ["메일", "업체를 모르는 품목(미지정)이 나와요", ["결과 아래 「미지정 업체 지정하기」에서 업체를 고르고 저장한 뒤 다시 만듭니다.", "자주 나오면 업체 시트의 MAKER 칸에 그 MAKER를 더해야 합니다(남효주에게)."]],
+  ["메일", "기준 주(○월 ○째주)가 틀려요", ["리스트의 NEED ETD 날짜로 자동으로 맞춥니다.", "다른 주로 만들려면 기준 주 날짜를 직접 바꾸고 다시 누르세요.", "주차는 그 주 목요일이 속한 달 기준입니다(계산기 화면에서 확인)."]],
+  ["메일", "같은 메일을 두 번 보낼까 걱정돼요", ["이미 만든 메일은 기본으로 빠집니다(중복 방지 기록).", "보낸 뒤 목록에서 「Outlook에서 보냈음」을 체크해 두면 다음에 확실히 빠집니다."]],
+  ["메일", "주문서 메일에 한국단자·연호·경신이 없어요", ["정상입니다. 세 곳은 주문서 메일을 보내지 않도록 설정돼 있습니다(KET·경신은 엑셀 발주서 별도)."]],
+  ["엑셀", "리스트 엑셀을 넣었는데 아무것도 안 나와요", ["선박 및 에어리스트 원본 엑셀인지 확인합니다(다른 사람이 고쳐 저장한 파일이면 시트 이름이 바뀌었을 수 있음).", "수요일 REMAIN은 엑셀 대신 메일 본문 표를 복사해 붙여넣어도 됩니다."]],
+  ["엑셀", "KET 대기건에서 같은 품목이 두 줄로 나와요", ["F5와 F1·F2는 일부러 따로 묶습니다.", "같은 공장인데 두 줄이면 품목명 철자가 다른 경우입니다. 한 줄을 지우고 수량을 합쳐 적으세요."]],
+  ["엑셀", "파렛트 합계가 0으로 나와요", ["양식 엑셀의 SUM은 3B·8R 같은 글자를 0으로 셉니다.", "🧱 파렛트 수량 취합 화면은 단위별로 따로 더합니다."]],
+  ["기타", "체크·메모가 사라졌어요", ["이 화면의 체크·메모는 그 PC의 브라우저에 저장됩니다. 다른 PC·다른 브라우저에서는 안 보입니다.", "인터넷 사용 기록을 지우면 같이 지워질 수 있습니다."]],
+  ["기타", "고칠 점이 있어요", ["화면을 캡처해서 남효주에게 보내 주세요. 어느 화면, 무엇을 넣었는지 같이 알려 주면 빨리 고칠 수 있습니다."]],
+];
+function render() {
+  const q = $g("q").value.trim().toLowerCase();
+  const rows = H.filter((h) => !q || (h[1] + h[2].join(" ")).toLowerCase().includes(q));
+  $g("list").innerHTML = rows.map((h) => `<details ${q ? "open" : ""}><summary><span class="pill">${h[0]}</span> ${escG(h[1])}</summary><ol>${h[2].map((x) => `<li>${escG(x)}</li>`).join("")}</ol></details>`).join("") || '<p class="muted">찾는 내용이 없습니다. 화면을 캡처해 남효주에게 알려 주세요.</p>';
+}
+$g("q").addEventListener("input", render); render();
+</script>
+</body></html>
