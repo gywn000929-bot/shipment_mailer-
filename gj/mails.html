@@ -1,0 +1,82 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>메일 문안</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="gj.css?v=1"><script src="gj.js?v=1"></script>
+</head><body>
+<main>
+<section class="card"><h2>메일 문안 <small>메일 작성기로 만들지 않는 메일을 손으로 쓸 때</small></h2>
+ <p class="lead">왼쪽에서 문안을 고르고 칸을 채우면 오른쪽에 제목·본문이 완성됩니다. 업체를 고르면 받는 사람·참조도 설정 파일에서 채워집니다.</p>
+ <div class="grid2">
+  <div>
+   <div class="row"><label>문안</label><select id="tpl" style="flex:1"></select></div>
+   <div class="row"><label>업체</label><select id="vend" style="flex:1"><option value="">(업체 고르기)</option></select></div>
+   <div class="row"><label>호칭</label><input type="text" id="title" placeholder="예: 대리님" style="width:120px"><label>주차</label><input type="text" id="week" style="width:110px"></div>
+   <div class="row"><label>날짜</label><input type="date" id="date"><label>번호</label><input type="text" id="po" placeholder="PO / 주문서 번호" style="width:150px"></div>
+   <div class="row" style="align-items:flex-start"><label style="padding-top:8px">품목</label><textarea id="items" rows="5" placeholder="한 줄에 하나: 품명 / 수량 (메일 본문 표를 붙여넣어도 됩니다)"></textarea></div>
+   <div class="row" style="align-items:flex-start"><label style="padding-top:8px">덧붙일 말</label><textarea id="memo" rows="2" placeholder="필요할 때만"></textarea></div>
+   <div class="hint" id="tplHint"></div>
+  </div>
+  <div>
+   <div class="row"><b>받는 사람</b><span id="to" class="muted" style="word-break:break-all"></span></div>
+   <div class="row"><b>참조</b><span id="cc" class="muted" style="word-break:break-all"></span></div>
+   <div class="row"><b>제목</b><input type="text" id="subj" style="flex:1"><button class="sm" id="cpSubj">복사</button></div>
+   <textarea id="body" rows="16"></textarea>
+   <div class="row"><button class="pri" id="cpBody">📋 본문 복사</button><a class="btn" id="mailto" href="#">✉ 새 메일 창 열기</a><button class="sm" id="cpAll">받는 사람·참조 복사</button></div>
+   <div class="hint">새 메일 창은 Outlook 기본 설정에 따라 열립니다. 본문 서식(굵게 등)은 Outlook에서 맞춰 주세요.</div>
+  </div>
+ </div>
+</section>
+</main>
+<script>
+gjHeader("메일 문안", "칸만 채우면 완성되는 메일");
+const ME = "대아홀딩스 김민지 계장입니다.";
+const head = (v) => `${v.title ? v.title + " " : ""}수고많으십니다.\n${ME}\n\n`;
+const list = (v, unit) => v.items.length ? v.items.map((x, i) => `${i + 1}. ${x}`).join("\n") : `1. 〔품명〕 / 〔수량〕${unit || ""}`;
+const dt = (v) => v.date ? koFull(v.date) : "〔날짜〕";
+const TPL = [
+  ["출하 요청 (직접 쓰기)", "메일 작성기에서 빠진 업체에 따로 보낼 때", (v) => [`${v.week} 자재 출하 요청의 건`, `${head(v)}상기 제목과 같이 ${v.week} 자재 출하 요청 드립니다.\n출하 불가능한 자재가 생길 경우 꼭 연락 주시기 바랍니다.\n\n(${dt(v)}까지 입고 요망)\n${list(v)}\n\n${v.memo ? v.memo + "\n\n" : ""}감사합니다.`]],
+  ["금요일 에어 추가 요청", "수요일에 금요일 입고 에어를 더 요청할 때", (v) => [`${v.week} 자재 출하의 건(에어)`, `${head(v)}상기 제목과 같이 ${v.week} 자재(에어) 출하 요청 드리오니\n출하 불가능할 경우 꼭 연락 주시기 바랍니다.\n\n에어 (${dt(v)}까지 입고 요망)\n${list(v)}\n\n${v.memo ? v.memo + "\n\n" : ""}감사합니다.`]],
+  ["주문서 송부", "주문서 PDF를 손으로 보낼 때 (제목 = 업체-번호)", (v) => [`${v.short || v.vend || "〔업체〕"}-${v.po || "〔번호〕"}`, `${head(v)}발주서 첨부드립니다.\n${v.memo ? "\n" + v.memo + "\n" : ""}\n감사합니다.`]],
+  ["주문서 수정 재발송", "납기·수량을 고친 주문서를 다시 보낼 때", (v) => [`RE: ${v.short || v.vend || "〔업체〕"}-${v.po || "〔번호〕"} (수정)`, `${head(v)}${v.items.length ? v.items.join(", ") + " " : ""}${v.memo || "〔납기/수량〕"}을(를) 수정한 주문서를 첨부하오니\n기존 주문서는 폐기 후 해당 주문서를 참고 부탁드립니다.\n\n혼선을 드려 죄송합니다.\n감사합니다.`]],
+  ["회신 요청", "출하 요청 메일에 답이 없을 때", (v) => [`RE: ${v.week} 자재 출하 요청의 건 (회신 요청)`, `${head(v)}${v.week} 자재 출하 요청 메일 관련하여 아직 회신을 받지 못해 다시 연락드립니다.\n출하 가능 수량과 입고 예정일 회신 부탁드립니다.\n${v.items.length ? "\n" + list(v) + "\n" : ""}\n${v.memo ? v.memo + "\n\n" : ""}감사합니다.`]],
+  ["미입고 · 수량 차이 확인", "요청했는데 안 들어왔거나 수량이 다를 때", (v) => [`${v.week} 미입고 자재 확인의 건`, `${head(v)}${dt(v)} 입고 요청 드린 자재 중 아래 품목이 입고되지 않았거나 수량이 달라 확인 부탁드립니다.\n\n${list(v)}\n\n입고 예정일 회신 부탁드립니다.\n${v.memo ? "\n" + v.memo + "\n" : ""}\n감사합니다.`]],
+  ["발주 잔량 일정 확인", "남은 발주의 입고 일정을 물을 때", (v) => [`발주 잔량 입고 일정 확인의 건`, `${head(v)}아래 발주 잔량의 입고 예정일 확인 부탁드립니다.\n\n${list(v)}\n\n${v.memo ? v.memo + "\n\n" : ""}감사합니다.`]],
+  ["긴급 자재 요청", "태국 URGENT 품목을 따로 급히 요청할 때", (v) => [`[긴급] 자재 출하 요청의 건`, `${head(v)}태국 공장 긴급 요청으로 아래 자재 출하 부탁드립니다.\n${dt(v)}까지 입고가 필요합니다.\n\n${list(v)}\n\n어려우시면 가능한 수량과 일정을 바로 회신 부탁드립니다.\n${v.memo ? "\n" + v.memo + "\n" : ""}\n감사합니다.`]],
+  ["휴무로 일정 변경 안내", "휴무 때문에 입고·출하 날짜가 바뀔 때", (v) => [`휴무에 따른 입고 일정 변경 안내`, `${head(v)}${v.memo || "〔휴무 내용〕"}으로 인해 이번 주 입고 요망일을 ${dt(v)}로 변경하여 안내드립니다.\n일정 확인 부탁드립니다.\n\n감사합니다.`]],
+  ["품질 서류 요청", "Mill Sheet·성적서 등을 받을 때", (v) => [`품질 서류 요청의 건`, `${head(v)}아래 품목의 품질 서류(${v.memo || "Mill Sheet / 성적서"}) 송부 부탁드립니다.\n\n${list(v)}\n\n감사합니다.`]],
+  ["단가 변경 수신 확인", "업체의 단가 변경 안내에 답할 때", (v) => [`RE: 단가 변경 안내의 건`, `${head(v)}단가 변경 안내 잘 받았습니다.\n${v.memo || "〔적용 시점〕"}부터 반영하겠습니다.\n${v.items.length ? "\n" + list(v) + "\n" : ""}\n감사합니다.`]],
+  ["거래명세서 요청", "입고분 거래명세서가 안 왔을 때", (v) => [`거래명세서 요청의 건`, `${head(v)}${dt(v)} 입고분 거래명세서 송부 부탁드립니다.\n${v.items.length ? "\n" + list(v) + "\n" : ""}\n감사합니다.`]],
+];
+let V = { all: [], set: {} };
+$g("tpl").innerHTML = TPL.map((t, i) => `<option value="${i}">${escG(t[0])}</option>`).join("");
+$g("week").value = weekText(new Date());
+function vals() {
+  const v = V.all.find((r) => String(r["업체"]).trim() === $g("vend").value);
+  const ds = $g("date").value;
+  return { vend: $g("vend").value, short: v ? String(v["주문서약칭"] || "").trim() : "", title: $g("title").value.trim(), week: $g("week").value.trim() || "〔주차〕",
+    date: ds ? new Date(ds + "T00:00") : null, po: $g("po").value.trim(), memo: $g("memo").value.trim(),
+    items: $g("items").value.split(/\r?\n/).map((l) => l.replace(/\t+/g, " / ").trim()).filter(Boolean), row: v };
+}
+function render() {
+  const t = TPL[+$g("tpl").value], v = vals(), [s, b] = t[2](v);
+  $g("tplHint").textContent = t[1];
+  $g("subj").value = s; $g("body").value = b;
+  const to = v.row ? String(v.row["받는사람"] || "").trim() : "", cc = [String(V.set["공통참조"] || "").trim(), v.row ? String(v.row["추가참조"] || "").trim() : ""].filter(Boolean).join(", ");
+  $g("to").textContent = to || (v.vend ? "메일 주소 없음" : "-"); $g("cc").textContent = cc || "-";
+  $g("mailto").href = `mailto:${to.replace(/\s+/g, "")}?${cc ? "cc=" + encodeURIComponent(cc) + "&" : ""}subject=${encodeURIComponent(s)}&body=${encodeURIComponent(b)}`;
+}
+["tpl", "vend", "title", "week", "date", "po", "items", "memo"].forEach((id) => $g(id).addEventListener("input", render));
+$g("vend").addEventListener("change", () => { const v = vals(); if (v.row && String(v.row["호칭"] || "").trim()) $g("title").value = String(v.row["호칭"]).trim(); render(); });
+$g("cpSubj").onclick = () => gjCopy($g("subj").value, "제목을 복사했습니다");
+$g("cpBody").onclick = () => gjCopy($g("body").value, "본문을 복사했습니다");
+$g("cpAll").onclick = () => gjCopy(`받는 사람: ${$g("to").textContent}\n참조: ${$g("cc").textContent}`, "받는 사람·참조를 복사했습니다");
+const q = new URLSearchParams(location.search); if (q.get("t")) $g("tpl").value = q.get("t");
+render();
+gjVendors().then((r) => {
+  V = r; const names = r.all.map((x) => String(x["업체"]).trim());
+  $g("vend").innerHTML = `<option value="">(업체 고르기)</option><optgroup label="계장님 담당">${r.mine.map((x) => `<option>${escG(String(x["업체"]).trim())}</option>`).join("")}</optgroup><optgroup label="그 밖의 업체">${names.filter((n) => !r.mine.some((m) => String(m["업체"]).trim() === n)).map((n) => `<option>${escG(n)}</option>`).join("")}</optgroup>`;
+  if (q.get("v")) $g("vend").value = q.get("v");
+  render();
+}).catch(() => gjToast("설정 파일을 읽지 못했습니다 (인터넷 연결 확인)"));
+</script>
+</body></html>
