@@ -38,9 +38,10 @@ function parseErp(tables) {
     const h = headerAt(t.rows, [["품명"], ["잔량", "발주수량", "수주수량"]]); if (h < 0) continue;
     const hr = t.rows[h], cN = colOf(hr, ["품명"]), cR = colOf(hr, ["잔량"]), cO = colOf(hr, ["수주수량", "발주수량"]), cM = colOf(hr, ["적요", "Fac", "공장"]), cD = colOf(hr, ["수주일자"]);
     const memoCol = cM >= 0 ? cM : 2;   // 작업양식 '연호 ERP' 시트처럼 C열에 F1·F2·F5만 적은 경우
-    const out = [];
+    const out = []; out.raw = { head: hr, rows: [] };
     for (const r of t.rows.slice(h + 1)) {
       const name = String(r[cN] == null ? "" : r[cN]).trim(); if (!name) continue;
+      out.raw.rows.push(r);
       const rem = yhNum(r[cR >= 0 ? cR : cO]), ord = yhNum(r[cO >= 0 ? cO : cR]);
       let d = cD >= 0 ? r[cD] : ""; if (d instanceof Date) d = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       out.push({ name, qty: rem, ord, memo: String(r[memoCol] == null ? "" : r[memoCol]).trim(), date: String(d || "").trim() });
@@ -52,7 +53,7 @@ function parseErp(tables) {
 
 /** 주간 선박 및 에어리스트(또는 작업양식) → {ship, air, etd, stock?, master?} */
 function parseList(tables, weeks) {
-  let ship = null, air = null, stock = null, master = null, terminal = null, etdNames = [], shipSheet = "", airSheet = "";
+  let ship = null, air = null, stock = null, master = null, terminal = null, etdNames = [], shipSheet = "", airSheet = "", shipRaw = null, airRaw = null;
   // 선박: ITEM CD + ETD 열이 있는 시트 중 ETD 열이 가장 많은 것
   let best = 0;
   for (const t of tables) {
@@ -63,7 +64,9 @@ function parseList(tables, weeks) {
   if (ship) {
     const { t, h, hr, etd } = ship, cF = colOf(hr, ["Fac", "FAC"]), cC = colOf(hr, ["ITEM CD"]), cMk = colOf(hr, ["MAKER"]), cN = colOf(hr, ["ITEM NM", "Part Name"]), cB = colOf(hr, ["BALANCE"]);
     const use = etd.slice(0, weeks); etdNames = use.map(([x]) => x.replace(/^ETD\s*/i, "")); shipSheet = t.name;
-    ship = t.rows.slice(h + 1).filter((r) => String(r[cN] || "").trim() && isYeonho(cMk >= 0 ? r[cMk] : "", r[cN])).map((r) => ({
+    const rr = t.rows.slice(h + 1).filter((r) => String(r[cN] || "").trim() && isYeonho(cMk >= 0 ? r[cMk] : "", r[cN]));
+    shipRaw = { head: t.rows[h], rows: rr, use: use.map(([, i]) => i), cF, cN };
+    ship = rr.map((r) => ({
       fac: r[cF], code: String(r[cC] || "").trim(), name: String(r[cN]).trim(), qty: use.reduce((a, [, i]) => a + yhNum(r[i]), 0), wait: 0, bal: cB >= 0 ? r[cB] : 0 }));
   }
   // 에어: Purchase request 열이 있는 시트 우선, 없으면 Remain
@@ -75,14 +78,16 @@ function parseList(tables, weeks) {
   if (airT) {
     const { t, h, key } = airT, hr = t.rows[h], cF = colOf(hr, ["FAC", "Fac"]), cC = colOf(hr, ["Item cd", "ITEM CD"]), cMk = colOf(hr, ["Maker", "MAKER"]), cN = colOf(hr, ["Part Name", "ITEM NM"]), cQ = colOf(hr, [key]), cB = colOf(hr, ["BALANCE"]);
     airSheet = `${t.name} (${key})`;
-    air = t.rows.slice(h + 1).filter((r) => String(r[cN] || "").trim() && isYeonho(cMk >= 0 ? r[cMk] : "", r[cN])).map((r) => ({ fac: r[cF], code: String(r[cC] || "").trim(), name: String(r[cN]).trim(), qty: r[cQ], bal: cB >= 0 ? r[cB] : 0 }));
+    const rr = t.rows.slice(h + 1).filter((r) => String(r[cN] || "").trim() && isYeonho(cMk >= 0 ? r[cMk] : "", r[cN]));
+    airRaw = { head: hr, rows: rr, cQ, cF, cN };
+    air = rr.map((r) => ({ fac: r[cF], code: String(r[cC] || "").trim(), name: String(r[cN]).trim(), qty: r[cQ], bal: cB >= 0 ? r[cB] : 0 }));
   }
   for (const t of tables) {
     if (!stock && (/재고/.test(t.name) || headerAt(t.rows, [["Shipped"]]) >= 0)) { try { stock = parseStock([t]); } catch (e) { /* 재고 표 아님 */ } }
     if (!master && /마스터/.test(t.name)) master = readMaster(t);
     if (!terminal && /터미널/.test(t.name)) terminal = readTerminal(t);
   }
-  return { ship: ship || [], air: air || [], etdNames, shipSheet, airSheet, stock, master, terminal };
+  return { ship: ship || [], air: air || [], etdNames, shipSheet, airSheet, shipRaw, airRaw, stock, master, terminal };
 }
 function parseStock(tables) {
   for (const t of tables) {
@@ -254,7 +259,57 @@ function downloadOrder() {
   }, [7, 38, 11, 11, 11, 11, 11, 15, 11, 12, 12]), "최종발주");
   const d = [["FAC", "품명", "발주필요량"], ...daeaRows().map((x) => [x.fac, x.name, x.qty])];
   XLSX.utils.book_append_sheet(wb, sheetOf(d, (r) => (r === 0 ? XS.head : null), [7, 38, 14]), "대아 ERP");
+  for (const [name, ws] of sourceSheets()) XLSX.utils.book_append_sheet(wb, ws, name);
   XLSX.writeFile(wb, `연호 최종발주_${stamp()}.xlsx`);
+}
+// 재확인용: 계산에 실제로 들어간 원본 줄(연호 ERP · 선박 · Air · 재고) + 오른쪽에 '어떻게 반영됐는지' 열
+const XS_ADD = { font: { bold: true, color: { rgb: "000000" } }, fill: { fgColor: { rgb: "C9E4C5" } }, alignment: { horizontal: "center", vertical: "center", wrapText: true } };
+const XS_USE = { font: { bold: true, color: { rgb: "000000" } }, fill: { fgColor: { rgb: "FFD54F" } }, alignment: { horizontal: "center", vertical: "center", wrapText: true } };
+function rawSheet(head, rows, extraHead, extraFn, useCols = []) {
+  const n = Math.max(head.length, ...rows.map((r) => r.length));
+  const pad = (r) => Array.from({ length: n }, (_, i) => (r[i] == null ? "" : r[i]));
+  const aoa = [[...pad(head).map((x) => String(x)), ...extraHead], ...rows.map((r) => [...pad(r), ...extraFn(r)])];
+  const widths = aoa[0].map((_, c) => Math.min(40, Math.max(8, ...aoa.slice(0, 200).map((r) => String(r[c] instanceof Date ? "2026-01-01" : r[c] == null ? "" : r[c]).length + 2))));
+  return sheetOf(aoa, (r, c) => {
+    if (r === 0) return c >= n ? XS_ADD : useCols.includes(c) ? XS_USE : XS.head;
+    if (c >= n) return { fill: { fgColor: { rgb: "EEF7EC" } }, font: { bold: true } };
+    if (useCols.includes(c)) return { fill: { fgColor: { rgb: "FFF8CC" } } };
+    return aoa[r][c] instanceof Date ? { numFmt: "yyyy-mm-dd" } : null;
+  }, widths);
+}
+function sourceSheets() {
+  const out = [], mm = new Map();
+  for (const [y, d] of S.master) if (String(d || "").trim()) mm.set(yhKeyP(d), String(y || "").trim());
+  const toYh = (nm) => { const k = yhKeyP(nm); return mm.has(k) ? [mm.get(k), "매칭완료"] : [nm, "미등록"]; };
+  const up = $("upool").checked;
+  if (S.before && S.before.rows.raw) {
+    const items = S.before.rows; let i = 0;
+    out.push(["연호 ERP", rawSheet(items.raw.head, items.raw.rows, ["적용 공장", "연호대기로 반영"], () => {
+      const x = items[i++]; let fac = yhFac(x.memo);
+      if (fac === "긴급" && !up) { const m = String(x.memo).toUpperCase().match(/F\d/); fac = m ? m[0] : "긴급"; }
+      return [fac === "긴급" ? "긴급(공장 무관)" : fac, x.qty];
+    })]);
+  }
+  const L = S.list;
+  if (L && L.shipRaw) {
+    const R = L.shipRaw;
+    out.push(["선박", rawSheet(R.head, R.rows, [`선박 수량 (ETD ${R.use.length}주 합)`, "연호 품명(마스터)", "매칭"], (r) => {
+      const [y, st] = toYh(String(r[R.cN]).trim());
+      return [R.use.reduce((a, i) => a + yhNum(r[i]), 0), y, st];
+    }, R.use)]);
+  }
+  if (L && L.airRaw) {
+    const R = L.airRaw;
+    out.push(["Air", rawSheet(R.head, R.rows, ["AIR 수량(반영)", "연호 품명(마스터)", "매칭"], (r) => {
+      const [y, st] = toYh(String(r[R.cN]).trim());
+      return [yhNum(r[R.cQ]), y, st];
+    }, [R.cQ])]);
+  }
+  const st = stockRows();
+  if (st && st.length) {
+    out.push(["재고", rawSheet(["FAC", "ITEM CD", "Part Name", "수량"], st.map((x) => [x.fac, x.code, x.name, x.qty]), ["본사대기로 반영"], (r) => [yhNum(r[3])], [3])]);
+  }
+  return out;
 }
 function downloadCheck() {
   if (!S.check) return alert("③ 발주 후 미납조회를 넣어 주세요.");
@@ -281,7 +336,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("upool").checked = store.get("upool", false);
   $("mnote").textContent = S.masterNote;
   wireDrops();
-  $("weeks").addEventListener("change", () => { store.set("weeks", weeks()); if (S.list && S.list.tabs) { const p = parseList(S.list.tabs, weeks()); Object.assign(S.list, { ship: p.ship, etdNames: p.etdNames }); document.querySelector('.drop[data-k="list"] .st').innerHTML = `<b>${esc(S.list.file)}</b><br>${esc(listNote(S.list))}`; } compute(); });
+  $("weeks").addEventListener("change", () => { store.set("weeks", weeks()); if (S.list && S.list.tabs) { const p = parseList(S.list.tabs, weeks()); Object.assign(S.list, { ship: p.ship, etdNames: p.etdNames, shipRaw: p.shipRaw }); document.querySelector('.drop[data-k="list"] .st').innerHTML = `<b>${esc(S.list.file)}</b><br>${esc(listNote(S.list))}`; } compute(); });
   $("upool").addEventListener("change", () => { store.set("upool", $("upool").checked); compute(); });
   $("adate").addEventListener("change", (e) => { S.afterDate = e.target.value; renderCheck(); });
   document.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { S.filter = b.dataset.f; document.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x === b)); renderOrder(); }));
