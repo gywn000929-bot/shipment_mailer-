@@ -90,8 +90,8 @@ function buildShipBody(v, air, ship, etdSel, airDate, shipDate, settings, attach
   let tpl = clean(settings[friday ? "금요에어본문" : "출하요청본문"]) ? settings[friday ? "금요에어본문" : "출하요청본문"] : friday ? FRI_TPL_DEFAULT : SHIP_TPL_DEFAULT;
   // 고친 문구에서 {선박}/{에어} 줄을 지웠어도 표가 빠지지 않게 맨 끝에 붙인다
   for (const [k, blk] of [["선박", shipBlk], ["에어", airBlk]]) if (blk && !new RegExp("^\\s*\\{" + k + "\\}\\s*$", "m").test(tpl)) tpl += `\n\n{${k}}`;
-  const memo = v.memo ? `<p style="color:red;font-weight:bold;background:#fff3cd;padding:6px;border:2px solid red">※ ${esc(v.memo)} (보내기 전 이 줄은 지워 주세요)</p>` : "";
-  return memo + (v.recvLine ? P(esc(v.recvLine)) + BR : "") + templateHtml(tpl, { 인사: greet, 안내: guide, 호칭: v.title ? v.title + " " : "" }, { 선박: shipBlk, 에어: airBlk });
+  // 업체 메모는 메일 본문에 넣지 않는다 (결과 화면의 메모 표시로만 보여 줌)
+  return (v.recvLine ? P(esc(v.recvLine)) + BR : "") + templateHtml(tpl, { 인사: greet, 안내: guide, 호칭: v.title ? v.title + " " : "" }, { 선박: shipBlk, 에어: airBlk });
 }
 function buildPoBody(v, settings) {
   let tpl = settings["주문서본문"] || ("안녕하세요. " + (settings["발신자소개"] || "대아홀딩스 남효주 입니다.") + "\n수고 많으십니다.\n\n상기 제목에 따라 주문서 송부하오니\n첨부파일 확인 및 수신 여부 회신 부탁드리겠습니다.\n\n감사합니다.");

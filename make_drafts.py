@@ -333,9 +333,7 @@ def build_body(vendor, air_df, ship_df, etd_sel, month, week, air_date, ship_dat
     has_ship = ship_df is not None and len(ship_df)
     has_air = air_df is not None and len(air_df)
     out = []
-    if vendor["memo"]:
-        out.append(f'<p style="color:red;font-weight:bold;background:#fff3cd;padding:6px;border:2px solid red">'
-                   f'※ {html.escape(vendor["memo"])} (보내기 전 이 줄은 지워 주세요)</p>')
+    # 업체 메모는 메일 본문에 넣지 않는다 (미리보기 출력에만 표시)
     if vendor["recv_line"]:
         out += [p(html.escape(vendor["recv_line"])), br]
     greet = (vendor["title"] + " " if vendor["title"] else "") + (str(settings.get("출하요청인사") or "").strip() or "안녕하세요.") + " " + settings.get("발신자소개", "대아홀딩스 남효주 입니다.")
