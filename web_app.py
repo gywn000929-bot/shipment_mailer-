@@ -6,7 +6,7 @@
 """
 import io, json, os, re, runpy, sys, threading, time, webbrowser, socket, datetime as dt
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 
 HERE = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 UPLOAD = os.path.join(HERE, "uploads")
@@ -131,18 +131,65 @@ def save_upload(name, data):
 
 
 # ---------------------------------------------------------------- HTTP
+# GitHub 화면(https://gywn000929-bot.github.io/...)에서도 이 PC의 Outlook에 초안을 넣을 수 있게 허용하는 출처
+ALLOWED_ORIGINS = {"https://gywn000929-bot.github.io"}
+STATIC_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+                ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".png": "image/png",
+                ".ico": "image/x-icon", ".svg": "image/svg+xml", ".json": "application/json; charset=utf-8"}
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):  # 콘솔 조용히
         pass
 
+    def _origin_ok(self):
+        o = self.headers.get("Origin")
+        if not o:
+            return True
+        return o in ALLOWED_ORIGINS or re.match(r"^http://(127\.0\.0\.1|localhost):\d+$", o) is not None
+
+    def _cors(self):
+        o = self.headers.get("Origin")
+        if o and self._origin_ok():
+            self.send_header("Access-Control-Allow-Origin", o)
+            self.send_header("Vary", "Origin")
+
     def _json(self, obj, code=200):
         b = json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code); self.send_header("Content-Type", "application/json; charset=utf-8")
+        self._cors()
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+    def do_OPTIONS(self):
+        self.send_response(204 if self._origin_ok() else 403)
+        self._cors()
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("Content-Length", "0"); self.end_headers()
+
+    def _static(self, rel):
+        path = os.path.normpath(os.path.join(HERE, rel.lstrip("/")))
+        ext = os.path.splitext(path)[1].lower()
+        if not path.startswith(HERE + os.sep) or ext not in STATIC_TYPES or not os.path.isfile(path):
+            return False
+        with open(path, "rb") as f:
+            b = f.read()
+        self.send_response(200); self.send_header("Content-Type", STATIC_TYPES[ext])
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+        return True
 
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query)
-        if u.path == "/":
+        if u.path.startswith("/api/") and not self._origin_ok():
+            return self.send_error(403)
+        if u.path == "/api/ping":
+            self._json({"ok": True, "app": "mailmaker", "outlook": sys.platform.startswith("win")})
+        elif u.path == "/" and os.path.isfile(os.path.join(HERE, "index.html")):
+            self._static("index.html")
+        elif u.path in ("/", "/old"):
             b = INDEX_HTML.encode()
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
@@ -168,11 +215,13 @@ class H(BaseHTTPRequestHandler):
                 self._json({"ok": True})
             except Exception as e:
                 self._json({"ok": False, "error": str(e)})
-        else:
+        elif not self._static(unquote(u.path)):
             self.send_error(404)
 
     def do_POST(self):
         u = urlparse(self.path)
+        if not self._origin_ok():
+            return self.send_error(403)
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n)
         ctype = self.headers.get("Content-Type", "")
@@ -180,7 +229,14 @@ class H(BaseHTTPRequestHandler):
             fields, files = parse_multipart(body, ctype)
         else:
             fields, files = (json.loads(body.decode() or "{}"), {})
-        if u.path == "/api/run_ship":
+        if u.path == "/api/outlook_drafts":
+            try:
+                from outlook_bridge import save_drafts
+                res = save_drafts(fields.get("mails", []))
+                self._json({"ok": all(r["ok"] for r in res), "results": res})
+            except Exception as e:
+                self._json({"ok": False, "error": str(e)})
+        elif u.path == "/api/run_ship":
             ship = save_upload(*files["ship"][0]) if files.get("ship") else fields.get("ship_path", "")
             air = save_upload(*files["air"][0]) if files.get("air") else fields.get("air_path", "")
             if not ship and not air:
@@ -367,7 +423,7 @@ def main():
             except OSError:
                 port += 1
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://127.0.0.1:{port}/" + ("?who=kim" if "--kim" in sys.argv else "")
     print("메일 작성기 화면:", url, "(이 창은 닫지 마세요. 끝나면 닫으면 됩니다)")
     if "--no-browser" not in sys.argv:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
