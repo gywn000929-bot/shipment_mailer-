@@ -48,6 +48,7 @@ function renderResult() {
   const copyMode = pref("check", CONFIG_NAME) === "copy";
   $("resultCard").style.display = RESULT.mails.length || RESULT.unmatched.length ? "" : "none";
   $("btnZip").style.display = ready.length ? "" : "none";
+  $("btnOutlook").style.display = ready.length ? "" : "none";
   $("resultTitle").textContent = ready.length ? `만들어진 메일 ${ready.length}통` : "만들어진 메일 없음";
   $("resultHint").innerHTML = copyMode
     ? '이 PC는 <b>복사해서 보내기</b> 방식입니다. 메일마다 <b>1. 새 메일 창 열기 → 2. 본문 복사 후 붙여넣기(Ctrl+V) → 3. 첨부 받아서 끌어다 놓기</b> 순서로 하고, 확인 후 보내세요. (자동 발송 없음)'
@@ -131,6 +132,48 @@ async function downloadZip() {
   recordDownload(sel); renderResult();
   toast(`메일 ${sel.length}통을 ZIP으로 받았습니다. 압축을 풀고 .eml 파일을 더블클릭하면 Outlook 새 메일 창이 열립니다. 전산용 입고 엑셀은 "입고파일" 폴더에 있습니다.`);
   $("afterZip").style.display = "";
+}
+
+// ---------------------------------------------------------------- Outlook 임시 보관함에 바로 저장
+// 이 PC에서 메일 작성기 프로그램(0_run_web.bat → web_app.py)이 켜져 있으면 그 프로그램이 클래식 Outlook에 초안을 넣는다.
+async function findBridge() {
+  const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? [location.origin] : [];
+  for (const base of [...local, ...[8765, 8766, 8767, 8768, 8769].map((p) => "http://127.0.0.1:" + p)]) {
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 1500);
+      const r = await fetch(base + "/api/ping", { signal: ctl.signal }); clearTimeout(t);
+      const j = await r.json(); if (j && j.app === "mailmaker") return base;
+    } catch {}
+  }
+  return null;
+}
+async function saveToOutlook() {
+  const sel = RESULT.mails.filter((m) => m.include && !m.noTo);
+  if (!sel.length) { toast("포함된 메일이 없습니다 (왼쪽 '포함' 체크 확인)"); return; }
+  const btn = $("btnOutlook"); btn.disabled = true; const label = btn.textContent; btn.textContent = "⏳ Outlook에 넣는 중...";
+  try {
+    const base = await findBridge();
+    if (!base) {
+      alert("이 PC에서 메일 작성기 프로그램이 켜져 있지 않습니다.\n\n바탕화면의 MailMakerKim(또는 MailMakerWeb) 아이콘을 더블클릭해 켠 뒤 다시 눌러 주세요.\n\n(프로그램을 설치하지 않은 PC에서는 📦 전부 받기(ZIP)로 받아 .eml 파일을 더블클릭하세요)");
+      return;
+    }
+    const mails = sel.map((m) => ({
+      to: m.to, cc: m.cc, subject: m.subject,
+      html: m.customHtml != null ? m.customHtml : bodyWrap(CONFIG.settings, m.body),
+      html_has_sig: m.customHtml != null,   // 고친 메일은 서명까지 들어 있음. 아니면 Outlook 기본 서명(없으면 설정 서명)을 붙인다
+      sig_text: CONFIG.settings["서명"] || "",
+      attachments: (m.attachments || []).map((a) => ({ name: a.name, b64: b64(a.data) })),
+    }));
+    const r = await fetch(base + "/api/outlook_drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mails }) });
+    const j = await r.json();
+    if (j.error) { alert("Outlook에 넣지 못했습니다: " + j.error + "\n\n클래식 Outlook이 켜져 있는지, 오른쪽 위 '새 Outlook' 스위치가 꺼져 있는지 확인하세요."); return; }
+    const okN = j.results.filter((x) => x.ok).length, bad = j.results.filter((x) => !x.ok);
+    recordDownload(sel.filter((m, i) => j.results[i] && j.results[i].ok)); renderResult();
+    log(`[Outlook] 임시 보관함에 초안 ${okN}통 저장` + (bad.length ? ` · 실패 ${bad.length}통: ` + bad.map((x) => `${x.subject} (${x.error})`).join(" / ") : ""), bad.length ? "warn" : "ok");
+    if (bad.length) alert(`${okN}통 저장, ${bad.length}통 실패\n\n` + bad.map((x) => `${x.subject}: ${x.error}`).join("\n"));
+    else toast(`✅ Outlook 임시 보관함에 메일 ${okN}통을 넣었습니다. Outlook에서 확인하고 보내세요.`);
+  } catch (e) { alert("Outlook에 넣지 못했습니다: " + e.message); }
+  finally { btn.disabled = false; btn.textContent = label; }
 }
 
 // ---------------------------------------------------------------- 미지정 업체 지정
@@ -343,7 +386,7 @@ window.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".modeBtn").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
   { const d = new Date().getDay(), q = new URLSearchParams(location.search).get("mode");
     setMode(["mon", "wed", "po"].includes(q) ? q : d === 3 || d === 4 ? "wed" : "mon", true); }
-  $("btnShip").onclick = () => runShip(false); $("btnPo").onclick = runPo; $("btnZip").onclick = downloadZip;
+  $("btnShip").onclick = () => runShip(false); $("btnPo").onclick = runPo; $("btnZip").onclick = downloadZip; $("btnOutlook").onclick = saveToOutlook;
   $("btnAssign").onclick = saveAssign;
   $("btnDlCfg").onclick = downloadConfig; $("btnDiscard").onclick = discardLocal;
   $("btnEdit").onclick = () => openEditor(false, "vend"); $("btnMailText").onclick = () => openEditor(false, "mail"); $("btnEditNoMail").onclick = () => openEditor(true);
