@@ -1,0 +1,63 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>계산기</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="gj.css?v=3"><script src="gj.js?v=3"></script>
+<style>.out{font-size:22px;font-weight:800;color:var(--navy);margin:6px 0}.out small{font-size:13px;font-weight:400;color:var(--mut)}</style>
+</head><body>
+<main>
+<div class="grid2">
+<section class="card"><h2>📦 포장 단위로 올리기</h2>
+ <p class="lead">필요한 수량을 박스(포장) 단위로 맞춥니다. 예: 35072-9702는 박스당 9,000개.</p>
+ <div class="row"><label>필요 수량</label><input type="text" id="pkNeed" value="20000" style="width:120px"><label>포장 단위</label><input type="text" id="pkUnit" value="9000" style="width:100px"></div>
+ <div class="out" id="pkOut"></div>
+</section>
+<section class="card"><h2>⏰ 납기 지난 날수</h2>
+ <p class="lead">납기일부터 오늘(또는 기준일)까지 며칠 지났는지.</p>
+ <div class="row"><label>납기일</label><input type="date" id="dDue"><label>기준일</label><input type="date" id="dBase"></div>
+ <div class="out" id="dOut"></div>
+</section>
+<section class="card"><h2>📅 입고 요망일</h2>
+ <p class="lead">메일 작성기 기준: 선박은 그 주 <b>수요일</b>, 화요일 에어는 <b>화요일</b>, 금요일 에어는 <b>금요일</b>. 휴무가 끼면 직접 바꿔 주세요.</p>
+ <div class="row"><label>아무 날짜</label><input type="date" id="wDay"></div>
+ <div id="wOut"></div>
+</section>
+<section class="card"><h2>💵 USD 출고단가</h2>
+ <p class="lead">한국단가 ÷ 환율 × (1 + 마진). 소수점 5자리(6자리에서 반올림), 정산에는 반올림·버림 중 낮은 쪽.</p>
+ <div class="row"><label>한국단가(원)</label><input type="text" id="uK" value="14.8" style="width:100px"><label>환율</label><input type="text" id="uR" value="1330" style="width:80px"><label>마진 %</label><input type="text" id="uM" value="6" style="width:60px"></div>
+ <div class="out" id="uOut"></div>
+</section>
+<section class="card"><h2>➗ 비율 · 차이</h2>
+ <p class="lead">요청 대비 입고, 지난주 대비 이번 주처럼 두 수를 비교.</p>
+ <div class="row"><label>기준(요청)</label><input type="text" id="rA" value="10200" style="width:110px"><label>비교(입고)</label><input type="text" id="rB" value="5400" style="width:110px"></div>
+ <div class="out" id="rOut"></div>
+</section>
+<section class="card"><h2>🧱 파렛트 · 롤 · 박스 더하기</h2>
+ <p class="lead">"3, 0.5, 3B, 8R"처럼 섞어 적으면 단위별로 더합니다.</p>
+ <input type="text" id="pIn" value="3, 0.5, 3B, 8R, 11B" style="width:100%">
+ <div class="out" id="pOut"></div>
+</section>
+</div>
+</main>
+<script>
+gjHeader("계산기", "자주 하는 계산 모음");
+const num = (v) => { const n = Number(String(v).replace(/,/g, "").trim()); return isNaN(n) ? 0 : n; };
+const f0 = (n) => Math.round(n).toLocaleString();
+function calc() {
+  const need = num($g("pkNeed").value), unit = num($g("pkUnit").value);
+  if (unit > 0) { const box = Math.ceil(need / unit), q = box * unit; $g("pkOut").innerHTML = `${f0(q)} <small>= ${box}박스 × ${f0(unit)} · 더 받는 양 ${f0(q - need)}</small>`; } else $g("pkOut").textContent = "포장 단위를 적어 주세요";
+  const due = $g("dDue").value, base = $g("dBase").value || ymdG(new Date());
+  if (due) { const n = Math.round((new Date(base + "T00:00") - new Date(due + "T00:00")) / 86400000); $g("dOut").innerHTML = n > 0 ? `${n}일 지남` : n === 0 ? "오늘이 납기" : `${-n}일 남음`; } else $g("dOut").innerHTML = '<small>납기일을 고르세요</small>';
+  const wd = $g("wDay").value ? new Date($g("wDay").value + "T00:00") : new Date(), m = mondayG(wd);
+  $g("wOut").innerHTML = `<table><tr><th>${escG(weekText(wd))}</th><th>입고 요망일</th></tr><tr><td>선박</td><td><b>${koFull(addD(m, 2))}</b></td></tr><tr><td>화요일 에어</td><td><b>${koFull(addD(m, 1))}</b></td></tr><tr><td>금요일 에어</td><td><b>${koFull(addD(m, 4))}</b></td></tr></table>`;
+  const k = num($g("uK").value), r = num($g("uR").value), mg = num($g("uM").value) / 100;
+  if (r > 0) { const raw = k / r * (1 + mg), rnd = Math.round(raw * 1e5) / 1e5, cut = Math.floor(raw * 1e5) / 1e5; $g("uOut").innerHTML = `${rnd.toFixed(5)} <small>반올림 · 버림 ${cut.toFixed(5)} · 정산용 ${Math.min(rnd, cut).toFixed(5)}</small>`; }
+  const a = num($g("rA").value), b = num($g("rB").value);
+  $g("rOut").innerHTML = a ? `${(b / a * 100).toFixed(1)}% <small>차이 ${f0(b - a)} (${b >= a ? "많음" : "모자람"})</small>` : "";
+  const t = { "": 0, B: 0, R: 0 }; let bad = 0;
+  $g("pIn").value.split(/[,\s]+/).filter(Boolean).forEach((x) => { const mm = x.toUpperCase().replace(/P\/?T$/, "").match(/^(\d+(?:\.\d+)?)([BR]?)$/); if (mm) t[mm[2]] += Number(mm[1]); else bad++; });
+  $g("pOut").innerHTML = (Object.entries(t).filter(([, n]) => n).map(([u, n]) => `${Math.round(n * 100) / 100}${u || " P/T"}`).join(" + ") || "0") + (bad ? ` <small>읽지 못한 것 ${bad}개</small>` : "");
+}
+document.querySelectorAll("input").forEach((i) => i.addEventListener("input", calc));
+$g("dBase").value = ymdG(new Date()); $g("wDay").value = ymdG(new Date());
+calc();
+</script>
+</body></html>

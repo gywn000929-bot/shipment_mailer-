@@ -1,0 +1,45 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>오늘 할 일</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="gj.css?v=3"><script src="gj.js?v=3"></script>
+</head><body>
+<main>
+<section class="card"><h2>이번 주 체크 <small id="wk"></small></h2>
+ <p class="lead">끝낸 일을 누르면 줄이 그어집니다. 주가 바뀌면 자동으로 비워집니다. 오늘 요일이 맨 위에 옵니다.</p>
+ <div class="row noprint"><button class="sm" id="reset">이번 주 체크 모두 지우기</button><button class="sm" id="showAll">요일 순서대로 보기</button><span class="hint" id="cnt"></span></div>
+</section>
+<div id="days" style="display:grid;gap:16px"></div>
+<section class="card"><h2>내가 더한 일 <small>매주 반복할 일을 직접 적어 두세요</small></h2>
+ <div class="row noprint"><select id="addDay"><option value="1">월</option><option value="2">화</option><option value="3">수</option><option value="4">목</option><option value="5">금</option></select><input type="text" id="addText" placeholder="예: 경신 잔량 일정 확인 메일" style="flex:1;min-width:220px"><button class="pri sm" id="addBtn">더하기</button></div>
+ <div class="hint">더한 일은 그 요일 칸 맨 아래에 나옵니다. 지우려면 그 줄의 × 를 누르세요.</div>
+</section>
+</main>
+<script>
+gjHeader("오늘 할 일", "요일마다 할 일 체크");
+const TOOLS = { mon: TOOL("index.html?who=kim&mode=mon"), wed: TOOL("index.html?who=kim&mode=wed"), po: TOOL("index.html?who=kim&mode=po"), ket: TOOL("ket.html?who=kim"), pal: TOOL("pallet.html?who=kim"), air: "https://gywn000929-bot.github.io/air-confirm/", diff: "diff.html" };
+const BASE = GJ_ROUTINE;   // gj.js
+const now = new Date(), mon = mondayG(now), wkKey = ymdG(mon), KEY = "gj_today_v1", XKEY = "gj_today_extra_v1";
+let st = lsG.get(KEY, {}); if (st.week !== wkKey) st = { week: wkKey, done: {} };
+let extra = lsG.get(XKEY, []);
+let ordered = true;
+$g("wk").textContent = `${weekText(now)} · ${koMD(mon)} ~ ${koMD(addD(mon, 4))}`;
+function render() {
+  const t = now.getDay(), order = [1, 2, 3, 4, 5];
+  if (ordered && t >= 1 && t <= 5) { order.splice(order.indexOf(t), 1); order.unshift(t); }
+  let all = 0, done = 0;
+  $g("days").innerHTML = order.map((d) => {
+    const [title, items] = BASE[d], date = addD(mon, d - 1);
+    const rows = items.map((it, i) => ({ k: `${d}-${i}`, text: it[0], tool: it[1] })).concat(extra.filter((x) => x.day === d).map((x) => ({ k: `x-${x.id}`, text: x.text, xid: x.id })));
+    all += rows.length; done += rows.filter((r) => st.done[r.k]).length;
+    return `<section class="card ${d === t ? "today" : ""}"><h2>${"월화수목금"[d - 1]}요일 ${koMD(date).replace(/\(.\)/, "")} <small>${escG(title)}${d === t ? " · <b>오늘</b>" : ""}</small></h2><ul class="chk">`
+      + rows.map((r) => `<li class="${st.done[r.k] ? "done" : ""}"><input type="checkbox" data-k="${r.k}" ${st.done[r.k] ? "checked" : ""}><span>${escG(r.text)}${r.tool ? ` <a href="${TOOLS[r.tool]}" target="_blank" rel="noopener">열기 →</a>` : ""}${r.xid ? ` <a href="#" data-x="${r.xid}" class="noprint" style="color:#9ca3af;text-decoration:none">×</a>` : ""}</span></li>`).join("") + `</ul></section>`;
+  }).join("");
+  $g("cnt").textContent = `이번 주 ${all}개 중 ${done}개 끝`;
+}
+$g("days").addEventListener("change", (e) => { const k = e.target.dataset.k; if (!k) return; st.done[k] = e.target.checked; lsG.set(KEY, st); render(); });
+$g("days").addEventListener("click", (e) => { const a = e.target.closest("a[data-x]"); if (!a) return; e.preventDefault(); extra = extra.filter((x) => String(x.id) !== a.dataset.x); lsG.set(XKEY, extra); render(); });
+$g("reset").onclick = () => { if (!confirm("이번 주 체크를 모두 지울까요?")) return; st.done = {}; lsG.set(KEY, st); render(); };
+$g("showAll").onclick = () => { ordered = !ordered; $g("showAll").textContent = ordered ? "요일 순서대로 보기" : "오늘 먼저 보기"; render(); };
+$g("addBtn").onclick = () => { const t = $g("addText").value.trim(); if (!t) return; extra.push({ id: Date.now(), day: +$g("addDay").value, text: t }); lsG.set(XKEY, extra); $g("addText").value = ""; render(); gjToast("더했습니다"); };
+render();
+</script>
+</body></html>

@@ -1,0 +1,383 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>사용 안내 - 대아홀딩스 메일 작성기</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css");
+:root{--navy:#1B3A6B;--navy2:#2E5C8A;--navy3:#4A7AAD;--bg:#f5f7fa;--card:#fff;--line:#D0DFF0;--txt:#141414;--mut:#5b5b62;--pri:#2E5C8A;--pri2:#1B3A6B;--ok:#2E7D32;
+ --font:'Aptos','Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--txt);font-size:15px;line-height:1.7;text-rendering:optimizeLegibility;letter-spacing:-0.01em;-webkit-font-smoothing:antialiased}
+header{background:linear-gradient(135deg,#16315C,#2E5C8A);color:#fff;padding:26px 28px}
+header h1{margin:0;font-size:25px;font-weight:700;line-height:1.25}header p{margin:8px 0 0;font-size:16px;opacity:.85}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 16px 60px;display:grid;grid-template-columns:250px 1fr;gap:24px;align-items:start}
+nav{position:sticky;top:16px;background:linear-gradient(180deg,#16315C,#1B3A6B);border-radius:12px;padding:16px 12px 12px;font-size:15px}
+nav b{display:block;margin:0 8px 6px;color:rgba(255,255,255,.88);font-size:12px;letter-spacing:1px;font-weight:700}
+nav a{display:block;padding:8px 10px;border-radius:8px;color:rgba(255,255,255,.88);text-decoration:none;border-left:3px solid transparent}nav a:hover{background:rgba(255,255,255,.09);color:#fff}
+nav .tools{border-top:1px solid rgba(255,255,255,.15);margin-top:10px;padding-top:12px}nav .tools a{color:#fff;font-weight:600}
+@media(max-width:860px){.wrap{grid-template-columns:1fr}nav{position:static}}
+main{min-width:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 26px;margin-bottom:18px}
+h2{margin:0 0 6px;font-size:20px;font-weight:700;color:var(--navy);display:flex;gap:10px;align-items:center;line-height:1.3}
+h2 .n{display:inline-flex;width:32px;height:32px;border-radius:50%;background:var(--navy2);color:#fff;font-size:16px;font-weight:700;align-items:center;justify-content:center;flex:none;font-variant-numeric:tabular-nums}
+h3{margin:24px 0 6px;font-size:16px;font-weight:700;color:var(--navy)}
+p{margin:8px 0}.lead{color:var(--mut);margin-top:0;font-size:15px}
+ol,ul{margin:8px 0;padding-left:22px}li{margin:6px 0}
+ol.steps{list-style:none;padding:0;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;padding:11px 14px 11px 56px;border:1px solid var(--line);border-radius:10px;margin:8px 0;background:#fafcff}
+ol.steps>li::before{content:counter(s);position:absolute;left:14px;top:11px;width:28px;height:28px;border-radius:50%;background:var(--navy2);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.btn{display:inline-block;border-radius:6px;padding:1px 9px;font-size:13.5px;background:#D4E4F7;color:var(--navy);white-space:nowrap;font-weight:700;line-height:1.6}
+.btn.pri{background:var(--navy2);color:#fff}.btn.ok{background:var(--ok);color:#fff}
+.box{border-radius:8px;padding:12px 16px;margin:12px 0;font-size:14.5px;line-height:1.65}
+.tip{background:#EEF3FA;border-left:3px solid var(--navy3)}.warn{background:#FFF8E1;border-left:3px solid #F9A825}.stop{background:#FFF3E0;border-left:3px solid #E65100}.good{background:#E8F5E9;border-left:3px solid #2E7D32}
+.box>b:first-child{display:block;margin-bottom:2px;color:var(--navy)}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px;font-variant-numeric:tabular-nums}
+th{background:var(--navy2);color:#fff;padding:10px 14px;text-align:left;font-weight:600;font-size:14px;white-space:nowrap}
+td{padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.flow div{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fafcff;font-size:14px;line-height:1.6;color:var(--mut)}
+.flow div b{display:block;font-size:16px;color:var(--navy);margin:2px 0}.flow div span{display:inline-block;background:var(--navy);color:#fff;border-radius:10px;padding:1px 10px;font-size:12px;font-weight:600}
+@media(max-width:860px){.flow{grid-template-columns:1fr 1fr}}
+.tool{display:block;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:8px 0;text-decoration:none;color:var(--txt);background:#fff}
+.tool:hover{border-color:var(--navy3);background:#f6f9fe}.tool b{color:var(--navy);font-size:16px;font-weight:700}.tool small{display:block;color:var(--mut);font-size:14px;margin-top:2px}
+code{background:#EEF3FA;color:var(--navy);border-radius:4px;padding:1px 7px;font-family:var(--mono);font-size:13.5px}
+.q{font-weight:700;color:var(--navy);margin-top:18px}.a{margin:3px 0 0 0;color:var(--mut)}
+.muted{color:var(--mut);font-size:14px}
+</style></head><body>
+<header><h1>사용 안내</h1><p>대아홀딩스 주간 리스트 · 메일 작성기 · 입고 파일 — 처음 쓰는 분도 이 순서대로 따라 하면 됩니다</p></header>
+<div class="wrap">
+<nav><b>차례</b>
+ <a href="#start">먼저 알아 둘 것</a>
+ <a href="#week">한 주 순서 한눈에</a>
+ <a href="#first">1. 처음 한 번만 하는 확인</a>
+ <a href="#list">2. 주간 리스트 만들기</a>
+ <a href="#ship">3. 출하 요청 메일</a>
+ <a href="#air">3-1. 화요일 에어 · 금요일 에어</a>
+ <a href="#ket">4. KET 긴급 자재 메일</a>
+ <a href="#order">🧮 발주 점검</a>
+ <a href="#ketpal">📦 KET 대기건 · 파렛트</a>
+ <a href="#pallet">🧱 파렛트 수량 취합</a>
+ <a href="#match">🔎 업체 미납 대사</a>
+ <a href="#tools">🧰 작은 도구</a>
+ <a href="#edit">메일 문구 고치기</a>
+ <a href="#po">5. 주문서 메일</a>
+ <a href="#inbound">6. 입고 파일 만들기</a>
+ <a href="#vendor">7. 업체 정보 고치기</a>
+ <a href="#faq">막힐 때 보는 곳</a>
+ <a href="#limits">꼭 직접 확인할 것</a>
+ <div class="tools"><b>화면 바로 가기</b>
+  <a data-nav href="list.html">📋 주간 리스트 만들기</a>
+  <a data-nav href="index.html">📮 메일 작성기</a>
+  <a data-nav href="inbound.html">📦 입고 파일 만들기</a>
+  <a data-nav href="my.html">🗓 내 담당 업체 · 요일별 할 일</a></div>
+</nav>
+<main>
+
+<section id="start"><h2>먼저 알아 둘 것</h2>
+ <p class="lead">화면은 세 개입니다. 인터넷 주소로 열기만 하면 되고, 따로 설치할 것은 없습니다.</p>
+ <a class="tool" data-nav href="list.html"><b>📋 주간 리스트 만들기</b><small>받은 요청 파일과 전산 Balance를 넣으면 "선박 및 에어리스트" 엑셀이 나옵니다</small></a>
+ <a class="tool" data-nav href="index.html"><b>📮 메일 작성기</b><small>리스트 엑셀이나 주문서 PDF를 넣으면 업체별 메일이 만들어집니다</small></a>
+ <a class="tool" data-nav href="inbound.html"><b>📦 입고 파일 만들기</b><small>업체가 입고수량을 적어 보낸 엑셀을 전산에 올리는 엑셀로 바꿉니다</small></a>
+ <div class="box good"><b>안심하고 쓰세요</b>
+  <ul><li><b>메일이 저절로 나가지 않습니다.</b> 이 화면은 메일을 "만들어" 주기만 하고, 보내는 것은 Outlook에서 직접 "보내기"를 눌러야 합니다.</li>
+  <li><b>넣은 파일은 내 PC 밖으로 나가지 않습니다.</b> 엑셀과 PDF는 이 브라우저 안에서만 읽습니다.</li>
+  <li>잘못 눌러도 원본 파일은 바뀌지 않습니다. 다시 넣고 다시 누르면 됩니다.</li></ul></div>
+ <div class="box tip"><b>준비물</b>크롬이나 엣지 브라우저, 그리고 Outlook. 세 화면 주소는 즐겨찾기에 넣어 두세요.</div>
+</section>
+
+<section id="week"><h2>한 주 순서 한눈에</h2>
+ <div class="flow">
+  <div><span>파일 받은 날</span><b>리스트 만들기</b>요청 파일 + 전산 Balance → 선박 및 에어리스트 엑셀</div>
+  <div><span>월요일</span><b>메일 보내기</b>남효주에게 받은 주간 리스트로 출하 요청 메일(선박 + 화요일 에어), KET 긴급 자재 메일</div>
+  <div><span>수요일</span><b>금요일 에어 메일</b>남효주에게 받은 REMAIN 리스트 엑셀을 그대로 넣으면 금요일 에어 메일</div>
+  <div><span>금요일</span><b>에어 컨펌</b>에어 컨펌 도우미로 컨펌</div>
+  <div><span>업체 회신 후</span><b>입고 파일</b>입고수량이 적힌 엑셀 → 전산에 올리는 엑셀</div>
+ </div>
+ <p>주문서 메일은 요일과 상관없이, 주문서 PDF가 나올 때마다 메일 작성기에서 만듭니다.</p>
+</section>
+
+<section id="first"><h2><span class="n">1</span>처음 한 번만 하는 확인</h2>
+ <p class="lead">내 PC의 Outlook에서 메일 파일이 제대로 열리는지 딱 한 번 확인합니다. 5분이면 됩니다.</p>
+ <ol class="steps">
+  <li><b>메일 작성기</b>를 엽니다. 위쪽에 "처음 한 번만" 상자가 보입니다. 안 보이면 오른쪽 위 <span class="btn">🔰 처음 확인</span>을 누릅니다.</li>
+  <li><span class="btn pri">시험 메일 파일 받기</span>를 누릅니다. <code>시험메일.eml</code> 파일이 내려받아집니다. 받는 사람이 내 주소라서 실수로 보내도 괜찮습니다.</li>
+  <li>받은 파일을 <b>더블클릭</b>합니다. 브라우저의 다운로드 목록에서 파일 이름을 눌러도 됩니다.</li>
+  <li>어떻게 열렸는지 화면에서 <b>맞는 버튼 하나</b>를 누릅니다. 그다음은 화면이 알려 주는 대로 하면 됩니다.</li>
+ </ol>
+ <table>
+  <tr><th>이렇게 열렸으면</th><th>뜻</th><th>할 일</th></tr>
+  <tr><td>새 메일 창이 열리고 <b>"보내기" 버튼이 있다</b></td><td>정상입니다</td><td>서명이 몇 번 보이는지만 골라 주면 끝</td></tr>
+  <tr><td>열렸지만 <b>"보내기"가 없다</b> (받은 메일처럼 보인다)</td><td>"새 Outlook"을 쓰고 있을 가능성이 큽니다</td><td>Outlook 오른쪽 위 "새 Outlook" 스위치를 끄고 다시 해 보거나, "복사해서 보내기 방식"을 고릅니다</td></tr>
+  <tr><td><b>다른 프로그램</b>이 열리거나 아무 일도 없다</td><td>메일 파일을 여는 프로그램이 Outlook으로 정해져 있지 않습니다</td><td>파일을 마우스 오른쪽 버튼 → 연결 프로그램 → Outlook → "항상"</td></tr>
+ </table>
+ <div class="box tip"><b>서명이 두 번 보이면</b>"두 번 보인다"를 누르세요. 다음부터 이 화면이 서명을 넣지 않습니다. 나중에 바꾸려면 메일 작성기의 "고급 설정"에서 "본문 끝에 서명 넣기"를 켜고 끄면 됩니다.</div>
+ <div class="box warn"><b>이 확인은 PC마다 한 번씩</b>PC를 바꾸거나 다른 브라우저를 쓰면 한 번 더 해야 합니다.</div>
+</section>
+
+<section id="list"><h2><span class="n">2</span>주간 리스트 만들기</h2>
+ <p class="lead">받은 파일을 옮겨 붙이거나 엑셀 매크로를 돌릴 필요 없이, 파일을 넣으면 리스트가 나옵니다.</p>
+ <h3>넣을 파일</h3>
+ <table>
+  <tr><th>파일</th><th>설명</th></tr>
+  <tr><td>선박 요청 파일 3개</td><td>F1, F2, F5 요청 파일. 받은 그대로 넣습니다.</td></tr>
+  <tr><td>에어 리포트</td><td>F1·F2 에어 요청 리포트.</td></tr>
+  <tr><td>전산 Balance</td><td>전산에서 받은 미납수량 합계 파일. 공장별로 하나씩, JST 것도 따로.</td></tr>
+  <tr><td>Stock</td><td>재고 파일이 있으면 같이 넣습니다.</td></tr>
+  <tr><td>거래처 표</td><td>"거래처코드" 시트가 들어 있는 엑셀. <b>한 번 넣으면 이 PC가 기억</b>하므로, 거래처가 바뀌었을 때만 다시 넣으면 됩니다.</td></tr>
+ </table>
+ <div class="box warn"><b>JST Balance 파일은 이름에 "JST"가 꼭 들어가야 합니다</b>예: <code>F2_JST_Bal.xls</code>. 파일 안에는 JST인지 구분할 표시가 없어서 이름으로 알아봅니다. 잘못 잡혔으면 표의 "자리" 칸에서 바꿀 수 있습니다.</div>
+ <h3>순서</h3>
+ <ol class="steps">
+  <li><b>주간 리스트 만들기</b> 화면을 엽니다.</li>
+  <li>위 파일들을 <b>한꺼번에</b> 점선 칸에 끌어다 놓습니다. 폴더에서 여러 개를 골라 한 번에 끌면 됩니다.</li>
+  <li>칸 아래에 <b>초록 표시</b>가 생깁니다. "✔ F1 선박 요청", "✔ F2 Balance"처럼 들어온 파일이 초록이 됩니다. 회색으로 남은 것은 아직 안 들어온 파일입니다.</li>
+  <li><span class="btn pri">리스트 만들기</span>를 누릅니다.</li>
+  <li>결과 요약을 읽습니다. 주황색 ⚠ 줄이 있으면 아래 표를 보세요.</li>
+  <li><span class="btn ok">📥 리스트 엑셀 받기</span>를 누르면 <code>선박 및 에어리스트_ETD ….xlsx</code>가 받아집니다.</li>
+ </ol>
+ <table>
+  <tr><th>주황색 ⚠ 내용</th><th>뜻과 할 일</th></tr>
+  <tr><td>"F1 Balance 파일이 없어 …"</td><td>그 공장 Balance 파일이 안 들어왔습니다. 파일을 더 끌어다 놓고 다시 "리스트 만들기"를 누릅니다.</td></tr>
+  <tr><td>"거래처를 못 붙인 MAKER: …"</td><td>거래처 표에 그 MAKER가 없습니다. 거래처 표 엑셀에 한 줄 추가한 뒤 그 파일을 다시 넣습니다.</td></tr>
+  <tr><td>"어느 공장의 Balance인지 몰라 …"</td><td>표의 "자리" 칸에서 공장을 골라 줍니다.</td></tr>
+ </table>
+ <div class="box tip"><b>받은 엑셀에서 계속 작업하세요</b>출고수량, 컨펌, Air up 시트처럼 손으로 적는 부분은 받은 엑셀에서 평소처럼 하면 됩니다. 틀 고정은 엑셀에서 직접 걸어 주세요.</div>
+ <p>리스트를 고치지 않고 바로 메일을 만들 거라면 <span class="btn pri">이 리스트로 메일 만들기 →</span>를 누르세요. 메일 작성기로 넘어가면서 리스트가 자동으로 들어갑니다.</p>
+</section>
+
+<section id="ship"><h2><span class="n">3</span>출하 요청 메일</h2>
+ <p class="lead">리스트 엑셀 하나로 업체별 메일이 한꺼번에 만들어집니다.</p>
+ <ol class="steps">
+  <li><b>메일 작성기</b>를 엽니다. 오른쪽 위에 "보내는 사람: 김민지 계장"이 맞는지 봅니다.</li>
+  <li>왼쪽 "출하 요청 메일" 칸의 <b>선박리스트</b> 자리에 리스트 엑셀을 끌어다 놓습니다. 에어 표가 같은 파일에 있으면 에어 칸은 비워 두어도 됩니다.</li>
+  <li><b>기준 주 월요일</b> 날짜를 확인합니다. 이 날짜로 제목의 "○월 ○주"와 입고 요청 날짜가 정해집니다.</li>
+  <li><span class="btn pri">1. 미리보기 · 메일 만들기</span>를 누릅니다.</li>
+  <li>아래에 업체별 메일 목록이 나옵니다. <span class="btn">본문 보기</span>로 몇 개 열어 내용을 확인합니다.</li>
+  <li><span class="btn ok">📦 전부 받기 (ZIP)</span>을 누릅니다.</li>
+  <li>받은 ZIP 파일을 마우스 오른쪽 버튼 → "압축 풀기".</li>
+  <li>폴더 안의 메일 파일을 <b>하나씩 더블클릭</b>합니다. Outlook 새 메일 창이 열리면 받는 사람과 첨부를 확인하고 <b>보내기</b>를 누릅니다.</li>
+  <li>보낸 메일은 화면 목록에서 <b>"Outlook에서 보냈음"</b>에 체크해 둡니다.</li>
+ </ol>
+ <div class="box tip"><b>내 업체만 만들기</b>"기준 주 월요일" 아래의 <b>내 업체만</b>을 체크하면 내가 맡은 업체의 메일만 만들어집니다. 다른 사람이 맡은 업체는 빠지고, 새로 생긴 업체는 자동으로 내 쪽에 들어옵니다. 한 번 켜 두면 이 PC가 기억합니다. 누가 어느 업체를 맡는지는 "✉ 메일 문구 고치기 → 그 밖의 설정"의 "내업체" · "내업체제외" 칸에서 바꿉니다.</div>
+ <div class="box warn"><b>월요일에 열면 날짜를 꼭 확인하세요</b>기준 주는 항상 "다음 월요일"로 잡혀 있습니다. 월요일에 이번 주 것을 만들 때는 화면에 나오는 <span class="btn">이번 주(오늘)로 바꾸기</span>를 누르세요.</div>
+ <h3>결과 화면 읽는 법</h3>
+ <table>
+  <tr><th>보이는 것</th><th>뜻</th><th>할 일</th></tr>
+  <tr><td>✅ 메일 ○통 준비됨</td><td>정상으로 만들어졌습니다</td><td>전부 받기 → 보내기</td></tr>
+  <tr><td>⚠ 받는 사람이 없는 업체</td><td>그 업체의 메일 주소가 설정에 없습니다</td><td>그 업체 줄의 빈칸에 메일 주소를 적고 "저장"</td></tr>
+  <tr><td>⚠ 업체를 모르는 품목</td><td>리스트의 거래처 이름을 설정에서 못 찾았습니다</td><td>아래 "미지정 업체 지정하기"에서 업체를 고르고 저장한 뒤, 다시 미리보기</td></tr>
+  <tr><td>⚠ 이미 만든 적이 있는 메일 (빨간 테두리)</td><td>같은 주에 같은 업체로 이미 메일 파일을 받았습니다</td><td>알려 주기만 합니다("포함"은 그대로). 다시 보낼지는 직접 판단하고, 안 보낼 메일은 "포함"을 끕니다</td></tr>
+  <tr><td>건너뜀(메일을 보내지 않는 업체)</td><td>출하 요청을 보내지 않기로 한 업체입니다 (예: 연호엠에스)</td><td>할 일 없음</td></tr>
+ </table>
+ <div class="box tip"><b>보내지 않을 업체가 있으면</b>그 메일 줄 왼쪽의 "포함" 체크를 끄면 ZIP에서 빠집니다. 한 통만 받고 싶으면 그 줄의 <span class="btn pri">📩 메일 파일 받기</span>를 누르세요.</div>
+ <div class="box tip"><b>업체에 엑셀이 첨부되는 경우</b>일부 업체는 본문 표 대신 선박 리스트 엑셀이 첨부됩니다. 업체가 그 엑셀의 "입고수량" 칸을 채워 회신하면, 6번(입고 파일 만들기)에서 그대로 쓸 수 있습니다.</div>
+</section>
+
+<section id="air"><h2><span class="n">3-1</span>화요일 에어 · 금요일 에어</h2>
+ <div class="box tip"><b>제일 빠른 방법: 아무 곳에나 끌어다 놓기</b>받은 엑셀이나 주문서 PDF를 메일 작성기 화면 <b>아무 곳에나</b> 끌어다 놓으면, 어떤 메일인지 알아서 고르고 바로 만듭니다. REMAIN 메일 본문의 표는 화면에서 그냥 <b>Ctrl+V</b> 해도 됩니다. 기준 주(○월 ○째주)도 리스트의 NEED ETD 날짜를 보고 자동으로 맞춥니다.</div>
+ <p class="lead">에어는 일주일에 두 번 요청합니다. 어느 쪽인지는 넣은 엑셀을 보고 화면이 알아서 정합니다.</p>
+ <h3>월요일: 화요일 에어 (주간 리스트와 함께)</h3>
+ <ul>
+  <li>출하 요청 메일을 만들면 에어 표가 함께 들어갑니다. 따로 누를 것은 없습니다.</li>
+  <li>에어 표에 들어가는 품목: <b>KET 품목은 전부</b>, <b>"에어 장납" 시트에 있는 품목도 전부</b>, 나머지 업체는 NEED ETD가 <b>URGENT</b>인 품목만.</li>
+  <li>"진행 내용"에 <code>[화요일 에어] ○건 중 ○건 요청: KET 전체 ○건 + 에어 장납 ○건 + URGENT ○건</code>처럼 나옵니다. 숫자가 이상하면 리스트를 확인하세요.</li>
+  <li>리스트에 "에어 장납" 시트가 없는 주에는 이 PC가 지난번에 읽은 장납 목록을 씁니다(진행 내용에 노란 글씨로 알려 줍니다).</li>
+ </ul>
+ <h3>수요일: 금요일 에어 (REMAIN 리스트)</h3>
+ <ol class="steps">
+  <li>남효주가 보낸 "금주 금요일 에어 REMAIN 리스트" 메일의 <b>첨부 엑셀</b>을 받습니다(바탕화면 등 아무 곳에 저장).</li>
+  <li>메일 작성기 맨 위 <b>"오늘 만들 메일은?"</b>에서 <b>✈ 수요일 REMAIN 메일</b>을 고릅니다(수·목요일에 열면 처음부터 골라져 있습니다).</li>
+  <li>나온 "금요일 에어 메일" 칸에 메일 본문의 표를 붙여 넣거나, 그 아래 칸에 REMAIN 엑셀을 <b>그대로</b> 끌어다 놓습니다.</li>
+  <li><span class="btn pri">1. 미리보기 · 메일 만들기</span> → 진행 내용 맨 위에 <code>[금요일 에어]</code>가 보이면 맞게 읽힌 것입니다.</li>
+  <li>업체별 메일이 나옵니다. 제목 끝에 <b>(금요일 에어)</b>, 본문에 "금주 금요일 에어 리스트"와 금요일 입고 요망일, <b>Remain</b>(노란색) 표가 들어갑니다.</li>
+  <li><span class="btn ok">📦 전부 받기 (ZIP)</span> → 압축 풀고 하나씩 더블클릭 → 보내기. 보낸 메일은 "Outlook에서 보냈음" 체크.</li>
+ </ol>
+ <div class="box tip"><b>엑셀 대신 메일 본문의 표를 복사해 붙여 넣어도 됩니다</b>메일 작성기 아래쪽의 <b>"금요일 에어 메일"</b> 칸을 씁니다. REMAIN 메일 본문의 표를 맨 윗줄(FAC, Item cd …)부터 마지막 줄까지 선택해 Ctrl+C → 큰 칸을 클릭하고 Ctrl+V → 칸 아래에 "✔ 품목 ○줄"이 나오면 그 칸의 <span class="btn pri">미리보기 · 메일 만들기</span>. 업체는 화면에 미리 들어 있는 거래처 표로 나눕니다.</div>
+ <div class="box tip"><b>Remain은 어떻게 계산되나요?</b>엑셀 AIR 시트의 <b>Purchase request − 출고수량</b>입니다. 0 이하인 품목(화요일에 다 나간 것)은 빠집니다. 수요일 메일 본문의 REMAIN 표와 같은 숫자인지 한두 업체만 맞춰 보세요.</div>
+ <div class="box warn"><b>기준 주는 이번 주로 자동으로 잡힙니다</b>수요일에 열면 기준 주가 "이번 주 월요일"로 바뀌고, 입고 요망일은 그 주 금요일이 됩니다. 다른 주 것을 만들 때만 기준 주 날짜를 직접 바꾼 뒤 다시 누르세요.</div>
+ <div class="box tip"><b>월요일 메일과 따로 기록됩니다</b>같은 업체라도 월요일 출하 요청 메일과 금요일 에어 메일은 따로 기록하므로 "이미 만든 메일"로 막히지 않습니다. 금요일 에어를 두 번 만들 때만 빨간 테두리가 나옵니다.</div>
+</section>
+
+<section id="ket"><h2><span class="n">4</span>KET 긴급 자재 메일</h2>
+ <p class="lead">따로 누를 것은 없습니다. 출하 요청 메일을 만들 때 함께 만들어집니다.</p>
+ <ul>
+  <li>에어리스트에 KET 품목이 있으면, 목록에 빨간 <b>"긴급 자재"</b> 표시가 붙은 메일이 하나 더 나옵니다.</li>
+  <li>본문에는 NO · 품목명 · 미납수량 합계 · AIR 수량 · 부족일정 표가 들어갑니다. 부족일정이 URGENT이거나 기준 주 안이면 그 줄이 붉게 칠해집니다.</li>
+ </ul>
+ <div class="box stop"><b>보내기 전에 표를 꼭 확인하세요</b>이 메일의 표 모양과 숫자 기준은 실제로 보내던 메일과 아직 맞춰 보지 못했습니다. 특히 "미납수량 합계" 숫자가 맞는지 확인하고, 다르면 Outlook 창에서 고친 뒤 보내세요.</div>
+</section>
+
+<section id="po"><h2><span class="n">5</span>주문서 메일</h2>
+ <p class="lead">전산에서 뽑은 주문서 PDF를 넣으면 업체별로 잘라서 메일을 만듭니다.</p>
+ <ol class="steps">
+  <li>메일 작성기 오른쪽 "주문서(발주서) 메일" 칸에 <b>주문서 PDF</b>를 끌어다 놓습니다. 한 파일에 여러 업체, 여러 주문서가 섞여 있어도 되고, 파일을 여러 개 넣어도 됩니다.</li>
+  <li><span class="btn pri">1. 미리보기 · 메일 만들기</span>를 누릅니다.</li>
+  <li>"PDF에서 읽은 주문서 ○건 보기"를 눌러 PO 번호와 업체가 맞게 읽혔는지 봅니다.</li>
+  <li>그다음은 출하 요청 메일과 같습니다. 전부 받기 → 압축 풀기 → 더블클릭 → 보내기.</li>
+ </ol>
+ <ul>
+  <li>제목은 <code>업체-PO번호</code> (예: 기성-48015), 첨부 파일 이름도 같습니다.</li>
+  <li>주문서를 보내지 않는 업체(KET, 경신, JST, 연호엠에스, 정우 RTI 등)는 자동으로 건너뜁니다.</li>
+  <li>같은 PO 번호로 이미 메일을 만든 적이 있으면 빨간 테두리로 알려 줍니다.</li>
+ </ul>
+ <div class="box warn"><b>스캔한 PDF는 읽지 못합니다</b>종이를 스캔한 그림 PDF에는 글자가 없어서 PO 번호를 읽을 수 없습니다. 전산에서 바로 저장한 PDF를 넣어 주세요.</div>
+</section>
+
+<section id="inbound"><h2><span class="n">6</span>입고 파일 만들기</h2>
+ <p class="lead">업체가 입고수량을 적어 보낸 엑셀을, 전산에 올리는 엑셀(<code>1118 태양기전.xlsx</code> 모양)로 바꿉니다.</p>
+ <ol class="steps">
+  <li><b>입고 파일 만들기</b> 화면을 엽니다.</li>
+  <li>업체가 회신한 엑셀을 끌어다 놓습니다. 여러 업체 것을 한꺼번에 넣어도 됩니다.</li>
+  <li>업체 이름과 <b>업체코드</b>가 자동으로 채워졌는지 봅니다. 파일 이름에 업체 이름이 들어 있으면 알아서 고릅니다. 틀리면 고르는 칸에서 바꿉니다.</li>
+  <li><b>입고 날짜</b>를 고릅니다. 파일 이름 앞 4자리(예: 1118)가 됩니다.</li>
+  <li><span class="btn">수량 보기·고치기</span>를 눌러 입고수량을 확인합니다. 요청 수량과 다른 줄은 노란색으로 보입니다.</li>
+  <li><span class="btn pri">📥 받기</span>를 누릅니다. 여러 업체면 <span class="btn ok">📦 전부 받기 (ZIP)</span>.</li>
+  <li>받은 엑셀을 전산에 올립니다. (올리는 것은 직접 하셔야 합니다)</li>
+ </ol>
+ <h3>이 화면이 해 주는 일</h3>
+ <ul>
+  <li>품목 줄을 모두 넣습니다(이번 주 요청이 0인 줄도). G열 머리는 "입고수량"입니다.</li>
+  <li>공장을 전산 코드로 바꿉니다: F1 → 1010, F2 → 1060, F5 → 1150.</li>
+  <li>업체코드 칸을 넣습니다 (예: 태양기전 4350).</li>
+ </ul>
+ <div class="box tip"><b>업체가 수량을 안 적고 "요청대로 보냈습니다"라고만 했다면</b><span class="btn">빈칸을 요청 수량대로</span>를 누르면 전부 요청 수량으로 채워집니다. 그다음 다른 줄만 고치세요. <b>안 들어온 품목은 칸을 지워 비워 둡니다.</b></div>
+ <div class="box tip"><b>업체가 엑셀 없이 메일 본문으로만 답했다면</b>주간 리스트 엑셀을 넣으세요. 업체별로 나눠서 보여 주니, 해당 업체의 입고수량만 적으면 됩니다.</div>
+ <div class="box warn"><b>"업체코드가 없습니다"라고 나오면</b>기성전선, 명보케이블, 동성폴리머는 아직 코드가 들어 있지 않습니다. 그 칸에 코드를 직접 적으면 이 PC가 기억합니다.</div>
+</section>
+
+<section id="vendor"><h2><span class="n">7</span>업체 정보 고치기</h2>
+ <p class="lead">담당자 메일이 바뀌거나 새 업체가 생겼을 때 합니다.</p>
+ <h3>급할 때: 그 자리에서 메일 주소만 넣기</h3>
+ <p>메일 목록에 "받는 사람 없음"이 뜨면, 그 줄의 빈칸에 메일 주소를 적고 "저장"을 누르면 바로 메일이 만들어집니다.</p>
+ <h3>제대로 고치기</h3>
+ <ol class="steps">
+  <li>메일 작성기 오른쪽 위 <span class="btn">🏢 업체 주소</span>를 누릅니다.</li>
+  <li>표에서 고칠 칸을 눌러 바로 고칩니다. 메일 주소가 여러 개면 쉼표(,)로 나눠 적습니다.</li>
+  <li>새 업체는 <span class="btn">+ 업체 추가</span>. 이제 안 쓰는 업체는 지우지 말고 "사용" 체크를 끕니다.</li>
+  <li><span class="btn pri">저장하고 설정 파일 받기 (다른 PC에도 적용)</span>를 누릅니다.</li>
+  <li>화면에 올리는 방법이 나옵니다. 링크를 눌러 열린 화면에 받은 파일을 끌어다 놓고, 아래 초록색 <b>Commit changes</b> 버튼을 누릅니다.</li>
+  <li>2~3분 뒤 메일 작성기를 새로 고치면(F5) 위쪽 노란 알림이 사라집니다. 사라졌으면 끝입니다.</li>
+ </ol>
+ <table>
+  <tr><th>표의 칸</th><th>무엇을 적나</th></tr>
+  <tr><td>받는 사람 메일</td><td>그 업체 담당자 메일. 빨간 칸은 비어 있다는 뜻입니다.</td></tr>
+  <tr><td>이 업체만 참조 추가</td><td>그 업체 메일에만 더 들어갈 참조. 공통 참조는 따로 자동으로 들어갑니다.</td></tr>
+  <tr><td>주문서·리스트에 적힌 업체 이름</td><td>리스트나 주문서에 찍히는 다른 표기. 여러 개면 쉼표로.</td></tr>
+  <tr><td>출하 요청 메일 / 주문서 메일</td><td>체크를 끄면 그 업체로는 그 메일을 만들지 않습니다.</td></tr>
+  <tr><td>전산 업체코드</td><td>입고 파일의 업체코드 칸에 들어갈 번호.</td></tr>
+ </table>
+ <div class="box warn"><b>위쪽 노란 알림 "이 PC에만 저장된 설정 변경 ○건"</b>고친 내용이 아직 이 PC에만 있다는 뜻입니다. 다른 PC에서 열면 보이지 않습니다. <span class="btn pri">설정 파일 받아서 올리기</span>를 눌러 올려야 어디서나 적용됩니다.</div>
+ <div class="box tip"><b>올리기가 어려우면</b>올리는 화면은 GitHub 로그인이 필요합니다. 계정이 없거나 어렵다면 받은 설정 파일을 남효주에게 메일로 보내 주세요. 그동안 이 PC에서는 고친 대로 계속 쓸 수 있습니다.</div>
+</section>
+
+<section id="faq"><h2>막힐 때 보는 곳</h2>
+ <p class="q">화면이 예전 모양이거나 버튼이 안 보여요.</p>
+ <p class="a">Ctrl 키를 누른 채 F5를 눌러 새로 고치세요.</p>
+ <p class="q">메일 파일을 더블클릭했는데 Outlook이 안 열려요.</p>
+ <p class="a">파일을 마우스 오른쪽 버튼 → 연결 프로그램 → 다른 앱 선택 → Outlook → "항상". 그래도 안 되면 메일 작성기의 "🔰 처음 확인"에서 "다른 프로그램이 열렸다"를 눌러 안내를 따라 하세요.</p>
+ <p class="q">메일은 열리는데 "보내기" 버튼이 없어요.</p>
+ <p class="a">Outlook 오른쪽 위 "새 Outlook" 스위치를 끄고 다시 해 보세요. 스위치가 없으면 메일 줄의 <span class="btn">다른 방법</span>을 누르면 1. 새 메일 창 열기 2. 본문 복사 3. 첨부 받기 버튼이 나옵니다. 새 메일 창 본문에 Ctrl+V로 붙이고 첨부를 끌어다 놓으면 됩니다.</p>
+ <p class="q">서명이 두 번 들어가요 / 서명이 없어요.</p>
+ <p class="a">메일 작성기 → "고급 설정" → "본문 끝에 서명 넣기"를 끄거나 켭니다.</p>
+ <p class="q">업체가 목록에 안 나와요.</p>
+ <p class="a">세 가지 중 하나입니다. 이번 주 수량이 없거나, 메일을 보내지 않는 업체로 되어 있거나("건너뜀"에 나옵니다), 리스트의 거래처 이름을 못 찾았거나("업체를 모르는 품목"에 나옵니다).</p>
+ <p class="q">"이미 만든 적이 있는 메일"이라고 나오는데 실제로는 안 보냈어요.</p>
+ <p class="a">메일 파일을 받기만 하고 보내지 않은 경우입니다. Outlook 보낸 편지함에 없는 것을 확인하고 "포함"을 켠 뒤 받으면 됩니다.</p>
+ <p class="q">다른 PC에서 열었더니 고친 메일 주소가 없어요.</p>
+ <p class="a">고친 내용을 올리지 않아서입니다. 고쳤던 PC에서 노란 알림의 "설정 파일 받아서 올리기"를 하세요.</p>
+ <p class="q">리스트 만들기에서 파일을 넣었는데 "쓸 수 있는 표를 찾지 못했습니다"라고 나와요.</p>
+ <p class="a">요청 파일이 아닌 다른 파일이거나, 시트 이름이나 머리글이 평소와 다른 경우입니다. 받은 원본 그대로 넣었는지 확인하세요.</p>
+ <p class="q">에어 표가 엉뚱한 시트에서 읽혔어요.</p>
+ <p class="a">월요일 주간 리스트(선박 표가 있는 파일)는 원래 Air 시트를, 수요일 REMAIN 리스트(선박 표가 없는 파일)는 출고수량·Remain 열이 있는 시트(AIR)를 씁니다. 다른 시트를 쓰려면 파일을 넣은 칸 아래 "에어 시트"에서 고르세요.</p>
+ <p class="q">화요일 에어 표에 URGENT가 아닌 품목도 넣고 싶어요.</p>
+ <p class="a">KET처럼 늘 전부 넣을 업체는 "✉ 메일 문구 고치기 → 그 밖의 설정"의 <b>화요일에어전체업체</b> 칸에 쉼표로 추가합니다. 한 주만 전부 넣으려면 고급 설정의 "화요일 에어" 체크를 끕니다.</p>
+</section>
+
+<section id="order"><h2>🧮 발주 점검 (KET·경신)</h2>
+ <p class="lead">엑셀로 피벗·VLOOKUP을 걸어 맞춰 보던 발주 잔량을, 파일 두 개로 바로 맞춰 봅니다.</p>
+ <ol class="steps">
+  <li>ERP 발주 미납 조회에서 업체(KET 또는 경신)를 골라 엑셀로 저장합니다. 공장별·납기월별로 나눌 필요 없이 <b>한 번에</b> 저장하면 됩니다.</li>
+  <li><a href="balju.html">발주 점검 화면(balju.html, 메일 작성기와 따로 엽니다)</a>에 그 파일과 <b>주간 선박리스트</b>를 함께 끌어다 놓습니다(화면 아무 곳에). "🧮 발주 점검"이 저절로 골라지고 바로 점검합니다.</li>
+  <li>표에서 품목마다 달별 <b>필요</b>(ETD 월 합계) · <b>기발주</b>(ERP 납기월 미납) · <b>추가 발주</b>(추천)를 봅니다. 빨간 줄이 부족한 품목입니다.</li>
+  <li>추가 발주 칸은 그대로 두거나 고칩니다. 추천은 "모자라는 만큼을 포장단위로 올린 최소량"이라, 여유분을 더 넣으려면 칸에 숫자를 적으세요.</li>
+  <li><span class="btn ok">📥 점검표·발주 목록 엑셀 받기</span> → "발주 점검" 시트(계장님 작업본과 같은 열)와 "F1 5월납 발주" 같은 공장·월별 발주 목록 시트가 들어 있습니다.</li>
+  <li>아래 메일 목록의 <b>"발주 잔량 일정 확인의 건"</b>은 업체에 보내는 확인 메일입니다(필요 시점이 빠른 순, 입고 예정일 칸은 업체가 적도록 비워 둠).</li>
+ </ol>
+ <div class="box tip"><b>포장단위는 어떻게 정하나요?</b>ERP 파일에 있는 그 품목의 예전 발주수량들의 공통 단위를 씁니다(예: 경신 UL3271은 305·610). 예전 발주가 1건뿐이면 같은 계열 품목(UL3271, AVSS, MG6… )의 단위를 씁니다.</div>
+</section>
+
+<section id="ketpal"><h2>📦 KET 대기건 · 파렛트</h2>
+ <p class="lead">품목마다 파렛트 번호별 수량을 적고 합계·차이·해당 파렛트를 손으로 맞추던 표를 화면에서 합니다. <a href="ket.html">ket.html</a></p>
+ <ol class="steps">
+  <li>KET 대기 목록(전산 출고·대기 엑셀)을 넣고 "이 표 쓰기"를 누릅니다. 예전에 쓰던 정리 엑셀(21, 22 … 파렛트 칸이 있는 표)도 그대로 불러옵니다.</li>
+  <li>같은 품목은 한 줄로 합칩니다. 끝에 공백이 붙은 이름, "(K)" 표시가 붙은 이름도 같은 품목으로 봅니다. F5는 따로, F1·F2는 함께 묶습니다.</li>
+  <li>"+ 파렛트 칸"으로 번호를 만들고 품목마다 담은 수량을 적습니다. 합계·차이·해당 파렛트는 자동이고, <b>노란 줄</b>(대기수량과 합계가 다름)만 확인하면 됩니다.</li>
+  <li>다음 주에는 새 대기 목록을 넣고 <b>"이번 주 대기로 바꾸기"</b>를 누릅니다. 지난주 대기 칸이 생기고 파렛트 칸은 그대로 남습니다.</li>
+  <li><span class="btn ok">📥 정리 엑셀 받기</span> → "정리" 시트와 "파렛트별" 시트(번호마다 담긴 품목·소계).</li>
+ </ol>
+</section>
+
+<section id="pallet"><h2>🧱 주간 파렛트 수량 취합</h2>
+ <p class="lead">업체 회신의 파렛트 수를 「2026년 파렛트 갯수 기입 양식」과 같은 표에 적고, 계장님께 보내는 메일 본문까지 만듭니다. <a href="pallet.html">pallet.html</a></p>
+ <ol class="steps">
+  <li>주(월요일)를 고릅니다. 지난 내용은 "양식 파일에서 이 주 불러오기"로 가져올 수 있습니다.</li>
+  <li>칸에는 <b>3</b>(파렛트), <b>3B</b>(박스), <b>8R</b>(롤), <b>0.5</b>처럼 적습니다. 합계는 단위별로 따로 더합니다. 양식의 엑셀 합계는 3B·8R을 0으로 세서 틀렸습니다.</li>
+  <li>"본문 복사"로 「○월 ○주 선박 파렛트 수량의 건」 본문을 복사해 계장님께 보냅니다.</li>
+  <li>"이번 주 시트만 받기" 또는 "양식 파일에 이번 주 시트 넣어 받기"(원본은 그대로, 새 파일)로 엑셀을 받습니다.</li>
+ </ol>
+</section>
+
+<section id="match"><h2>🔎 업체 미납 대사</h2>
+ <p class="lead">대아 미납 목록(전산)과 업체가 보낸 수주서·잔량 표를 품목별로 맞대 봅니다. 위성단자 대사처럼 다른 업체도 같은 방법으로 합니다. <a href="match.html">match.html</a></p>
+ <ol class="steps">
+  <li>전산에서 업체의 <b>발주 미납</b>을 엑셀로 받아 1번 칸에 넣습니다. 여러 업체가 섞여 있으면 업체를 고릅니다.</li>
+  <li>업체 수주서(또는 메일 본문 표)를 2번 칸에 넣고 <b>품목명 칸 · 잔량 칸</b>이 맞는지 봅니다.</li>
+  <li>결과의 노란·빨간 줄과 "업체 표에만 있는 품목", "납기 지난 미납"을 확인합니다. 품목명이 다른 품목은 "업체 표기" 칸에서 직접 짝지어 주면 업체별로 기억합니다.</li>
+  <li><span class="btn ok">📥 대사 엑셀 받기</span>로 업체에 보낼 자료를 받습니다.</li>
+ </ol>
+</section>
+
+<section id="tools"><h2>🧰 작은 도구</h2>
+ <p class="lead"><a href="tools.html">tools.html</a></p>
+ <ul>
+  <li><b>USD 출고단가 계산</b>: 한국단가 ÷ 환율(1,330) × 1.06, 소수점 5자리. 반올림·버림을 같이 보여 주고, 정산에는 낮은 쪽을 씁니다.</li>
+  <li><b>대아산업 픽업 요청 메일</b>: 주문서 번호와 품명·수량·픽업일을 적으면 제목·본문이 나옵니다. 주문서 PDF는 꼭 첨부하세요.</li>
+  <li><b>미결 트래커</b>: 아직 안 끝난 건(처음에는 인수인계 리포트의 9건)을 적어 둡니다. 계장님과는 엑셀로 주고받습니다.</li>
+ </ul>
+</section>
+
+<section id="edit"><h2>메일 문구 고치기</h2>
+ <p class="lead">두 가지 방법이 있습니다. <b>한 번만</b> 바꿀 때와 <b>앞으로 계속</b> 바꿀 때입니다.</p>
+ <h3>이 메일 한 통만 고치기</h3>
+ <ol class="steps">
+  <li>미리보기 후 나온 메일 목록에서 그 업체 줄의 <span class="btn">✏ 고치기</span>를 누릅니다.</li>
+  <li>제목 칸과 본문을 바로 고칩니다. 본문은 글자를 눌러 지우고 적으면 되고, 표 안 숫자도 고칠 수 있습니다(Ctrl+B 굵게).</li>
+  <li><span class="btn pri">고친 내용 저장</span> → 그 줄에 "✏ 고친 메일"이 붙고, 메일 파일 받기/ZIP에 고친 내용이 들어갑니다. 되돌리려면 <span class="btn">원래대로</span>.</li>
+ </ol>
+ <div class="box warn"><b>미리보기를 다시 누르면 고친 내용은 없어집니다</b>다 고친 뒤 바로 받으세요.</div>
+ <h3>앞으로 계속 쓸 문구 바꾸기</h3>
+ <ol class="steps">
+  <li>위쪽 <span class="btn">✉ 메일 문구 고치기</span>를 누릅니다.</li>
+  <li>고칠 메일을 고릅니다: 📅 월요일 출하 요청 · ✈ 금요일 에어 · 📄 주문서 · 🚨 KET 긴급 자재.</li>
+  <li>Outlook 새 메일 창처럼 생긴 화면에서 <b>참조 · 제목 · 본문 · 서명</b>을 눌러 바로 고칩니다. 본문 <b>글꼴</b>(맑은 고딕·굴림·돋움·바탕·궁서·Arial·Calibri·Tahoma), 굵게, 글자 크기도 여기서 바꿉니다.</li>
+  <li><b>회색 칸</b>은 메일을 만들 때 자동으로 채워지는 부분입니다(표, 날짜, 업체 이름 등). 필요 없으면 지우고, 끌어서 옮길 수 있습니다. 첫 줄 인사 칸은 눌러서 "✎ 고치기"하면 보통 글자로 바뀌어 직접 고칠 수 있습니다.</li>
+  <li>표 칸 위의 <b>"선박리스트 (노란색 수량, ○/○일 입고 요망)"</b>, <b>"에어리스트 (…)"</b>, 엑셀 첨부 업체용 안내 문구도 눌러서 바로 고칩니다. 날짜만 자동입니다. 줄을 다 지우면 그 줄은 메일에 넣지 않습니다.</li>
+  <li><span class="btn pri">저장하고 설정 파일 받기</span>(다른 PC에도 적용) 또는 <span class="btn">이 PC에만 저장</span>. 잘못 고쳤으면 <span class="btn">↺ 이 메일 원래대로</span>.</li>
+ </ol>
+ <p class="muted">참조·서명·글꼴·굵게·글자 크기는 모든 메일에 함께 적용됩니다.</p>
+</section>
+
+<section id="limits"><h2>꼭 직접 확인할 것</h2>
+ <p class="lead">아래는 사람이 한 번 더 봐야 하는 부분입니다.</p>
+ <ul>
+  <li><b>보내기 전에 받는 사람과 첨부를 확인하세요.</b> 이 화면은 메일을 만들 뿐이고, 맞는지 보는 것은 보내는 사람 몫입니다.</li>
+  <li><b>실제로 보냈는지는 Outlook 보낸 편지함이 기준입니다.</b> "이미 만든 적이 있는 메일" 표시는 이 PC에서 메일 파일을 받은 기록일 뿐입니다. PC를 바꾸면 그 기록은 없습니다.</li>
+  <li><b>KET 긴급 자재 메일의 표</b>는 실제 메일과 아직 맞춰 보지 않았습니다. 숫자를 확인하세요.</li>
+  <li><b>입고 파일의 입고수량</b>은 업체가 적은 값이나 내가 적은 값이 그대로 들어갑니다. 전산에 올리기 전에 한 번 훑어보세요.</li>
+  <li><b>리스트의 출고수량, 컨펌</b>은 자동으로 만들어지지 않습니다. 출고수량은 남효주가 적어 수요일에 보내 주는 엑셀에 들어 있습니다.</li>
+  <li><b>연호엠에스</b>는 출하 요청 메일을 보내지 않는 업체라, 에어 리스트에 있어도 메일이 만들어지지 않습니다("건너뜀"에 표시).</li>
+ </ul>
+ <p class="muted">고쳐야 할 점이나 안 되는 것이 있으면 화면을 캡처해서 남효주에게 알려 주세요.</p>
+</section>
+
+</main></div>
+<script>document.querySelectorAll("a[data-nav]").forEach((a) => { a.href += location.search; });</script>
+</body></html>

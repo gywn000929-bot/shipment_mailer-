@@ -1,0 +1,51 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>주간 보고</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="gj.css?v=3"><script src="gj.js?v=3"></script>
+</head><body>
+<main>
+<section class="card"><h2>주간 업무 보고 <small>이 PC의 기록으로 초안을 만듭니다</small></h2>
+ <p class="lead">메일 작성기 기록 · 회신 추적 · 이번 주에 적은 업체 메모를 모아 보고 글 초안을 씁니다. 아래 칸에서 고친 뒤 복사하세요.</p>
+ <div class="row"><label>주</label><input type="date" id="wk"><label>받는 분</label><input type="text" id="to" value="부장님" style="width:110px"><label><input type="checkbox" id="list" checked> 업체 이름 나열</label><button class="sm" id="re">다시 만들기</button></div>
+ <textarea id="out" rows="22"></textarea>
+ <div class="row"><button class="pri" id="cp">📋 복사</button><a class="btn" id="mt" href="#">✉ 새 메일 창</a><span class="hint">숫자는 이 PC에서 메일 파일을 받은 기록 기준입니다. 다른 PC에서 만든 메일은 빠집니다.</span></div>
+</section>
+</main>
+<script>
+gjHeader("주간 보고", "이번 주 기록으로 보고 초안");
+$g("wk").value = ymdG(mondayG(new Date()));
+function build() {
+  const wk = ymdG(mondayG(new Date($g("wk").value + "T00:00"))), mon = new Date(wk + "T00:00"), fri = addD(mon, 4), names = $g("list").checked;
+  const H = gjHist().filter((r) => r.wk === wk);
+  const part = (k) => { const a = H.filter((r) => r.kind === k); const v = [...new Set(a.map((r) => r.vendor))]; return { n: a.length, s: a.filter((r) => r.sent).length, v }; };
+  const sh = part("ship"), fr = part("airfri"), ug = part("urgent"), po = part("po"), oc = part("ordchk");
+  const poNums = H.filter((r) => r.kind === "po").flatMap((r) => r.pos);
+  const R = (lsG.get("gj_replies_v1", {})[wk] || { rows: [] }).rows;
+  const bad = R.filter((r) => r.s === 2 || r.s === 3), wait = R.filter((r) => r.s === 0);
+  const N = lsG.get("gj_notes_v1", []).filter((n) => n.d >= wk && n.d <= ymdG(fri));
+  const L = [];
+  L.push(`${$g("to").value.trim() || "부장님"} 수고많으십니다.`, `${weekText(mon)}(${koMD(mon)}~${koMD(fri)}) 업무 보고드립니다.`, "");
+  L.push("1. 출하 요청");
+  L.push(`  - 월요일 출하 요청 메일 ${sh.n}통${sh.n ? ` (보냄 표시 ${sh.s})` : ""}${names && sh.v.length ? ` : ${sh.v.join(", ")}` : ""}`);
+  if (ug.n) L.push(`  - KET 긴급 자재 메일 ${ug.n}통`);
+  L.push(`  - 금요일 에어 메일 ${fr.n}통${names && fr.v.length ? ` : ${fr.v.join(", ")}` : ""}`);
+  L.push("", "2. 업체 회신");
+  if (R.length) {
+    L.push(`  - 회신 ${R.length - wait.length}곳 / 대기 ${wait.length}곳`);
+    if (bad.length) { L.push("  - 출하 불가"); bad.forEach((r) => L.push(`    · ${r.v}: ${r.s === 3 ? "전체 불가" : r.no || "일부 불가"}${r.eta ? ` (입고 예정 ${r.eta})` : ""}`)); }
+    if (wait.length) L.push(`  - 회신 대기: ${wait.map((r) => r.v).join(", ")}`);
+  } else L.push("  - (회신 추적에 적은 내용 없음)");
+  L.push("", "3. 주문서");
+  L.push(`  - 주문서 메일 ${po.n}통${poNums.length ? ` (PO ${poNums.join(", ")})` : ""}`);
+  if (oc.n) L.push(`  - 발주 잔량 일정 확인 메일 ${oc.n}통${names ? ` : ${oc.v.join(", ")}` : ""}`);
+  if (N.length) { L.push("", "4. 업체 변경·특이사항"); N.forEach((n) => L.push(`  - ${n.v ? n.v + ": " : ""}${n.t.replace(/\n/g, " ")}`)); }
+  L.push("", "감사합니다.");
+  $g("out").value = L.join("\n");
+  $g("mt").href = `mailto:?subject=${encodeURIComponent(`${weekText(mon)} 업무 보고`)}&body=${encodeURIComponent($g("out").value)}`;
+}
+["wk", "to", "list"].forEach((id) => $g(id).addEventListener("input", build));
+$g("re").onclick = build;
+$g("out").addEventListener("input", () => { $g("mt").href = `mailto:?subject=${encodeURIComponent(`${weekText(new Date($g("wk").value + "T00:00"))} 업무 보고`)}&body=${encodeURIComponent($g("out").value)}`; });
+$g("cp").onclick = () => gjCopy($g("out").value, "보고 글을 복사했습니다");
+build();
+</script>
+</body></html>

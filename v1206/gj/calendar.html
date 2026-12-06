@@ -1,0 +1,63 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>달력</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="gj.css?v=3"><script src="gj.js?v=3"></script>
+<style>.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.cal .h{background:#f1f4f9;font-weight:700;text-align:center;padding:6px;font-size:13px;border-bottom:1px solid var(--line)}
+.cal .d{min-height:96px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 6px;font-size:12px}
+.cal .d:nth-child(7n){border-right:0}.cal .d.out{background:#fafbfc;color:#b0b7c3}.cal .d.td{outline:3px solid #f59e0b;outline-offset:-3px}
+.cal .n{font-weight:700;font-size:13px}.cal .sun .n,.cal .hol .n{color:var(--err)}.cal .sat .n{color:var(--navy2)}
+.ev{display:block;border-radius:5px;padding:1px 5px;margin-top:2px;line-height:1.35;background:var(--sky);color:var(--navy)}.ev.eh{background:var(--errbg);color:var(--err)}.ev.em{background:var(--warnbg);color:var(--warn)}.ev.eu{background:var(--okbg);color:var(--ok)}
+@media(max-width:700px){.cal .d{min-height:70px;font-size:10.5px}.ev{padding:0 3px}}</style>
+</head><body>
+<main>
+<section class="card"><h2 id="ttl">달력</h2>
+ <div class="row noprint"><button class="sm" id="prev">◀ 지난달</button><button class="sm" id="cur">이번 달</button><button class="sm" id="next">다음 달 ▶</button>
+  <label><input type="checkbox" id="showR" checked> 요일 루틴</label><button class="sm" onclick="print()">🖨 인쇄</button></div>
+ <div class="cal" id="cal"></div>
+ <div class="hint"><span class="ev" style="display:inline">파랑</span> 요일 루틴 · <span class="ev eh" style="display:inline">빨강</span> 휴무 · <span class="ev em" style="display:inline">주황</span> 마감 · <span class="ev eu" style="display:inline">초록</span> 내가 적은 일정. 주차는 메일 작성기와 같은 규칙(그 주 목요일 기준)입니다.</div>
+</section>
+<section class="card noprint"><h2>일정 더하기 <small>휴무·마감·약속 등 (이 PC에 저장)</small></h2>
+ <div class="row"><input type="date" id="evD"><select id="evT"><option value="u">일정</option><option value="h">휴무</option><option value="m">마감</option></select><input type="text" id="evText" placeholder="예: 태국 휴무, 우진 청구서" style="flex:1;min-width:200px"><button class="pri sm" id="evAdd">더하기</button></div>
+ <div class="tw"><table id="evList"></table></div>
+</section>
+</main>
+<script>
+gjHeader("달력", "요일 루틴 · 휴무 · 마감");
+const ROUT = { 1: "출하 요청 메일", 2: "에어 입고·회신 확인", 3: "금요일 에어 메일", 4: "주문서 메일", 5: "에어 컨펌" };
+const FIXED = [   // 인수인계 리포트에 있던 태국 휴무, 한국 공휴일 일부
+  ["2026-12-05", "h", "태국 휴무(국왕 탄신일)"], ["2026-12-25", "h", "성탄절"], ["2026-12-30", "h", "태국 휴무"], ["2026-12-31", "h", "태국 휴무"],
+  ["2027-01-01", "h", "신정 · 태국 휴무"], ["2027-01-02", "h", "태국 휴무"],
+];
+const EK = "gj_cal_ev_v1";
+let EV = lsG.get(EK, []), view = new Date(); view.setDate(1);
+const lastWork = (y, m) => { const d = new Date(y, m + 1, 0); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1); return d; };
+function events(ds) {
+  return [...FIXED.filter((e) => e[0] === ds).map((e) => ({ t: e[1], x: e[2] })), ...EV.filter((e) => e.d === ds).map((e) => ({ t: e.t, x: e.x }))];
+}
+function render() {
+  const y = view.getFullYear(), m = view.getMonth(), today = ymdG(new Date());
+  $g("ttl").innerHTML = `${y}년 ${m + 1}월 <small>${escG(weekText(new Date(y, m, 8)).split(" ")[0])} 기준 주차 표시</small>`;
+  const first = new Date(y, m, 1), start = addD(first, -first.getDay()), lw = ymdG(lastWork(y, m));
+  let h = "일월화수목금토".split("").map((d) => `<div class="h">${d}</div>`).join("");
+  for (let i = 0; i < 42; i++) {
+    const d = addD(start, i), ds = ymdG(d), ev = events(ds), hol = ev.some((e) => e.t === "h");
+    if (i >= 35 && d.getMonth() !== m) break;
+    let x = ev.map((e) => `<span class="ev e${e.t}">${escG(e.x)}</span>`).join("");
+    if (ds === lw && d.getMonth() === m) x += `<span class="ev em">월말 마감</span>`;
+    if ($g("showR").checked && ROUT[d.getDay()] && !hol && d.getMonth() === m) x = `<span class="ev">${ROUT[d.getDay()]}</span>` + x;
+    const wk = d.getDay() === 1 ? ` <span class="muted" style="font-weight:400">${escG(weekText(d))}</span>` : "";
+    h += `<div class="d ${d.getMonth() !== m ? "out" : ""} ${d.getDay() === 0 ? "sun" : d.getDay() === 6 ? "sat" : ""} ${hol ? "hol" : ""} ${ds === today ? "td" : ""}"><span class="n">${d.getDate()}</span>${wk}${x}</div>`;
+  }
+  $g("cal").innerHTML = h;
+  $g("evList").innerHTML = EV.length ? `<tr><th>날짜</th><th>종류</th><th>내용</th><th></th></tr>` + EV.slice().sort((a, b) => a.d.localeCompare(b.d)).map((e) => `<tr><td>${escG(e.d)}</td><td>${{ u: "일정", h: "휴무", m: "마감" }[e.t]}</td><td>${escG(e.x)}</td><td><a href="#" data-id="${e.id}">지우기</a></td></tr>`).join("") : `<tr><td class="muted">더한 일정이 없습니다.</td></tr>`;
+}
+$g("prev").onclick = () => { view.setMonth(view.getMonth() - 1); render(); };
+$g("next").onclick = () => { view.setMonth(view.getMonth() + 1); render(); };
+$g("cur").onclick = () => { view = new Date(); view.setDate(1); render(); };
+$g("showR").onchange = render;
+$g("evD").value = ymdG(new Date());
+$g("evAdd").onclick = () => { const d = $g("evD").value, x = $g("evText").value.trim(); if (!d || !x) return; EV.push({ id: Date.now(), d, t: $g("evT").value, x }); lsG.set(EK, EV); $g("evText").value = ""; render(); gjToast("더했습니다"); };
+$g("evList").onclick = (e) => { const a = e.target.closest("a[data-id]"); if (!a) return; e.preventDefault(); EV = EV.filter((x) => String(x.id) !== a.dataset.id); lsG.set(EK, EV); render(); };
+render();
+</script>
+</body></html>
