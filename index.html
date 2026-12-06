@@ -122,7 +122,7 @@ a.btn{display:inline-block;border-radius:10px;padding:6px 10px;font-size:13px;ba
 @media(max-width:800px){.setrow{grid-template-columns:1fr}}
 html:not(.me) .menuBox [data-me]{display:none}
 </style>
-<script>/* 내 링크(me.html · ?me=1)에서만 ☰ 더보기 전체 메뉴. 기본 링크는 주간 리스트·입고 파일만 */
+<script>/* 내 링크(me.html · ?me=1)에서만 ☰ 더보기 전체 메뉴. 기본 링크는 주간 리스트·입고 파일·발주 점검만 */
 (function(){var q=new URLSearchParams(location.search).get("me"),k="mailmaker_me",on;try{if(q==="1")localStorage.setItem(k,"1");if(q==="0")localStorage.removeItem(k);on=localStorage.getItem(k)==="1"}catch(e){on=q==="1"}if(on)document.documentElement.classList.add("me")})();</script>
 </head><body>
 <header><h1 id="appTitle">📮 대아홀딩스 메일 작성기</h1><span class="badge" id="whoBadge">설정 불러오는 중…</span><span class="sp"></span>
@@ -134,7 +134,7 @@ html:not(.me) .menuBox [data-me]{display:none}
  <a data-me class="btn sm" id="lnkTodo" href="kim.html">📅 이번 주 할 일</a>
  <a class="btn sm" href="list.html">📋 주간 리스트 만들기</a>
  <a class="btn sm" href="inbound.html">📥 입고 파일 만들기</a>
- <a data-me class="btn sm" href="balju.html">🧮 발주 점검 (따로 열기)</a>
+ <a class="btn sm" href="balju.html">🧮 발주 점검 (따로 열기)</a>
  <a data-me class="btn sm" href="ket.html">📦 KET 대기건 · 파렛트</a>
  <a data-me class="btn sm" href="pallet.html">🧱 파렛트 수량 취합</a>
  <a data-me class="btn sm" href="match.html">🔎 업체 미납 대사</a>
