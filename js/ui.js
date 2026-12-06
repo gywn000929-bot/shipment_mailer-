@@ -396,6 +396,7 @@ window.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".menuBox button, .menuBox a").forEach((el) => el.addEventListener("click", () => { const m = el.closest("details"); if (m) m.open = false; }));
   $("btnFirst").onclick = () => { $("firstCard").style.display = ""; fcShow(""); $("firstCard").scrollIntoView({ behavior: "smooth" }); };
   $("firstCard").addEventListener("click", onFirstCheck);
+  if (location.hash === "#first") $("btnFirst").click(); else if (location.hash === "#help") $("btnHelp").click();   // mine.html 바로가기
   $("sigOn").addEventListener("change", () => { pref("sigOff", CONFIG_NAME, !$("sigOn").checked); if (RESULT.mails.length) renderResult(); toast($("sigOn").checked ? "본문 끝에 서명을 넣습니다." : "본문 끝에 서명을 넣지 않습니다."); });
   $("btnHistClear").onclick = () => { if (confirm("받은 메일 파일 기록을 모두 지울까요? (지우면 이미 만든 메일인지 알려 주지 못합니다)")) { store.set(LS_HIST, []); store.set("mailmaker_sent", {}); renderHist(); } };
   reloadConfig().then(() => {   // 주소의 ?open=mail|vend → 메일 문구 / 업체 주소 화면을 바로 연다 (계장님 할 일 페이지에서 넘어올 때)
