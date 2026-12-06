@@ -1,0 +1,62 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>업체 메모</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="gj.css?v=3"><script src="gj.js?v=3"></script>
+<style>.note{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fff;margin:8px 0}.note .m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mut)}.note .t{white-space:pre-wrap;margin-top:4px}
+.note.pin{border-color:#f59e0b;background:#fffbeb}</style>
+</head><body>
+<main>
+<section class="card"><h2>업체 메모 <small id="cnt"></small></h2>
+ <p class="lead">단가 변경, 담당자 바뀜, 박스 단위, 휴무, 전화로 들은 내용처럼 <b>나중에 다시 찾을 일</b>을 업체별로 적어 둡니다.</p>
+ <div class="grid2">
+  <div>
+   <div class="row"><label>업체</label><input type="text" id="v" list="vl" placeholder="업체 이름" style="flex:1"><datalist id="vl"></datalist></div>
+   <div class="row"><label>날짜</label><input type="date" id="d"><label>종류</label><select id="tag"><option>일반</option><option>단가</option><option>담당자</option><option>포장·MOQ</option><option>일정·휴무</option><option>품질</option><option>약속</option></select><label><input type="checkbox" id="pin"> 맨 위 고정</label></div>
+   <textarea id="t" rows="4" placeholder="예: 35072-9702 박스당 9,000개. 주문 수량은 9K 단위로."></textarea>
+   <div class="row"><button class="pri" id="add">메모 저장</button></div>
+  </div>
+  <div>
+   <div class="row"><input type="search" id="q" placeholder="메모 찾기 (업체·품번·내용)" style="flex:1"><select id="ft"><option value="">종류 전부</option></select></div>
+   <div class="row"><button class="sm" id="xl">📥 엑셀로 받기</button><label class="btn sm" style="cursor:pointer">엑셀 불러오기<input type="file" id="imp" accept=".xlsx" hidden></label></div>
+   <div class="hint">메모는 이 PC에 저장됩니다. 다른 PC로 옮기거나 남효주와 나눌 때는 엑셀로 주고받으세요.</div>
+  </div>
+ </div>
+</section>
+<section class="card"><div id="list"></div></section>
+</main>
+<script>
+gjHeader("업체 메모", "업체별로 적어 두고 다시 찾기");
+const KEY = "gj_notes_v1", TAGS = ["일반", "단가", "담당자", "포장·MOQ", "일정·휴무", "품질", "약속"];
+const SEED = [   // 인수인계 리포트·메일에서 나온 내용으로 시작
+  { v: "진영반도", d: "2026-11-14", tag: "포장·MOQ", t: "35072-9702 박스당 9,000개 → 주문 수량을 9K 단위로." },
+  { v: "태양단자", d: "2026-11-14", tag: "단가", t: "기존 재고 14.4원 소진 후 다음 발주부터 14.8원." },
+  { v: "대아산업", d: "2026-10-20", tag: "약속", t: "메일에 수기로 적는 발주 금지, 주문서로만(부장님 지시). 전산에 대아산업으로 발주 안 된 건은 삭제." },
+  { v: "김해반도", d: "2026-11-14", tag: "품질", t: "Mill Sheet는 TE가 발행 안 함 → TE 보증서로 대체." },
+  { v: "번영하이테크", d: "2026-11-14", tag: "포장·MOQ", t: "파렛트 대신 롤(R) 단위. 주마다 7R~45R. 태국은 Needle Flame Test만 요청." },
+  { v: "성우실업", d: "2026-11-14", tag: "단가", t: "입고단가 120 → 100원 인하. 9/23 출하분 옛 단가 적용분 USD 193.48 다음 인보이스에서 차감." },
+  { v: "필룩스", d: "2026-11-14", tag: "담당자", t: "11/10부터 이선욱 부장 담당. 명세서는 이해수 대리." },
+];
+let N = lsG.get(KEY, null); if (!N) { N = SEED.map((x, i) => ({ id: i + 1, pin: false, ...x })); lsG.set(KEY, N); }
+$g("d").value = ymdG(new Date());
+$g("ft").innerHTML += TAGS.map((t) => `<option>${t}</option>`).join("");
+const q0 = new URLSearchParams(location.search).get("v"); if (q0) { $g("v").value = q0; $g("q").value = q0; }
+function render() {
+  const q = $g("q").value.trim().toLowerCase(), ft = $g("ft").value;
+  const rows = N.filter((n) => (!ft || n.tag === ft) && (!q || `${n.v} ${n.t} ${n.tag}`.toLowerCase().includes(q))).sort((a, b) => (b.pin - a.pin) || b.d.localeCompare(a.d) || b.id - a.id);
+  $g("list").innerHTML = rows.map((n) => `<div class="note ${n.pin ? "pin" : ""}"><div class="m"><b style="color:var(--txt)">${escG(n.v || "(업체 없음)")}</b><span class="pill">${escG(n.tag)}</span><span>${escG(n.d)}</span>${n.pin ? "<span>📌 고정</span>" : ""}<span style="flex:1"></span><a href="#" data-pin="${n.id}">${n.pin ? "고정 풀기" : "고정"}</a> · <a href="#" data-del="${n.id}">지우기</a></div><div class="t">${escG(n.t)}</div></div>`).join("") || '<p class="muted">메모가 없습니다.</p>';
+  $g("cnt").textContent = `${N.length}개 · 업체 ${new Set(N.map((n) => n.v)).size}곳`;
+}
+$g("add").onclick = () => { const t = $g("t").value.trim(); if (!t) { gjToast("내용을 적어 주세요"); return; } N.push({ id: Date.now(), v: $g("v").value.trim(), d: $g("d").value || ymdG(new Date()), tag: $g("tag").value, t, pin: $g("pin").checked }); lsG.set(KEY, N); $g("t").value = ""; $g("pin").checked = false; render(); gjToast("저장했습니다"); };
+$g("list").onclick = (e) => { const a = e.target.closest("a"); if (!a) return; e.preventDefault();
+  if (a.dataset.del && confirm("이 메모를 지울까요?")) N = N.filter((n) => String(n.id) !== a.dataset.del);
+  if (a.dataset.pin) { const n = N.find((x) => String(x.id) === a.dataset.pin); n.pin = !n.pin; }
+  lsG.set(KEY, N); render(); };
+["q", "ft"].forEach((id) => $g(id).addEventListener("input", render));
+$g("xl").onclick = () => { const ws = XLSX.utils.aoa_to_sheet([["업체", "날짜", "종류", "내용", "고정"], ...N.map((n) => [n.v, n.d, n.tag, n.t, n.pin ? "Y" : ""])]); ws["!cols"] = [14, 12, 10, 70, 6].map((w) => ({ wch: w })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "업체 메모"); gjDownload(wb, `업체 메모_${ymdG(new Date()).replace(/-/g, "")}.xlsx`); };
+$g("imp").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const wb = XLSX.read(await f.arrayBuffer(), { type: "array" }), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" }).slice(1).filter((r) => String(r[3]).trim());
+  let n = 0; for (const r of rows) { const x = { v: String(r[0]).trim(), d: String(r[1]).trim() || ymdG(new Date()), tag: TAGS.includes(String(r[2]).trim()) ? String(r[2]).trim() : "일반", t: String(r[3]).trim(), pin: String(r[4]).trim() === "Y" }; if (N.some((m) => m.v === x.v && m.t === x.t)) continue; N.push({ id: Date.now() + n, ...x }); n++; }
+  lsG.set(KEY, N); render(); gjToast(`${n}개를 더했습니다 (같은 내용은 건너뜀)`); } catch (er) { gjToast("엑셀을 읽지 못했습니다"); } e.target.value = ""; };
+render();
+gjVendors().then((r) => { $g("vl").innerHTML = r.all.map((x) => `<option value="${escG(String(x["업체"]).trim())}">`).join(""); }).catch(() => {});
+</script>
+</body></html>

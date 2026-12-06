@@ -1,0 +1,58 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>회신 추적</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="gj.css?v=3"><script src="gj.js?v=3"></script>
+<style>#tbl select{padding:4px 6px}#tbl input[type=text]{width:100%;padding:4px 6px}#tbl tr.s0 td:first-child{border-left:4px solid #f59e0b}#tbl tr.s1 td:first-child{border-left:4px solid var(--ok)}#tbl tr.s2 td:first-child,#tbl tr.s3 td:first-child{border-left:4px solid var(--err)}#tbl tr.s4 td:first-child{border-left:4px solid var(--navy2)}</style>
+</head><body>
+<main>
+<section class="card"><h2>출하 요청 회신 추적 <small id="cnt"></small></h2>
+ <p class="lead">이번 주 출하 요청을 보낸 업체마다 회신 상태를 적어 둡니다. 화·목요일에 「회신 대기」만 보면 연락할 곳이 바로 보입니다.</p>
+ <div class="row"><label>주</label><input type="date" id="wk"><select id="flt"><option value="">전부</option><option value="0">회신 대기만</option><option value="23">불가 있는 곳만</option></select>
+  <button class="sm" id="fromHist">이번 주 보낸 메일에서 불러오기</button><button class="sm" id="fromCfg">담당 업체 전부 넣기</button><button class="sm" id="addOne">+ 업체 하나</button></div>
+ <div class="tw"><table id="tbl"></table></div>
+</section>
+<section class="card"><h2>공유용 요약 <small>남효주·태국에 회신 현황을 알릴 때</small></h2>
+ <textarea id="sum" rows="10" readonly></textarea>
+ <div class="row"><button class="pri" id="cp">📋 요약 복사</button><button class="sm" id="xl">📥 엑셀로 받기</button></div>
+</section>
+</main>
+<script>
+gjHeader("회신 추적", "업체별 회신 상태 · 불가 품목");
+const ST = ["회신 대기", "회신 받음", "일부 불가", "전체 불가", "전화로 확인"], KEY = "gj_replies_v1";
+let D = lsG.get(KEY, {}), VEND = null;
+$g("wk").value = ymdG(mondayG(new Date()));
+const wk = () => ymdG(mondayG(new Date($g("wk").value + "T00:00")));
+const W = () => D[wk()] || (D[wk()] = { rows: [] });
+const save = () => lsG.set(KEY, D);
+function addVendors(names, kind) { const w = W(); let n = 0; for (const v of names) { if (!v || w.rows.some((r) => r.v === v)) continue; w.rows.push({ v, s: 0, no: "", eta: "", memo: "", kind: kind || "" }); n++; } save(); render(); return n; }
+function render() {
+  const w = W(), f = $g("flt").value;
+  const rows = w.rows.map((r, i) => ({ r, i })).filter(({ r }) => !f || f.includes(String(r.s)));
+  $g("tbl").innerHTML = w.rows.length ? `<tr><th>업체</th><th>상태</th><th>불가 품목·수량</th><th>입고 예정</th><th>메모</th><th></th></tr>` + rows.map(({ r, i }) => `<tr class="s${r.s}"><td><b>${escG(r.v)}</b>${r.kind ? `<br><span class="hint">${escG(r.kind)}</span>` : ""}</td>`
+    + `<td><select data-i="${i}" data-k="s">${ST.map((s, k) => `<option value="${k}" ${k === r.s ? "selected" : ""}>${s}</option>`).join("")}</select></td>`
+    + ["no", "eta", "memo"].map((k) => `<td><input type="text" data-i="${i}" data-k="${k}" value="${escG(r[k])}" placeholder="${k === "no" ? "예: MG611166 3,000 불가" : k === "eta" ? "예: 12/10" : ""}"></td>`).join("")
+    + `<td style="white-space:nowrap">${r.s === 0 ? `<a class="btn sm" href="mails.html?t=4&v=${encodeURIComponent(r.v)}">재요청 메일</a> ` : ""}<a href="#" data-del="${i}" style="color:#9ca3af;text-decoration:none">×</a></td></tr>`).join("")
+    : `<tr><td class="muted">아직 업체가 없습니다. 위의 「이번 주 보낸 메일에서 불러오기」를 누르세요.</td></tr>`;
+  const c = ST.map((_, k) => w.rows.filter((r) => r.s === k).length);
+  $g("cnt").textContent = `${weekText(new Date(wk() + "T00:00"))} · ${w.rows.length}곳 · 회신 대기 ${c[0]} · 받음 ${c[1] + c[4]} · 불가 ${c[2] + c[3]}`;
+  const bad = w.rows.filter((r) => r.s === 2 || r.s === 3), wait = w.rows.filter((r) => r.s === 0);
+  $g("sum").value = `${weekText(new Date(wk() + "T00:00"))} 출하 요청 회신 현황\n\n회신 ${c[1] + c[2] + c[3] + c[4]}곳 / 대기 ${c[0]}곳 (전체 ${w.rows.length}곳)\n`
+    + (bad.length ? `\n[출하 불가]\n${bad.map((r) => `- ${r.v}: ${r.s === 3 ? "전체 불가" : r.no || "일부 불가"}${r.eta ? ` (입고 예정 ${r.eta})` : ""}${r.memo ? ` / ${r.memo}` : ""}`).join("\n")}\n` : "")
+    + (wait.length ? `\n[회신 대기]\n${wait.map((r) => `- ${r.v}`).join("\n")}\n` : "");
+}
+$g("tbl").addEventListener("change", (e) => { const t = e.target, i = t.dataset.i; if (i == null) return; W().rows[+i][t.dataset.k] = t.dataset.k === "s" ? +t.value : t.value.trim(); save(); render(); });
+$g("tbl").addEventListener("click", (e) => { const a = e.target.closest("a[data-del]"); if (!a) return; e.preventDefault(); W().rows.splice(+a.dataset.del, 1); save(); render(); });
+["wk", "flt"].forEach((id) => $g(id).addEventListener("input", render));
+$g("fromHist").onclick = () => {
+  const h = gjHist().filter((r) => r.wk === wk() && ["ship", "airfri", "urgent"].includes(r.kind));
+  const n = addVendors([...new Set(h.map((r) => r.vendor))], "");
+  h.forEach((r) => { const x = W().rows.find((y) => y.v === r.vendor); if (x && !x.kind.includes(KIND_KO[r.kind])) x.kind = [x.kind, KIND_KO[r.kind]].filter(Boolean).join(" · "); }); save(); render();
+  gjToast(h.length ? `${n}곳을 더했습니다` : "이 주에 메일 작성기에서 받은 출하 요청 기록이 없습니다");
+};
+$g("fromCfg").onclick = async () => { try { VEND = VEND || await gjVendors(); const n = addVendors(VEND.mine.filter((r) => !VEND.no(r["출하요청발송"])).map((r) => String(r["업체"]).trim())); gjToast(`${n}곳을 더했습니다`); } catch (e) { gjToast("설정 파일을 읽지 못했습니다"); } };
+$g("addOne").onclick = () => { const v = (prompt("업체 이름") || "").trim(); if (v) addVendors([v]); };
+$g("cp").onclick = () => gjCopy($g("sum").value, "요약을 복사했습니다");
+$g("xl").onclick = () => { const ws = XLSX.utils.aoa_to_sheet([["업체", "상태", "불가 품목·수량", "입고 예정", "메모"], ...W().rows.map((r) => [r.v, ST[r.s], r.no, r.eta, r.memo])]); ws["!cols"] = [16, 12, 36, 12, 30].map((w) => ({ wch: w })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "회신"); gjDownload(wb, `회신 현황_${wk().replace(/-/g, "")}.xlsx`); };
+if (!W().rows.length && gjHist().some((r) => r.wk === wk() && r.kind === "ship")) $g("fromHist").click(); else render();
+</script>
+</body></html>

@@ -1,0 +1,38 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>월말 마감</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="gj.css?v=3"><script src="gj.js?v=3"></script>
+<style>#tbl td.c{text-align:center;width:70px}#tbl input[type=checkbox]{width:18px;height:18px}#tbl tr.done td.nm{color:var(--mut);text-decoration:line-through}#tbl input.memo{width:100%;border:0;border-bottom:1px dashed var(--line);border-radius:0;padding:3px 2px}</style>
+</head><body>
+<main>
+<section class="card"><h2>월말 거래처 마감 <small id="cnt"></small></h2>
+ <div class="row noprint"><label>마감월</label><input type="month" id="mon"><select id="scope"><option value="mine">계장님 담당 업체</option><option value="all">전체 업체</option></select>
+  <button class="sm" id="addV">+ 업체 더하기</button><button class="sm" onclick="print()">🖨 인쇄</button><button class="sm" id="reset">이 달 체크 지우기</button></div>
+ <p class="lead">업체마다 <b>거래명세서 대조 → 마감 확인 → 계산서</b> 세 칸을 체크합니다. 달마다 따로 저장되고, 비고에는 차이·연락 내용을 적습니다.</p>
+ <div class="tw"><table id="tbl"></table></div>
+</section>
+</main>
+<script>
+gjHeader("월말 마감", "거래처별 마감 체크");
+const K = "gj_closing_v1", STEPS = ["명세서 대조", "마감 확인", "계산서"];
+let S = lsG.get(K, { months: {}, extra: [] }), V = { mine: [], all: [] };
+const now = new Date(); $g("mon").value = `${now.getFullYear()}-${p2(now.getMonth() + 1)}`;
+const cur = () => S.months[$g("mon").value] || (S.months[$g("mon").value] = {});
+function names() { const base = ($g("scope").value === "mine" ? V.mine : V.all).map((r) => String(r["업체"]).trim()); return [...base, ...S.extra.filter((x) => !base.includes(x))]; }
+function render() {
+  const M = cur(), N = names();
+  $g("tbl").innerHTML = `<tr><th>No</th><th>거래처</th>${STEPS.map((s) => `<th>${s}</th>`).join("")}<th>비고</th></tr>` + N.map((n, i) => {
+    const r = M[n] || {}, done = STEPS.every((_, k) => r["s" + k]);
+    return `<tr class="${done ? "done" : ""}"><td class="c">${i + 1}</td><td class="nm">${escG(n)}</td>${STEPS.map((_, k) => `<td class="c"><input type="checkbox" data-n="${escG(n)}" data-k="s${k}" ${r["s" + k] ? "checked" : ""}></td>`).join("")}<td><input type="text" class="memo" data-n="${escG(n)}" data-k="memo" value="${escG(r.memo || "")}"></td></tr>`;
+  }).join("");
+  const done = N.filter((n) => STEPS.every((_, k) => (M[n] || {})["s" + k])).length;
+  $g("cnt").textContent = `${$g("mon").value.replace("-", "년 ")}월 · 완료 ${done} / ${N.length}`;
+}
+$g("tbl").addEventListener("change", (e) => { const t = e.target, n = t.dataset.n; if (!n) return; const M = cur(); M[n] = M[n] || {}; M[n][t.dataset.k] = t.type === "checkbox" ? t.checked : t.value; lsG.set(K, S); render(); });
+["mon", "scope"].forEach((id) => $g(id).addEventListener("change", render));
+$g("addV").onclick = () => { const n = (prompt("더할 거래처 이름 (설비·소모품 업체 등)") || "").trim(); if (!n) return; if (!S.extra.includes(n)) S.extra.push(n); lsG.set(K, S); render(); };
+$g("reset").onclick = () => { if (!confirm("이 달 체크와 비고를 지울까요?")) return; S.months[$g("mon").value] = {}; lsG.set(K, S); render(); };
+render();
+gjVendors().then((r) => { V = r; render(); }).catch(() => gjToast("설정 파일을 읽지 못했습니다. '+ 업체 더하기'로 직접 넣을 수 있습니다"));
+</script>
+</body></html>

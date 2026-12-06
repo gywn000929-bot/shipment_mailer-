@@ -1,0 +1,33 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>작은 도구</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="css/base.css?v=2">
+<script src="js/core.js?v=15" defer></script>
+<script src="js/tools.js?v=1" defer></script>
+</head><body>
+<header><h1>🧰 작은 도구</h1><span class="hint">USD 단가 계산 · 대아산업 픽업 메일 · 미결 트래커</span><span class="sp"></span>
+<a class="btn" href="guide.html#tools" target="_blank" rel="noopener">📖 사용 안내</a><a class="btn" data-nav href="index.html">📮 메일 작성기</a></header>
+<main>
+<section class="card"><h2><span class="step">1</span> USD 출고단가 계산</h2>
+ <div class="row"><label>환율</label><input type="text" id="tlRate" value="1330" style="width:80px"><label>마진 %</label><input type="text" id="tlMargin" value="6" style="width:60px"><label>소수점</label><input type="text" id="tlDp" value="5" style="width:50px"></div>
+ <textarea id="tlPrices" rows="5" placeholder="품목명 [탭] 한국단가 (한 줄에 하나, 엑셀에서 두 칸 복사해 붙여넣기)" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit"></textarea>
+ <div class="hint">USD = 한국단가 ÷ 환율 × (1 + 마진). 소수점 5자리까지, 6자리에서 반올림. 정산할 때는 반올림·버림 중 낮은 쪽(본사가 약간 손해 보는 쪽)을 씁니다.</div>
+ <div id="tlUsd"></div>
+ <div class="btns"><button class="sm" id="btnUsdCopy">📋 반올림 값 복사</button></div>
+</section>
+<section class="card"><h2><span class="step">2</span> 대아산업 픽업 요청 메일</h2>
+ <div class="row"><label>주차</label><input type="text" id="pkWeek" placeholder="예: 12월 1주" style="width:110px"><label>주문서 번호</label><input type="text" id="pkPo" placeholder="예: 47878" style="width:100px"></div>
+ <textarea id="pkItems" rows="3" placeholder="품명 / 수량 / 픽업일 (한 줄에 하나)&#10;예: PP-MOD C10B / 35000 / 2026.12.02(수)" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit"></textarea>
+ <div class="hint">대아산업은 메일에 수기 발주를 적지 않고 <b>주문서(PDF)를 꼭 첨부</b>합니다. 전산에 대아산업으로 발주가 잡혔는지 먼저 확인하세요.</div>
+ <textarea class="mail" id="pkOut" readonly style="margin-top:8px"></textarea>
+ <div class="btns"><button class="sm pri" id="btnPkCopy">📋 본문 복사</button><a class="btn" id="pkMailto" href="#">✉ 새 메일 창 열기</a></div>
+</section>
+<section class="card full"><h2><span class="step">3</span> 미결 트래커 <span class="status" id="trInfo"></span></h2>
+ <div class="row"><input type="text" id="trQ" placeholder="품번·업체 찾기"><label><input type="checkbox" id="trHide" checked> 끝난 건 숨기기</label>
+  <button class="sm" id="btnTrAdd">+ 새 건</button><button class="sm ok" id="btnTrDl">📥 엑셀로 받기</button><label class="btn" style="cursor:pointer;font-size:13px">엑셀 불러오기<input type="file" id="trImp" accept=".xlsx,.xls" hidden></label></div>
+ <div class="gwrap"><table class="grid" id="trGrid"></table></div>
+ <div class="hint">처음에는 인수인계 리포트(11/14 기준)의 미결 9건이 들어 있습니다. 적은 내용은 이 PC에 저장됩니다. 계장님과 같이 보려면 "엑셀로 받기"로 주고받고, 받은 파일은 "엑셀 불러오기"로 넣으세요.</div>
+</section>
+</main><div class="toast" id="toast"></div>
+<script>window.addEventListener("DOMContentLoaded", () => { document.querySelectorAll("a[data-nav]").forEach((a) => { a.href += location.search; }); initTools(); });</script>
+</body></html>

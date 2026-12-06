@@ -1,0 +1,40 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>업체 미납 대사</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="css/base.css?v=2">
+<script src="js/core.js?v=15" defer></script>
+<script src="js/match.js?v=1" defer></script>
+</head><body>
+<header><h1>🔎 업체 미납 대사</h1><span class="hint">대아 미납 목록과 업체가 보낸 잔량 표를 품목별로 맞대 봅니다</span><span class="sp"></span>
+<a class="btn" href="guide.html#match" target="_blank" rel="noopener">📖 사용 안내</a><a class="btn" data-nav href="balju.html">🧾 발주 점검</a><a class="btn" data-nav href="index.html">📮 메일 작성기</a></header>
+<main>
+<div class="full"><div class="steps"><span>1. 대아 미납 목록(전산) 넣기</span><span>2. 업체 수주서·잔량 표 넣기</span><span>3. 노란·빨간 줄 확인</span><span>4. 엑셀 받기</span></div></div>
+<section class="card"><h2><span class="step">1</span> 대아 미납 목록</h2>
+ <div class="drop" id="dropA"><b>전산에서 받은 발주 미납 엑셀</b>(.xls 그대로)<small id="mtAName">아직 없음</small></div>
+ <input type="file" id="mtA" accept=".xlsx,.xls" hidden>
+ <div class="row"><label>업체</label><select id="mtVend"><option value="">-</option></select><span class="hint" id="mtAInfo"></span></div>
+ <div class="hint">머리글에 "미납수량"이 있는 표를 읽습니다(품목명·발주번호·수주번호·발주일자·납기일자·발주수량도 있으면 함께). 여러 업체가 섞여 있으면 위에서 업체를 고르세요.</div>
+</section>
+<section class="card"><h2><span class="step">2</span> 업체 잔량 표</h2>
+ <div class="drop" id="dropB"><b>업체가 보낸 수주서 · 미납 표</b><small id="mtBName">아직 없음</small></div>
+ <input type="file" id="mtB" accept=".xlsx,.xls" hidden>
+ <textarea id="mtPaste" rows="2" placeholder="또는 메일 본문 표를 복사해 여기에 붙여넣기 (Ctrl+V)" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit"></textarea>
+ <div id="mtBCols"></div>
+</section>
+<section class="card full"><h2><span class="step">3</span> 대사 결과</h2>
+ <div id="mtOut"><div class="hint">두 표를 넣으면 여기에 나옵니다.</div></div>
+ <div class="hint">노란 줄 = 대아 미납이 더 많음 · 빨간 줄 = 업체 잔량이 더 많거나 업체 표에 없음. 품목명이 달라 짝이 안 맞으면 "업체 표기" 칸에서 직접 고르세요. 이 PC가 업체별로 기억합니다.</div>
+ <div class="btns" id="mtDlWrap" style="display:none"><button class="ok" id="btnMtDl">📥 대사 엑셀 받기</button></div>
+</section>
+<section class="card full"><h2>사용법</h2>
+ <ol>
+  <li>전산에서 그 업체의 <b>발주 미납</b>을 조회해 엑셀로 받은 파일을 1번 칸에 넣습니다.</li>
+  <li>업체가 보낸 <b>수주서(잔량 표)</b>를 2번 칸에 넣고, 품목명 칸과 잔량 칸이 맞는지 확인합니다. 머리글이 첫 줄이 아니면 "머리글 줄" 숫자를 바꾸세요.</li>
+  <li>결과에서 불일치 품목, 업체 표에만 있는 품목, 납기가 지난 미납을 확인합니다. 업체 표기가 다른 품목(예: JOST 178 CLR ↔ JOST 178 W)은 직접 짝지어 주세요.</li>
+  <li>"대사 엑셀 받기"는 품목별 대사 · 대아 미납 발주건 · 업체 표에만 있음 · 납기 지난 미납 시트로 받습니다.</li>
+ </ol>
+ <div class="hint">넣은 파일은 내 PC 밖으로 나가지 않습니다(모두 이 브라우저 안에서 처리).</div>
+</section>
+</main><div class="toast" id="toast"></div>
+<script>window.addEventListener("DOMContentLoaded", () => { document.querySelectorAll("a[data-nav]").forEach((a) => { a.href += location.search; }); initMatch(); });</script>
+</body></html>
