@@ -392,6 +392,7 @@ window.addEventListener("DOMContentLoaded", () => {
   $("btnEdit").onclick = () => openEditor(false, "vend"); $("btnMailText").onclick = () => openEditor(false, "mail"); $("btnEditNoMail").onclick = () => openEditor(true);
   bindEditor(); takeHandoff();
   $("lnkGuide").href = "guide.html" + location.search;
+  { const w = new URLSearchParams(location.search).get("who"); $("lnkMenuMain").href = "index.html" + (w ? "?who=" + encodeURIComponent(w) : ""); }   // ☰ 더보기 맨 위: 메일 작성기 첫 화면
   $("btnHelp").onclick = () => { $("helpDetails").open = true; $("helpCard").scrollIntoView({ behavior: "smooth" }); };
   document.querySelectorAll(".menuBox button, .menuBox a").forEach((el) => el.addEventListener("click", () => { const m = el.closest("details"); if (m) m.open = false; }));
   $("btnFirst").onclick = () => { $("firstCard").style.display = ""; fcShow(""); $("firstCard").scrollIntoView({ behavior: "smooth" }); };
