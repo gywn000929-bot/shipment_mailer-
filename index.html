@@ -120,22 +120,26 @@ a.btn{display:inline-block;border-radius:10px;padding:6px 10px;font-size:13px;ba
 .setrow{display:grid;grid-template-columns:260px 1fr;gap:10px;margin-top:8px;align-items:start}.setrow label{display:flex;flex-direction:column}
 .setrow textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;resize:vertical}
 @media(max-width:800px){.setrow{grid-template-columns:1fr}}
-</style></head><body>
+html:not(.me) .menuBox [data-me]{display:none}
+</style>
+<script>/* 내 링크(me.html · ?me=1)에서만 ☰ 더보기 전체 메뉴. 기본 링크는 주간 리스트·입고 파일만 */
+(function(){var q=new URLSearchParams(location.search).get("me"),k="mailmaker_me",on;try{if(q==="1")localStorage.setItem(k,"1");if(q==="0")localStorage.removeItem(k);on=localStorage.getItem(k)==="1"}catch(e){on=q==="1"}if(on)document.documentElement.classList.add("me")})();</script>
+</head><body>
 <header><h1 id="appTitle">📮 대아홀딩스 메일 작성기</h1><span class="badge" id="whoBadge">설정 불러오는 중…</span><span class="sp"></span>
 <a class="btn sm soloOnly" id="lnkMain" href="index.html">📮 메일 작성기로</a><button id="btnMailText" class="sm" title="메일 제목·본문·서명을 Outlook 새 메일 창처럼 고칩니다">✉ 메일 문구 고치기</button><button id="btnEdit" class="sm" title="업체 메일 주소를 고칩니다">🏢 업체 주소</button>
 <details class="menu"><summary class="btn sm">☰ 더보기</summary><div class="menuBox">
- <button id="btnFirst" class="sm">🔰 처음 확인 (내 PC에서 메일이 잘 열리는지)</button>
- <button id="btnHelp" class="sm">❓ 사용법</button>
- <a class="btn sm" id="lnkGuide" href="guide.html" target="_blank" rel="noopener">📖 자세한 안내 (새 창)</a>
- <a class="btn sm" id="lnkTodo" href="kim.html">📅 이번 주 할 일</a>
+ <button id="btnFirst" data-me class="sm">🔰 처음 확인 (내 PC에서 메일이 잘 열리는지)</button>
+ <button id="btnHelp" data-me class="sm">❓ 사용법</button>
+ <a data-me class="btn sm" id="lnkGuide" href="guide.html" target="_blank" rel="noopener">📖 자세한 안내 (새 창)</a>
+ <a data-me class="btn sm" id="lnkTodo" href="kim.html">📅 이번 주 할 일</a>
  <a class="btn sm" href="list.html">📋 주간 리스트 만들기</a>
  <a class="btn sm" href="inbound.html">📥 입고 파일 만들기</a>
- <a class="btn sm" href="balju.html">🧮 발주 점검 (따로 열기)</a>
- <a class="btn sm" href="ket.html">📦 KET 대기건 · 파렛트</a>
- <a class="btn sm" href="pallet.html">🧱 파렛트 수량 취합</a>
- <a class="btn sm" href="match.html">🔎 업체 미납 대사</a>
- <a class="btn sm" href="tools.html">🧰 작은 도구</a>
- <a class="btn sm" href="gyejang.html">📨 계장님께 메일 (따로 열기)</a>
+ <a data-me class="btn sm" href="balju.html">🧮 발주 점검 (따로 열기)</a>
+ <a data-me class="btn sm" href="ket.html">📦 KET 대기건 · 파렛트</a>
+ <a data-me class="btn sm" href="pallet.html">🧱 파렛트 수량 취합</a>
+ <a data-me class="btn sm" href="match.html">🔎 업체 미납 대사</a>
+ <a data-me class="btn sm" href="tools.html">🧰 작은 도구</a>
+ <a data-me class="btn sm" href="gyejang.html">📨 계장님께 메일 (따로 열기)</a>
  <div class="menuCfg"><label class="hint">설정 파일</label>
   <select id="config"><option value="config.xlsx">config.xlsx (남효주)</option><option value="config_kim.xlsx">config_kim.xlsx (김민지 계장)</option><option value="__file__">내 PC의 설정 파일 올리기…</option></select>
   <input type="file" id="configFile" accept=".xlsx" style="display:none"><span class="hint" id="cfgInfo">설정 불러오는 중…</span></div>
