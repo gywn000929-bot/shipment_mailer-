@@ -43,7 +43,29 @@ function readInputs(fileName, wb) {
     if (hb >= 0) {   // 전산에서 받은 미납수량 합계 원본: 수주처 칸(F1/F2/F5)으로 공장을 알고, JST 여부는 파일 이름으로
       const cF = rows[hb].map(nsp).indexOf("수주처"), fac = cF >= 0 ? nsp((rows.slice(hb + 1).find((r) => r && clean(r[cF])) || [])[cF]) : "";
       const byName = slotOf(sn, "") || slotOf(fileName.replace(/\.[^.]+$/, ""), "");
-      out.push({ ...base, kind: "bal", slot: /^F[125]$/.test(fac) ? `${fac} ${/JST/i.test(sn + fileName) ? "JST " : ""}Bal` : byName }); continue;
+      const slot = /^F[125]$/.test(fac) ? `${fac} ${/JST/i.test(sn + fileName) ? "JST " : ""}Bal` : byName;
+      const raw = out.findIndex((x) => x.kind === "bal" && x.raw && x.slot === slot); if (raw >= 0) out.splice(raw, 1);   // 같은 파일의 합계 시트가 원본(줄별)보다 먼저
+      out.push({ ...base, kind: "bal", slot }); continue;
+    }
+    const hr = headerRowOf(rows, ["거래처품목코드", "미납수량"], 5);
+    if (hr >= 0) {   // 합계 내기 전 원본(수주 줄별): 거래처 품목코드별로 미납수량을 더해 '미납수량 합계'와 같은 표로 만든다
+      const hd = rows[hr].map(nsp), cC = hd.indexOf("거래처품목코드"), cQ = hd.indexOf("미납수량"), cN = hd.findIndex((c) => /^품목명/.test(c)), cF = hd.indexOf("수주처"), cO = hd.indexOf("수주번호");
+      const facOf = (r) => { const v = nsp(cF >= 0 ? r[cF] : ""); if (/^F[125]$/.test(v)) return v; const m = nsp(cO >= 0 ? r[cO] : "").match(/^F([125])/); return m ? "F" + m[1] : ""; };
+      const byFac = new Map();
+      for (const r of rows.slice(hr + 1)) {
+        const cd = clean((r || [])[cC]); if (!isCode(cd)) continue;
+        const f = facOf(r) || (slotOf(sn, "") || slotOf(fileName.replace(/\.[^.]+$/, ""), "")).slice(0, 2);
+        if (!byFac.has(f)) byFac.set(f, new Map());
+        const m = byFac.get(f), x = m.get(cd) || { nm: cN >= 0 ? clean(r[cN]) : "", q: 0 }; x.q += toNum(r[cQ]); m.set(cd, x);
+      }
+      const jst = /JST/i.test(sn + fileName);
+      for (const [f, m] of byFac) {
+        const slot = /^F[125]$/.test(f) ? `${f} ${jst ? "JST " : ""}Bal` : "";
+        if (slot && out.some((x) => x.kind === "bal" && x.slot === slot)) continue;
+        const agg = [["수주처", "거래처 품목코드", "품목명", "미납수량 합계"], ...[...m].map(([cd, x]) => [f, cd, x.nm, x.q])];
+        out.push({ ...base, kind: "bal", slot, raw: true, rows: agg, codeCol: 1, valCol: 3 });
+      }
+      if (byFac.size) continue;
     }
     const hf = headerRowOf(rows, ["FAC", "ITEMCD"], 5);
     if (hf >= 0) {   // 전산 Stock(출고수량 합계) 모양: FAC | ITEM CD | Part Name | Shipped Q'ty. 공장은 FAC 칸으로, Stock/Balance는 머리글·이름으로
@@ -370,7 +392,7 @@ function listFileName() { const d = BUILD.out.etd[0] ? BUILD.out.etd[0].replace(
 const KIND_KO = { sea: "선박 요청", air: "에어 리포트", bal: "전산 Balance/Stock", vendor: "거래처 표" };
 function renderBuild() {
   const I = BUILD.inputs, saved = currentVendorTable();
-  $("bdList").innerHTML = I.length ? "<tr><th>파일</th><th>시트</th><th>종류</th><th>자리</th></tr>" + I.map((x, i) => `<tr><td>${esc(x.file)}</td><td>${esc(x.sheet)}</td><td>${KIND_KO[x.kind]}</td><td>${x.kind === "bal"
+  $("bdList").innerHTML = I.length ? "<tr><th>파일</th><th>시트</th><th>종류</th><th>자리</th></tr>" + I.map((x, i) => `<tr><td>${esc(x.file)}</td><td>${esc(x.sheet)}${x.raw ? " <small>(합계 전 원본 → 품목별로 더함)</small>" : ""}</td><td>${KIND_KO[x.kind]}</td><td>${x.kind === "bal"
     ? `<select data-b="${i}"><option value="">(골라 주세요)</option>${SLOTS.map((s) => `<option ${s === x.slot ? "selected" : ""}>${s}</option>`).join("")}</select>`
     : x.kind === "sea" && x.noFac ? `<select data-f="${i}"><option value="">(공장을 골라 주세요)</option>${["F1", "F2", "F5"].map((f) => `<option ${f === x.fac ? "selected" : ""}>${f}</option>`).join("")}</select>`
     : x.kind === "sea" ? esc((x.facs || []).join(", ")) : ""}</td></tr>`).join("") : "";
