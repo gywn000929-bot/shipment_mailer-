@@ -6,7 +6,7 @@ const fmt = (n) => (n ? Number(n).toLocaleString("en-US") : "");
 const nrm = (s) => String(s == null ? "" : s).replace(/\s+/g, "").toLowerCase();
 const store = { get(k, d) { try { const v = localStorage.getItem("yh." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("yh." + k, JSON.stringify(v)); } catch (e) { /* 저장 못 해도 동작 */ } } };
 
-const S = { before: null, list: null, stock: null, after: null, master: YH_MASTER, terminal: YH_TERMINAL, masterNote: `기본 마스터 (${YH_MASTER_DATE}, ${YH_MASTER.length}줄)`, result: null, edits: new Map(), filter: "all", afterDate: "" };
+const S = { before: null, list: null, stock: null, after: null, master: YH_MASTER, terminal: YH_TERMINAL, masterNote: `기본 마스터 (${YH_MASTER_DATE}, ${YH_MASTER.length}줄 · 코드 ${Object.keys(YH_CODE).length}개)`, result: null, edits: new Map(), filter: "all", afterDate: "" };
 
 // ---------------------------------------------------------------- 파일 → 표(행 배열) 목록
 async function readTables(file) {
@@ -65,7 +65,7 @@ function parseList(tables, weeks) {
     const { t, h, hr, etd } = ship, cF = colOf(hr, ["Fac", "FAC"]), cC = colOf(hr, ["ITEM CD"]), cMk = colOf(hr, ["MAKER"]), cN = colOf(hr, ["ITEM NM", "Part Name"]), cB = colOf(hr, ["BALANCE"]);
     const use = etd.slice(0, weeks); etdNames = use.map(([x]) => x.replace(/^ETD\s*/i, "")); shipSheet = t.name;
     const rr = t.rows.slice(h + 1).filter((r) => String(r[cN] || "").trim() && isYeonho(cMk >= 0 ? r[cMk] : "", r[cN]));
-    shipRaw = { head: t.rows[h], rows: rr, use: use.map(([, i]) => i), cF, cN };
+    shipRaw = { head: t.rows[h], rows: rr, use: use.map(([, i]) => i), cF, cN, cC };
     ship = rr.map((r) => ({
       fac: r[cF], code: String(r[cC] || "").trim(), name: String(r[cN]).trim(), qty: use.reduce((a, [, i]) => a + yhNum(r[i]), 0), wait: 0, bal: cB >= 0 ? r[cB] : 0 }));
   }
@@ -79,7 +79,7 @@ function parseList(tables, weeks) {
     const { t, h, key } = airT, hr = t.rows[h], cF = colOf(hr, ["FAC", "Fac"]), cC = colOf(hr, ["Item cd", "ITEM CD"]), cMk = colOf(hr, ["Maker", "MAKER"]), cN = colOf(hr, ["Part Name", "ITEM NM"]), cQ = colOf(hr, [key]), cB = colOf(hr, ["BALANCE"]);
     airSheet = `${t.name} (${key})`;
     const rr = t.rows.slice(h + 1).filter((r) => String(r[cN] || "").trim() && isYeonho(cMk >= 0 ? r[cMk] : "", r[cN]));
-    airRaw = { head: hr, rows: rr, cQ, cF, cN };
+    airRaw = { head: hr, rows: rr, cQ, cF, cN, cC };
     air = rr.map((r) => ({ fac: r[cF], code: String(r[cC] || "").trim(), name: String(r[cN]).trim(), qty: r[cQ], bal: cB >= 0 ? r[cB] : 0 }));
   }
   for (const t of tables) {
@@ -165,7 +165,7 @@ function wireDrops() {
 function stockRows() { return S.stock ? S.stock.rows : S.list && S.list.stock ? S.list.stock : null; }
 function compute() {
   if (!S.list) { S.result = null; renderOrder(); renderCheck(); return; }
-  const r = yhOrder({ erp: S.before ? S.before.rows : [], ship: S.list.ship, air: S.list.air, stock: stockRows(), master: S.master, terminal: S.terminal }, { urgentPool: $("upool").checked });
+  const r = yhOrder({ erp: S.before ? S.before.rows : [], ship: S.list.ship, air: S.list.air, stock: stockRows(), master: S.master, terminal: S.terminal, codeMap: YH_CODE }, { urgentPool: $("upool").checked });
   for (const x of r.rows) x.boxUp = x.terminal && x.box && x.need > 0 ? Math.ceil(x.need / x.box) * x.box : 0;
   S.result = r;
   renderOrder(); renderCheck();
@@ -190,7 +190,7 @@ function renderOrder() {
   const show = rows.filter((x) => S.filter === "all" || (S.filter === "need" && finalQty(x) > 0) || (S.filter === "term" && x.terminal) || (S.filter === "edit" && (S.edits.has(x.key) || x.boxUp && x.boxUp !== x.need)));
   el.innerHTML = `<div class="tw"><table class="grid"><thead><tr><th>FAC</th><th>품명</th><th>선박</th><th>AIR</th><th>필요합</th><th>본사대기</th><th>연호대기</th><th class="hq">발주필요량</th><th>발란스</th><th>발란스 남음</th><th>박스</th></tr></thead><tbody>${show.map((x) => {
     const q = finalQty(x), left = (x.bal || 0) - q - x.yh - x.wait, ed = S.edits.has(x.key);
-    return `<tr data-row="${esc(x.key)}" class="${q > 0 ? "" : "zero"}"><td class="c">${esc(x.fac)}</td><td class="nm">${esc(x.name)}${x.status === "미등록" ? ` <span class="tag un">미등록</span>` : ""}${x.urgent ? ` <span class="tag ug">긴급 ${fmt(x.urgent)} 차감</span>` : ""}</td>`
+    return `<tr data-row="${esc(x.key)}" class="${q > 0 ? "" : "zero"}"><td class="c">${esc(x.fac)}</td><td class="nm">${esc(x.name)}${x.status === "미등록" ? ` <span class="tag un">미등록</span>` : x.status === "코드매칭" ? ` <span class="tag ug" title="품명이 마스터에 없어 ITEM CD로 맞춤">코드 → ${esc(x.yName)}</span>` : ""}${x.urgent ? ` <span class="tag ug">긴급 ${fmt(x.urgent)} 차감</span>` : ""}</td>`
       + `<td>${fmt(x.ship)}</td><td>${fmt(x.air)}</td><td>${fmt(x.total)}</td><td>${fmt(x.wait)}</td><td>${fmt(x.yh)}</td>`
       + `<td class="hq ${x.terminal ? "term" : ""}"><input data-k="${esc(x.key)}" value="${q ? q.toLocaleString("en-US") : "0"}" class="${x.airShort ? "red" : ""} ${ed ? "ed" : ""}" inputmode="numeric" title="${ed ? `계산값 ${fmt(x.need) || 0} → 고침` : "칸을 눌러 고칠 수 있어요"}"></td>`
       + `<td>${fmt(x.bal)}</td><td class="lft ${left < 0 ? "neg" : ""}">${left ? left.toLocaleString("en-US") : ""}</td>`
@@ -252,7 +252,7 @@ function renderAfterDates() {
   S.afterDate = ds[0] || "";
   sel.innerHTML = `<option value="*">전부 (${S.after.rows.length}줄)</option>` + ds.map((d) => `<option value="${esc(d)}" ${d === S.afterDate ? "selected" : ""}>수주일자 ${esc(d)} (${cnt.get(d)}줄)</option>`).join("");
 }
-function daeaRows() { return S.result ? S.result.rows.filter((x) => finalQty(x) > 0).map((x) => ({ fac: x.fac, name: x.name, qty: finalQty(x) })) : []; }
+function daeaRows() { return S.result ? S.result.rows.filter((x) => finalQty(x) > 0).map((x) => ({ fac: x.fac, name: x.status === "코드매칭" ? x.yName : x.name, qty: finalQty(x) })) : []; }
 function yhRows() {
   if (!S.after) return [];
   return S.after.rows.filter((r) => S.afterDate === "*" || (r.date || "(날짜 없음)") === S.afterDate).map((r) => { const m = String(r.memo).toUpperCase().match(/F\d/); return { fac: m ? m[0] : yhFac(r.memo), name: r.name, qty: r.ord || r.qty }; });
@@ -324,7 +324,7 @@ function rawSheet(head, rows, extraHead, extraFn, useCols = []) {
 function sourceSheets() {
   const out = [], mm = new Map();
   for (const [y, d] of S.master) if (String(d || "").trim()) mm.set(yhKeyP(d), String(y || "").trim());
-  const toYh = (nm) => { const k = yhKeyP(nm); return mm.has(k) ? [mm.get(k), "매칭완료"] : [nm, "미등록"]; };
+  const toYh = (nm, cd) => { const k = yhKeyP(nm), c = String(cd || "").trim().toUpperCase(); return mm.has(k) ? [mm.get(k), "매칭완료"] : YH_CODE[c] ? [YH_CODE[c], "코드매칭"] : [nm, "미등록"]; };
   const up = $("upool").checked;
   if (S.before && S.before.rows.raw) {
     const items = S.before.rows; let i = 0;
@@ -338,14 +338,14 @@ function sourceSheets() {
   if (L && L.shipRaw) {
     const R = L.shipRaw;
     out.push(["선박", rawSheet(R.head, R.rows, [`선박 수량 (ETD ${R.use.length}주 합)`, "연호 품명(마스터)", "매칭"], (r) => {
-      const [y, st] = toYh(String(r[R.cN]).trim());
+      const [y, st] = toYh(String(r[R.cN]).trim(), R.cC >= 0 ? r[R.cC] : "");
       return [R.use.reduce((a, i) => a + yhNum(r[i]), 0), y, st];
     }, R.use)]);
   }
   if (L && L.airRaw) {
     const R = L.airRaw;
     out.push(["Air", rawSheet(R.head, R.rows, ["AIR 수량(반영)", "연호 품명(마스터)", "매칭"], (r) => {
-      const [y, st] = toYh(String(r[R.cN]).trim());
+      const [y, st] = toYh(String(r[R.cN]).trim(), R.cC >= 0 ? r[R.cC] : "");
       return [yhNum(r[R.cQ]), y, st];
     }, [R.cQ])]);
   }
