@@ -230,6 +230,15 @@ function updateRow(tr, x) {
   tr.querySelector("td.bx").innerHTML = boxCell(x, q);
 }
 
+// 표를 다시 그리지 않고 보이는 줄만 새 값으로 → 표 안 스크롤이 그대로 남는다
+function refreshRows() {
+  if (!S.result) return;
+  const rows = S.result.rows, byKey = new Map(rows.map((x) => [x.key, x]));
+  $("order").querySelectorAll("tr[data-row]").forEach((tr) => { const x = byKey.get(tr.dataset.row); if (x) updateRow(tr, x); });
+  refreshSummary(rows);
+  const y = window.scrollY; renderCheck(); window.scrollTo(window.scrollX, y);
+}
+
 function refreshSummary(rows) {
   const warn = $("osum").querySelector(".box.warn");
   $("osum").innerHTML = orderSummary(rows) + (warn ? warn.outerHTML : "");
@@ -375,8 +384,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("upool").addEventListener("change", () => { store.set("upool", $("upool").checked); compute(); });
   $("adate").addEventListener("change", (e) => { S.afterDate = e.target.value; renderCheck(); });
   document.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { S.filter = b.dataset.f; document.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x === b)); renderOrder(); }));
-  $("boxall").addEventListener("click", () => { if (!S.result) return; let n = 0; for (const x of S.result.rows) if (x.boxUp && x.boxUp !== finalQty(x)) { S.edits.set(x.key, x.boxUp); n++; } renderOrder(); renderCheck(); flash("boxall", n ? `${n}칸 올렸습니다` : "올릴 칸 없음"); });
-  $("reset").addEventListener("click", () => { S.edits.clear(); renderOrder(); renderCheck(); });
+  $("boxall").addEventListener("click", () => { if (!S.result) return; let n = 0; for (const x of S.result.rows) if (x.boxUp && x.boxUp !== finalQty(x)) { S.edits.set(x.key, x.boxUp); n++; } refreshRows(); flash("boxall", n ? `${n}칸 올렸습니다` : "올릴 칸 없음"); });
+  $("reset").addEventListener("click", () => { S.edits.clear(); refreshRows(); });
   $("dlo").addEventListener("click", downloadOrder);
   $("dlc").addEventListener("click", downloadCheck);
   $("copyo").addEventListener("click", copyOrder);
