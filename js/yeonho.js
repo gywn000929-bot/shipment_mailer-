@@ -6,7 +6,7 @@ const fmt = (n) => (n ? Number(n).toLocaleString("en-US") : "");
 const nrm = (s) => String(s == null ? "" : s).replace(/\s+/g, "").toLowerCase();
 const store = { get(k, d) { try { const v = localStorage.getItem("yh." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("yh." + k, JSON.stringify(v)); } catch (e) { /* 저장 못 해도 동작 */ } } };
 
-const S = { before: null, list: null, stock: null, after: null, master: YH_MASTER, terminal: YH_TERMINAL, masterNote: `기본 마스터 (${YH_MASTER_DATE}, ${YH_MASTER.length}줄 · 코드 ${Object.keys(YH_CODE).length}개)`, result: null, edits: new Map(), filter: "all", afterDate: "" };
+const S = { before: null, list: null, stock: null, after: null, master: YH_MASTER, terminal: YH_TERMINAL, masterNote: `기본 마스터 (${YH_MASTER_DATE}, ${YH_MASTER.length}줄 · 코드 ${Object.keys(YH_CODE).length + Object.keys(YH_CODE_FAC).length}개)`, result: null, edits: new Map(), filter: "all", afterDate: "" };
 
 // ---------------------------------------------------------------- 파일 → 표(행 배열) 목록
 async function readTables(file) {
@@ -165,7 +165,7 @@ function wireDrops() {
 function stockRows() { return S.stock ? S.stock.rows : S.list && S.list.stock ? S.list.stock : null; }
 function compute() {
   if (!S.list) { S.result = null; renderOrder(); renderCheck(); return; }
-  const r = yhOrder({ erp: S.before ? S.before.rows : [], ship: S.list.ship, air: S.list.air, stock: stockRows(), master: S.master, terminal: S.terminal, codeMap: YH_CODE }, { urgentPool: $("upool").checked });
+  const r = yhOrder({ erp: S.before ? S.before.rows : [], ship: S.list.ship, air: S.list.air, stock: stockRows(), master: S.master, terminal: S.terminal, codeMap: YH_CODE, codeFac: YH_CODE_FAC }, { urgentPool: $("upool").checked });
   for (const x of r.rows) x.boxUp = x.terminal && x.box && x.need > 0 ? Math.ceil(x.need / x.box) * x.box : 0;
   S.result = r;
   renderOrder(); renderCheck();
@@ -324,7 +324,7 @@ function rawSheet(head, rows, extraHead, extraFn, useCols = []) {
 function sourceSheets() {
   const out = [], mm = new Map();
   for (const [y, d] of S.master) if (String(d || "").trim()) mm.set(yhKeyP(d), String(y || "").trim());
-  const toYh = (nm, cd) => { const k = yhKeyP(nm), c = String(cd || "").trim().toUpperCase(); return mm.has(k) ? [mm.get(k), "매칭완료"] : YH_CODE[c] ? [YH_CODE[c], "코드매칭"] : [nm, "미등록"]; };
+  const toYh = (nm, cd, fac) => { const k = yhKeyP(nm), c = String(cd || "").trim().toUpperCase(), y = c ? YH_CODE_FAC[yhFac(fac) + "|" + c] || YH_CODE[c] : null; return mm.has(k) ? [mm.get(k), "매칭완료"] : y ? [y, "코드매칭"] : [nm, "미등록"]; };
   const up = $("upool").checked;
   if (S.before && S.before.rows.raw) {
     const items = S.before.rows; let i = 0;
@@ -338,14 +338,14 @@ function sourceSheets() {
   if (L && L.shipRaw) {
     const R = L.shipRaw;
     out.push(["선박", rawSheet(R.head, R.rows, [`선박 수량 (ETD ${R.use.length}주 합)`, "연호 품명(마스터)", "매칭"], (r) => {
-      const [y, st] = toYh(String(r[R.cN]).trim(), R.cC >= 0 ? r[R.cC] : "");
+      const [y, st] = toYh(String(r[R.cN]).trim(), R.cC >= 0 ? r[R.cC] : "", R.cF >= 0 ? r[R.cF] : "");
       return [R.use.reduce((a, i) => a + yhNum(r[i]), 0), y, st];
     }, R.use)]);
   }
   if (L && L.airRaw) {
     const R = L.airRaw;
     out.push(["Air", rawSheet(R.head, R.rows, ["AIR 수량(반영)", "연호 품명(마스터)", "매칭"], (r) => {
-      const [y, st] = toYh(String(r[R.cN]).trim(), R.cC >= 0 ? r[R.cC] : "");
+      const [y, st] = toYh(String(r[R.cN]).trim(), R.cC >= 0 ? r[R.cC] : "", R.cF >= 0 ? r[R.cF] : "");
       return [yhNum(r[R.cQ]), y, st];
     }, [R.cQ])]);
   }

@@ -55,10 +55,13 @@ function yhOrder(inp, opt = {}) {
   const yName_ = new Map(), code = new Map(), shipKeys = new Map(), airOnly = new Map(), status = new Map(), rawName = new Map(), itemCd = new Map();
   const codeMap = new Map(Object.entries(inp.codeMap || {}).map(([c, y]) => [String(c).trim().toUpperCase(), y]));
   // 품명(마스터) 먼저, 못 맞추면 대아 ITEM CD 로(inp.codeMap)
-  const mapName = (raw, cd) => { const k = yhKeyP(raw); if (master.has(k)) return [master.get(k), "매칭완료"]; const c = String(cd || "").trim().toUpperCase(); return codeMap.has(c) ? [codeMap.get(c), "코드매칭"] : [raw, "미등록"]; };
+  const codeFac = new Map(Object.entries(inp.codeFac || {}).map(([c, y]) => [String(c).trim().toUpperCase(), y]));
+  // 공장별 코드(inp.codeFac "F2|코드") 먼저, 없으면 공통 코드
+  const byCode = (cd, fac) => { const c = String(cd || "").trim().toUpperCase(); if (!c) return null; const fk = yhFac(fac) + "|" + c; return codeFac.has(fk) ? codeFac.get(fk) : codeMap.has(c) ? codeMap.get(c) : null; };
+  const mapName = (raw, cd, fac) => { const k = yhKeyP(raw); if (master.has(k)) return [master.get(k), "매칭완료"]; const y = byCode(cd, fac); return y ? [y, "코드매칭"] : [raw, "미등록"]; };
   for (const r of inp.ship) {
     if (!String(r.name || "").trim()) continue;
-    const fac = yhFac(r.fac), [yName, st] = mapName(r.name, r.code), cy = yhKeyP(yName), key = fac + "|" + cy;
+    const fac = yhFac(r.fac), [yName, st] = mapName(r.name, r.code, r.fac), cy = yhKeyP(yName), key = fac + "|" + cy;
     yName_.set(key, yName);
     yhAdd(shipD, key, yhNum(r.qty)); yhAdd(incoming, key, yhNum(r.wait));
     if (String(r.code || "").trim()) code.set(yhKeyP(r.code), cy);
@@ -69,7 +72,7 @@ function yhOrder(inp, opt = {}) {
   }
   for (const r of inp.air) {
     if (!String(r.name || "").trim()) continue;
-    const fac = yhFac(r.fac), [yName, st] = mapName(r.name, r.code), cy = yhKeyP(yName), key = fac + "|" + cy;
+    const fac = yhFac(r.fac), [yName, st] = mapName(r.name, r.code, r.fac), cy = yhKeyP(yName), key = fac + "|" + cy;
     if (!yName_.has(key)) yName_.set(key, yName);
     yhAdd(airD, key, yhNum(r.qty));
     if (String(r.code || "").trim()) { const sc = yhKeyP(r.code); if (!code.has(sc)) code.set(sc, cy); }
@@ -82,7 +85,7 @@ function yhOrder(inp, opt = {}) {
   if (inp.stock) for (const r of inp.stock) {
     if (!String(r.name || "").trim()) continue;
     const fac = yhFac(r.fac), sc = yhKeyP(r.code), kr = yhKeyP(r.name);
-    const cy = code.has(sc) ? code.get(sc) : master.has(kr) ? yhKeyP(master.get(kr)) : codeMap.has(String(r.code || "").trim().toUpperCase()) ? yhKeyP(codeMap.get(String(r.code).trim().toUpperCase())) : kr;
+    const cy = code.has(sc) ? code.get(sc) : master.has(kr) ? yhKeyP(master.get(kr)) : byCode(r.code, r.fac) ? yhKeyP(byCode(r.code, r.fac)) : kr;
     yhAdd(stock, fac + "|" + cy, yhNum(r.qty));
   }
   const termCode = new Map(), termName = new Map();
