@@ -171,8 +171,14 @@ function compute() {
   renderOrder(); renderCheck();
 }
 const finalQty = (x) => (S.edits.has(x.key) ? S.edits.get(x.key) : x.need);
+function orderSummary(rows) {
+  const need = rows.filter((x) => finalQty(x) > 0), edited = rows.filter((x) => S.edits.has(x.key)).length;
+  return `<span class="chip">전체 <b>${rows.length}</b></span><span class="chip pri">발주할 품목 <b>${need.length}</b></span><span class="chip">발주 합계 <b>${fmt(need.reduce((a, x) => a + finalQty(x), 0))}</b></span><span class="chip or">터미널 <b>${rows.filter((x) => x.terminal).length}</b></span><span class="chip red">에어 부족 <b>${rows.filter((x) => x.airShort).length}</b></span>${edited ? `<span class="chip">손으로 고친 칸 <b>${edited}</b></span>` : ""}`;
+}
+
 function renderOrder() {
   const el = $("order");
+  const prevTw = el.querySelector(".tw"), keepTop = prevTw ? prevTw.scrollTop : 0, keepY = window.scrollY;
   if (!S.result) { el.innerHTML = `<p class="muted">② 선박 및 에어리스트를 넣으면 여기 최종발주 표가 나옵니다.</p>`; $("osum").innerHTML = ""; return; }
   const rows = S.result.rows, warn = [];
   if (!S.before) warn.push("① 발주 전 미납조회가 없어 <b>연호대기를 0</b>으로 계산했습니다.");
@@ -180,24 +186,53 @@ function renderOrder() {
   const unreg = rows.filter((x) => x.status === "미등록");
   if (unreg.length) warn.push(`마스터에 없는 품명 ${unreg.length}개(표에서 <span class="tag un">미등록</span>) — 연호 품명과 맞춰지지 않아 연호대기가 빠질 수 있습니다.`);
   if (S.result.urgentLeft.length) warn.push(`쓰고 남은 긴급 재고: ${S.result.urgentLeft.map(([k, q]) => `${esc(k)} ${fmt(q)}`).join(", ")}`);
-  const need = rows.filter((x) => finalQty(x) > 0), edited = rows.filter((x) => S.edits.has(x.key)).length;
-  $("osum").innerHTML = `<span class="chip">전체 <b>${rows.length}</b></span><span class="chip pri">발주할 품목 <b>${need.length}</b></span><span class="chip">발주 합계 <b>${fmt(need.reduce((a, x) => a + finalQty(x), 0))}</b></span><span class="chip or">터미널 <b>${rows.filter((x) => x.terminal).length}</b></span><span class="chip red">에어 부족 <b>${rows.filter((x) => x.airShort).length}</b></span>${edited ? `<span class="chip">손으로 고친 칸 <b>${edited}</b></span>` : ""}`
-    + (warn.length ? `<div class="box warn">${warn.join("<br>")}</div>` : "");
+  $("osum").innerHTML = orderSummary(rows) + (warn.length ? `<div class="box warn">${warn.join("<br>")}</div>` : "");
   const show = rows.filter((x) => S.filter === "all" || (S.filter === "need" && finalQty(x) > 0) || (S.filter === "term" && x.terminal) || (S.filter === "edit" && (S.edits.has(x.key) || x.boxUp && x.boxUp !== x.need)));
   el.innerHTML = `<div class="tw"><table class="grid"><thead><tr><th>FAC</th><th>품명</th><th>선박</th><th>AIR</th><th>필요합</th><th>본사대기</th><th>연호대기</th><th class="hq">발주필요량</th><th>발란스</th><th>발란스 남음</th><th>박스</th></tr></thead><tbody>${show.map((x) => {
     const q = finalQty(x), left = (x.bal || 0) - q - x.yh - x.wait, ed = S.edits.has(x.key);
-    return `<tr class="${q > 0 ? "" : "zero"}"><td class="c">${esc(x.fac)}</td><td class="nm">${esc(x.name)}${x.status === "미등록" ? ` <span class="tag un">미등록</span>` : ""}${x.urgent ? ` <span class="tag ug">긴급 ${fmt(x.urgent)} 차감</span>` : ""}</td>`
+    return `<tr data-row="${esc(x.key)}" class="${q > 0 ? "" : "zero"}"><td class="c">${esc(x.fac)}</td><td class="nm">${esc(x.name)}${x.status === "미등록" ? ` <span class="tag un">미등록</span>` : ""}${x.urgent ? ` <span class="tag ug">긴급 ${fmt(x.urgent)} 차감</span>` : ""}</td>`
       + `<td>${fmt(x.ship)}</td><td>${fmt(x.air)}</td><td>${fmt(x.total)}</td><td>${fmt(x.wait)}</td><td>${fmt(x.yh)}</td>`
       + `<td class="hq ${x.terminal ? "term" : ""}"><input data-k="${esc(x.key)}" value="${q ? q.toLocaleString("en-US") : "0"}" class="${x.airShort ? "red" : ""} ${ed ? "ed" : ""}" inputmode="numeric" title="${ed ? `계산값 ${fmt(x.need) || 0} → 고침` : "칸을 눌러 고칠 수 있어요"}"></td>`
-      + `<td>${fmt(x.bal)}</td><td class="${left < 0 ? "neg" : ""}">${left ? left.toLocaleString("en-US") : ""}</td>`
-      + `<td>${x.box ? `${fmt(x.box)}${x.boxUp && x.boxUp !== q ? ` <button class="mini" data-up="${esc(x.key)}" title="${fmt(x.boxUp)}로 올리기">→ ${fmt(x.boxUp)}</button>` : ""}` : ""}</td></tr>`;
+      + `<td>${fmt(x.bal)}</td><td class="lft ${left < 0 ? "neg" : ""}">${left ? left.toLocaleString("en-US") : ""}</td>`
+      + `<td class="bx">${boxCell(x, q)}</td></tr>`;
   }).join("")}</tbody></table></div>`;
+  const tw = el.querySelector(".tw");
+  if (tw) tw.scrollTop = keepTop;
+  window.scrollTo(window.scrollX, keepY);
+  // 손으로 고칠 때는 표를 다시 그리지 않고 그 줄만 고친다 → 스크롤·커서 위치가 그대로 남는다
   el.querySelectorAll("input[data-k]").forEach((inp) => inp.addEventListener("change", () => {
     const x = rows.find((r) => r.key === inp.dataset.k), v = yhNum(inp.value);
     if (v === x.need) S.edits.delete(x.key); else S.edits.set(x.key, v);
-    renderOrder(); renderCheck();
+    updateRow(inp.closest("tr"), x);
+    refreshSummary(rows);
+    const y = window.scrollY; renderCheck(); window.scrollTo(window.scrollX, y);
   }));
-  el.querySelectorAll("button[data-up]").forEach((b) => b.addEventListener("click", () => { const x = rows.find((r) => r.key === b.dataset.up); S.edits.set(x.key, x.boxUp); renderOrder(); renderCheck(); }));
+  if (!el.dataset.upBound) el.dataset.upBound = "1", el.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-up]"); if (!b || !S.result) return;
+    const rows = S.result.rows;
+    const x = rows.find((r) => r.key === b.dataset.up); S.edits.set(x.key, x.boxUp);
+    updateRow(b.closest("tr"), x); refreshSummary(rows);
+    const y = window.scrollY; renderCheck(); window.scrollTo(window.scrollX, y);
+  });
+}
+
+function boxCell(x, q) {
+  return x.box ? `${fmt(x.box)}${x.boxUp && x.boxUp !== q ? ` <button class="mini" data-up="${esc(x.key)}" title="${fmt(x.boxUp)}로 올리기">→ ${fmt(x.boxUp)}</button>` : ""}` : "";
+}
+
+function updateRow(tr, x) {
+  const q = finalQty(x), left = (x.bal || 0) - q - x.yh - x.wait, ed = S.edits.has(x.key), inp = tr.querySelector("input[data-k]");
+  tr.classList.toggle("zero", !(q > 0));
+  inp.value = q ? q.toLocaleString("en-US") : "0";
+  inp.classList.toggle("ed", ed);
+  inp.title = ed ? `계산값 ${fmt(x.need) || 0} → 고침` : "칸을 눌러 고칠 수 있어요";
+  const lc = tr.querySelector("td.lft"); lc.textContent = left ? left.toLocaleString("en-US") : ""; lc.classList.toggle("neg", left < 0);
+  tr.querySelector("td.bx").innerHTML = boxCell(x, q);
+}
+
+function refreshSummary(rows) {
+  const warn = $("osum").querySelector(".box.warn");
+  $("osum").innerHTML = orderSummary(rows) + (warn ? warn.outerHTML : "");
 }
 
 // ---------------------------------------------------------------- 점검
