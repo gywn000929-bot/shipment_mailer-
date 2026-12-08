@@ -97,7 +97,7 @@ async function runShip(fromPaste = false) {
     const wd = (monday.getDay() + 6) % 7;
     if (wd) { log(`[경고] ${fmtDate(monday)}는 월요일이 아닙니다. 그 주 월요일로 맞춥니다.`, "warn"); monday = addDays(monday, -wd); }
     const [month, week] = weekLabel(monday); RESULT.weekKey = fmtDate(monday); RESULT.fri = fri;
-    const airDate = addDays(monday, fri ? 4 : 1), shipDate = addDays(monday, 2);
+    const airDate = addDays(monday, fri ? 3 : 1)   // REMAIN(금요일 에어) 메일 입고일은 목요일, shipDate = addDays(monday, 2);
     const subjectBase = (S["제목형식"] || "대아홀딩스 {월}월 {주}째주 출하 요청의 건").replace("{월}", month).replace("{주}", week);
     const typed = splitList($("only").value), mine = $("mineOnly").checked ? myVendors() : null;
     const only = typed.length ? typed : (mine || []);   // "특정 업체만" 칸이 우선, 비어 있으면 "내 업체만"

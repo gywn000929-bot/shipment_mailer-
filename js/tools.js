@@ -36,7 +36,7 @@ function pickMail() {
   const due = items.map((x) => x[2]).find(Boolean) || "〔납기〕";
   const list = items.length ? items.map((x, i) => `${i + 1}. 품명 : ${x[0] || ""}\n   수량 : ${x[1] ? toNum(x[1]).toLocaleString() : ""}\n   픽업일정 : ${x[2] || ""}`).join("\n\n") : "1. 품명 : PP-MOD C10B\n   수량 : 〔35,000〕\n   픽업일정 : 〔2026.11.25(수)〕";
   const subject = `출하요청의 건(${wk})>> 대아 주문서 ${po}`;
-  const body = `수신: 송대호 과장님, 조정화 대리님\n\n안녕하세요. ${ME.intro}\n수고 많으십니다.\n\n이번 주 선박 요청 수량에 따라 ${wk}분에 대해 주문서 송부하오니\n첨부 파일 확인하시어 해당 납기일(${due})에 출하될 수 있도록 협조 부탁드립니다.\n\n${list}\n\n유사 시 해당 일자에 출하 불가하다면 입고 일정과 사유 회신 더불어 부탁드립니다.\n\n감사합니다.`;
+  const body = `안녕하세요. ${ME.intro}\n수고 많으십니다.\n\n이번 주 선박 요청 수량에 따라 ${wk}분에 대해 주문서 송부하오니\n첨부 파일 확인하시어 해당 납기일(${due})에 출하될 수 있도록 협조 부탁드립니다.\n\n${list}\n\n유사 시 해당 일자에 출하 불가하다면 입고 일정과 사유 회신 더불어 부탁드립니다.\n\n감사합니다.`;
   return { subject, body, to: "sale@daeatube.com, songdh40@daeatube.com", cc: ME.cc };
 }
 function renderPick() {
