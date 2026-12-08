@@ -67,11 +67,45 @@ function inboundBytes(it) { return inboundXlsx(it.etd, it.code, it.rows); }
 function inboundName(it) { const d = $("inDate").value ? parseISO($("inDate").value) : new Date(); return safeName(`${pad2(d.getMonth() + 1)}${pad2(d.getDate())} ${it.vendor || "업체미정"}.xlsx`); }
 const itemProblems = (it) => [!it.vendor && "업체를 골라 주세요", !it.code && "업체코드가 없습니다", it.rows.some((r) => !facCodes()[r.fac]) && "공장 코드를 모르는 줄이 있습니다", it.rows.every((r) => r.recv == null) && "입고수량이 모두 비어 있습니다"].filter(Boolean);
 
+// ---------------------------------------------------------------- 회신 추적에 반영
+// 계장님 화면 「💬 회신 추적」(gj/replies.html)과 같은 사이트·같은 PC 저장소를 쓴다.
+// 입고수량이 하나라도 적힌 업체 → 요청 수량을 다 채웠으면 "회신 받음", 모자란 줄이 있으면 "일부 불가", 전부 0/빈칸이면 "전체 불가".
+// 빈 입고수량 칸 = 안 들어온 품목(사용법 3번)으로 본다. 사람이 회신 추적 화면에서 직접 고른 상태는 덮어쓰지 않는다.
+const RP_KEY = "gj_replies_v1", RP_ST = ["회신 대기", "회신 받음", "일부 불가", "전체 불가", "전화로 확인"];
+function inbWeek() { const d = $("inDate").value ? parseISO($("inDate").value) : new Date(); return fmtDate(addDays(d, -((d.getDay() + 6) % 7))); }
+function replyOf(it) {
+  const want = it.rows.filter((r) => r.req > 0), short = want.filter((r) => (r.recv ?? 0) < r.req);
+  const s = !short.length ? 1 : short.length === want.length && short.every((r) => !r.recv) ? 3 : 2;
+  const no = short.slice(0, 8).map((r) => `${r.nm || r.cd} ${fmtNum(r.recv ?? 0)}/${fmtNum(r.req)}`).join(", ") + (short.length > 8 ? ` 외 ${short.length - 8}건` : "");
+  return { s, no: s === 1 ? "" : no };
+}
+function syncReplies() {
+  const got = INB.items.filter((it) => it.vendor && it.vendor !== "(거래처 없음)" && it.rows.some((r) => r.recv != null));
+  INB.synced = [];
+  if (!got.length) return;
+  const D = store.get(RP_KEY, {}), wk = inbWeek(), W = D[wk] || (D[wk] = { rows: [] });
+  for (const it of got) {
+    let row = W.rows.find((r) => r.v === it.vendor);
+    if (row && !row.auto && row.s !== 0) { INB.synced.push({ v: it.vendor, kept: RP_ST[row.s] }); continue; }   // 사람이 고른 상태는 그대로
+    if (!row) { row = { v: it.vendor, s: 0, no: "", eta: "", memo: "", kind: "" }; W.rows.push(row); }
+    Object.assign(row, replyOf(it), { auto: true });
+    INB.synced.push({ v: it.vendor, s: RP_ST[row.s] });
+  }
+  store.set(RP_KEY, D);
+}
+function syncInfo() {
+  const a = INB.synced || []; if (!a.length) return "";
+  const done = a.filter((x) => x.s), kept = a.filter((x) => x.kept);
+  return `<div class="hint">💬 회신 추적(${esc(weekLabel(parseISO(inbWeek())).join("월 "))}주)에 반영: ${done.map((x) => `${esc(x.v)} <b>${esc(x.s)}</b>`).join(", ") || "없음"}${kept.length ? ` · 직접 고른 상태라 그대로 둠: ${kept.map((x) => `${esc(x.v)}(${esc(x.kept)})`).join(", ")}` : ""}</div>`;
+}
+
 // ---------------------------------------------------------------- 화면
 function renderInbound() {
+  syncReplies();
   const box = $("inItems"); box.innerHTML = "";
   $("inTop").style.display = INB.items.length ? "" : "none";
   $("inCount").textContent = INB.items.length ? `업체 ${INB.items.length}곳` : "";
+  $("inSync").innerHTML = syncInfo();
   const opts = (sel) => ['<option value="">(업체 고르기)</option>', ...CONFIG.order.map((n) => `<option ${n === sel ? "selected" : ""}>${esc(n)}</option>`), sel && !CONFIG.order.includes(sel) ? `<option selected>${esc(sel)}</option>` : ""].join("");
   for (const it of INB.items) {
     const d = document.createElement("div"); d.className = "mail"; d.dataset.id = it.id;
@@ -88,12 +122,13 @@ function bindInbound() {
   bindDrop("dropIn", "inFiles", "inName");
   $("inFiles").addEventListener("change", () => addInboundFiles([...$("inFiles").files]));
   $("inDate").value = fmtDate(new Date());
+  $("inDate").addEventListener("change", renderInbound);
   const find = (el) => INB.items.find((x) => x.id === +el.closest(".mail").dataset.id);
   $("inItems").addEventListener("change", (e) => {
     const t = e.target, it = find(t); if (!it) return;
     if (t.dataset.act === "vendor") { it.vendor = t.value; it.code = codeOf(it.vendor); renderInbound(); }
     else if (t.dataset.act === "code") { it.code = t.value.trim(); if (it.vendor && it.code && !(CONFIG.vendors[it.vendor] || {}).code) { const s = store.get(LS_CODES, {}); s[it.vendor] = it.code; store.set(LS_CODES, s); } renderInbound(); }
-    else if (t.dataset.row != null) { const r = it.rows[+t.dataset.row], v = t.value.replace(/,/g, "").trim(); r.recv = v === "" ? null : toNum(v); t.closest("tr").classList.toggle("chg", r.recv != null && r.recv !== r.req); }
+    else if (t.dataset.row != null) { const r = it.rows[+t.dataset.row], v = t.value.replace(/,/g, "").trim(); r.recv = v === "" ? null : toNum(v); t.closest("tr").classList.toggle("chg", r.recv != null && r.recv !== r.req); syncReplies(); $("inSync").innerHTML = syncInfo(); }
   });
   $("inItems").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return; const it = find(b), act = b.dataset.act;

@@ -20,6 +20,36 @@ function urgentItems(airRows, shipAll, weekEnd) {
   return items.sort((a, b) => a._d - b._d);
 }
 
+// ---------------------------------------------------------------- 출하 요청 메일에 주문서 PDF 붙이기
+// 업체 메모에 "주문서 … 첨부"가 적힌 업체(대아산업)는 출하 요청 메일에 주문서 PDF가 같이 가야 한다.
+// 주간 리스트와 주문서 PDF를 함께 놓거나, 결과 목록의 "📎 주문서 PDF 붙이기"로 고르면 그 업체의 PO 쪽만 잘라 붙인다.
+// 붙인 PO 번호는 중복 기록(po|번호)에도 넣어, 나중에 주문서 메일을 만들 때 "이미 보낸 PO"로 알려 준다.
+let SHIP_PDFS = { forFile: "", files: [] };   // 리스트와 함께 놓은 주문서 PDF (그 리스트 파일 이름일 때만 씀)
+const needsPo = (v) => !!v && /주문서.*첨부/.test(v.memo || "");
+async function attachPoToShip(mails, files) {
+  const S = CONFIG.settings, res = { added: [], already: [], others: new Set() };
+  for (const f of files) {
+    const buf = await f.arrayBuffer(), byPo = new Map();
+    for (const pg of await readPdfPages(buf)) {
+      if (!pg.po) continue;
+      const found = findVendorByPo(pg.vendor, pg.code), m = found && mails.find((x) => x.vendor === found.v.name);
+      if (!m) { res.others.add(pg.vendor || "(거래처명 없음)"); continue; }
+      if (!byPo.has(pg.po)) byPo.set(pg.po, { m, pages: [] });
+      byPo.get(pg.po).pages.push(pg.page);
+    }
+    for (const [po, e] of byPo) {
+      const m = e.m, v = CONFIG.vendors[m.vendor];
+      if (m.keys.includes("po|" + po)) { res.already.push(`${m.vendor} PO ${po}`); continue; }   // 같은 PO를 두 번 붙이지 않음
+      m.attachments.push({ name: safeName((S["주문서첨부이름"] || "{PO}.pdf").replace("{PO}", po).replace("{업체}", v.poShort)), data: await splitPdf(buf, e.pages), po: true });
+      m.keys.push("po|" + po); (m.pos = m.pos || []).push(po); delete m.dupRecs;
+      m.note = `📎 주문서 PO ${m.pos.join(", ")} 첨부됨 — 보내기 전에 PDF가 맞는지 확인하세요`;
+      res.added.push(`${m.vendor} PO ${po}`);
+    }
+  }
+  return res;
+}
+const poShipTargets = () => (RESULT.kind === "ship" && !RESULT.fri ? RESULT.mails.filter((m) => m.kind === "ship" && needsPo(CONFIG.vendors[m.vendor])) : []);
+
 // ---------------------------------------------------------------- 출하 요청 실행
 // fromPaste: "금요일 에어 메일" 칸에 붙여 넣은 표로 만든다(위 엑셀 칸은 보지 않음)
 async function runShip(fromPaste = false) {
@@ -114,7 +144,7 @@ async function runShip(fromPaste = false) {
       };
       addInb(s.map((r) => ({ fac: r.Fac, cd: r["ITEM CD"], maker: r.MAKER, nm: r["ITEM NM"], req: toNum(r[etdSel[0]]), recv: null })), etdSel[0], shipDate, "");
       addInb(a.filter((r) => toNum(r["Purchase request"]) > 0).map((r) => ({ fac: r.FAC, cd: r["Item cd"], maker: r.Maker, nm: r["Part Name"], req: toNum(r["Purchase request"]), recv: null })), "AIR " + fmtCellDate(airDate).toUpperCase(), airDate, " AIR");
-      RESULT.mails.push({ kind: "ship", vendor: n, subject, to: v.to, cc: uniq([...commonCc, ...v.cc]), body: buildShipBody(v, a, s, etdSel, airDate, shipDate, S, attached, fri), attachments, inbounds, note: v.memo ? "메모: " + v.memo : "", ship: s, air: a, noTo, include: !noTo, keys: [`${fri ? "airfri" : "ship"}|${RESULT.weekKey}|${n}`] });
+      RESULT.mails.push({ kind: "ship", vendor: n, subject, to: v.to, cc: uniq([...commonCc, ...v.cc]), body: buildShipBody(v, a, s, etdSel, airDate, shipDate, S, attached, fri), attachments, inbounds, note: v.memo ? "메모: " + v.memo + (needsPo(v) && !fri ? " → 📎 주문서 PDF 붙이기를 누르거나, 리스트와 주문서 PDF를 함께 끌어다 놓으세요" : "") : "", ship: s, air: a, noTo, include: !noTo, keys: [`${fri ? "airfri" : "ship"}|${RESULT.weekKey}|${n}`] });
       RESULT.etdSel = etdSel; RESULT.tag = `${month}월${week}주`;
     }
     // ---- 긴급 자재 메일 (설정 "긴급메일업체"에 적힌 업체. 에어리스트에 올라온 그 업체 품목을 표로)
@@ -127,6 +157,13 @@ async function runShip(fromPaste = false) {
       if (!hasSum) log("   [참고] 선박리스트에 SUM 열이 없어 '미납수량 합계'를 ETD 열 합으로 계산했습니다.", "warn");
       const noSum = items.filter((x) => !x.sum).length; if (noSum) log(`   [확인] 선박리스트에 없는 품목 ${noSum}건은 미납수량 합계가 비어 있습니다.`, "warn");
       RESULT.mails.push({ kind: "urgent", vendor: v.name, subject, to: v.to, cc: uniq([...commonCc, ...v.cc]), body: buildUrgentBody(v, items, S), attachments: [], note: "긴급 자재 메일: 표의 수량·부족일정을 보내기 전에 한 번 더 확인하세요", noTo: !v.to.length, include: v.to.length > 0, keys: [`urgent|${RESULT.weekKey}|${v.name}`] });
+    }
+    // ---- 리스트와 함께 놓은 주문서 PDF → 주문서 첨부가 필요한 업체 메일에 붙이기
+    if (fShip && SHIP_PDFS.forFile === fShip.name && SHIP_PDFS.files.length && poShipTargets().length) {
+      const r = await attachPoToShip(poShipTargets(), SHIP_PDFS.files);
+      if (r.added.length) log(`[주문서 첨부] ${r.added.join(", ")}`, "ok");
+      else log(`[주문서 첨부] 함께 넣은 PDF에 ${poShipTargets().map((m) => m.vendor).join(", ")} 주문서가 없습니다.`, "warn");
+      if (r.others.size) log(`   PDF의 다른 업체 주문서(${[...r.others].join(", ")})는 붙이지 않았습니다. 그 업체 주문서 메일은 📄 주문서 메일에서 만드세요.`, "warn");
     }
     log("");
     if (RESULT.skipped && RESULT.skipped.length) log(`[출하 요청 메일을 보내지 않는 업체 - 건너뜀] ${RESULT.skipped.join(", ")}`);

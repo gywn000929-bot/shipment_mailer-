@@ -72,7 +72,7 @@ function renderResult() {
        ${m.attachments.map((a, j) => `<button class="sm" data-i="${i}" data-j="${j}" data-act="att">3. 첨부 받기: ${esc(a.name)}</button>`).join("")}
        <div class="hint">1번으로 열린 새 메일 창의 본문 칸을 누르고 Ctrl+V → 받은 첨부 파일을 메일 창에 끌어다 놓기 → 확인 후 보내기</div></div>`;
     d.innerHTML = `<div class="mh"><label class="inc"><input type="checkbox" data-i="${i}" data-act="inc" ${m.include ? "checked" : ""} ${m.noTo ? "disabled" : ""}> 포함</label><b>${esc(m.vendor)}</b>${m.kind === "urgent" ? '<span class="tag red">긴급 자재</span>' : ""}<span class="subj">${esc(m.subject)}</span>
-      ${m.noTo ? "" : `<button class="sm pri" data-i="${i}" data-act="eml">📩 메일 파일 받기</button><button class="sm" data-i="${i}" data-act="alt" title=".eml 파일이 Outlook 새 메일 창으로 열리지 않을 때">다른 방법</button>`}${(m.inbounds || []).map((f, j) => `<button class="sm" data-i="${i}" data-j="${j}" data-act="inb" title="전산에 올리는 입고 엑셀 (F1→1010, F2→1060, F5→1150, 업체코드 포함): ${esc(f.name)}">📦 입고파일${f.air ? " AIR" : ""}</button>`).join("")}<button class="sm" data-i="${i}" data-act="view">본문 보기</button><button class="sm" data-i="${i}" data-act="edit" title="이 메일 한 통의 제목·본문을 직접 고칩니다">✏ 고치기</button>${m.customHtml != null || m.subjEdited ? `<span class="tag">✏ 고친 메일</span><button class="sm" data-i="${i}" data-act="edreset">원래대로</button>` : ""}</div>
+      ${m.noTo ? "" : `<button class="sm pri" data-i="${i}" data-act="eml">📩 메일 파일 받기</button><button class="sm" data-i="${i}" data-act="alt" title=".eml 파일이 Outlook 새 메일 창으로 열리지 않을 때">다른 방법</button>`}${(m.inbounds || []).map((f, j) => `<button class="sm" data-i="${i}" data-j="${j}" data-act="inb" title="전산에 올리는 입고 엑셀 (F1→1010, F2→1060, F5→1150, 업체코드 포함): ${esc(f.name)}">📦 입고파일${f.air ? " AIR" : ""}</button>`).join("")}${m.kind === "ship" && !RESULT.fri && needsPo(CONFIG.vendors[m.vendor]) ? `<button class="sm" data-i="${i}" data-act="poatt" title="주문서 PDF에서 이 업체 PO 쪽만 잘라 이 메일에 붙입니다">📎 주문서 PDF 붙이기</button>` : ""}<button class="sm" data-i="${i}" data-act="view">본문 보기</button><button class="sm" data-i="${i}" data-act="edit" title="이 메일 한 통의 제목·본문을 직접 고칩니다">✏ 고치기</button>${m.customHtml != null || m.subjEdited ? `<span class="tag">✏ 고친 메일</span><button class="sm" data-i="${i}" data-act="edreset">원래대로</button>` : ""}</div>
       <div class="meta">${m.noTo ? `<span class="warn">받는 사람 없음</span> → <input type="text" class="toin" data-i="${i}" placeholder="메일 주소 (여러 개면 쉼표)" style="width:300px"> <button class="sm pri" data-i="${i}" data-act="saveto">저장</button>` : "받는 사람: " + esc(m.to.join(", "))}${m.cc.length ? "<br>참조: " + esc(m.cc.join(", ")) : ""}${m.attachments.length ? "<br>첨부: " + esc(m.attachments.map((a) => a.name).join(", ")) : ""}${m.note && !m.noTo ? `<br><span class="warn">${esc(m.note)}</span>` : ""}${m.dupRecs.length ? `<br><span class="warn">⚠ ${esc(dupText(m))}</span>` : ""}
       ${m.got || m.dupRecs.length ? `<br><label class="sent"><input type="checkbox" data-i="${i}" data-act="sent" ${histFor(m).some((r) => r.sent) ? "checked" : ""}> Outlook에서 보냈음</label>${m.got ? ' <span class="ok">✔ 방금 받음</span>' : ""}` : ""}</div>
       ${m.noTo ? "" : alt}<iframe class="prev" style="display:none"></iframe>
@@ -95,6 +95,11 @@ function onMailClick(e) {
     download(buildEml(m), emlName(m)); recordDownload([m]); renderResult();
   } else if (act === "alt") { const a = b.closest(".mail").querySelector(".alt"); a.style.display = a.style.display === "none" ? "" : "none"; }
   else if (act === "copy") { copyMailBody(m).then((ok) => toast(ok ? `${m.vendor} 본문을 복사했습니다. 새 메일 창 본문 칸에서 Ctrl+V 하세요.` : "복사하지 못했습니다. '본문 보기'를 눌러 직접 드래그해서 복사하세요.")); if (!m.got) { recordDownload([m]); renderResult(); } }
+  else if (act === "poatt") {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".pdf"; inp.multiple = true; inp.hidden = true; document.body.appendChild(inp);
+    inp.onchange = async () => { if (!inp.files.length) return; try { const r = await attachPoToShip([m], [...inp.files]); toast(r.added.length ? `${r.added.join(", ")} 를 붙였습니다.` : r.already.length ? `${r.already.join(", ")} 는 이미 붙어 있습니다.` : `고른 PDF에 ${m.vendor} 주문서가 없습니다${r.others.size ? ` (있는 업체: ${[...r.others].join(", ")})` : ""}.`); renderResult(); } catch (err) { console.error(err); toast("PDF를 읽지 못했습니다: " + (err.message || err)); } inp.remove(); };
+    inp.click();
+  }
   else if (act === "inb") { const f = m.inbounds[+b.dataset.j]; download(new Blob([f.data], { type: "application/octet-stream" }), f.name); if (f.noCode) toast(`${m.vendor}: 업체코드가 없어 빈칸으로 받았습니다. 전산에 올리기 전에 채워 주세요.`); }
   else if (act === "att") { const a = m.attachments[+b.dataset.j]; download(new Blob([a.data], { type: "application/octet-stream" }), a.name); }
   else if (act === "saveto") {
@@ -280,7 +285,15 @@ async function routeFiles(files) {
   const put = (id, fs) => { const dt = new DataTransfer(); fs.forEach((f) => dt.items.add(f)); $(id).files = dt.files; $(id).dispatchEvent(new Event("change")); };
   const pdfs = files.filter((f) => /\.pdf$/i.test(f.name)), xls = files.filter((f) => /\.xlsx?$/i.test(f.name));
   if (SOLO && !xls.length) { toast(`여기는 ${SOLO === "int" ? "계장님께 메일" : "발주 점검"} 화면입니다. 엑셀(.xls·.xlsx)을 놓아 주세요.`); return; }
-  if (pdfs.length && !SOLO) { setMode("po", true); put("pdf", pdfs); toast(`주문서 PDF ${pdfs.length}개 → 주문서 메일을 만듭니다.`); return; }
+  if (pdfs.length && !SOLO) {
+    // 주간 리스트 + 주문서 PDF를 함께 놓음 → 월요일 메일(주문서 첨부가 필요한 업체 메일에 PO를 붙임)
+    if (xls.length) { let w = null; try { w = await ordReadWb(xls[0]); } catch (e) {}
+      if (w && w.SheetNames.some((sn) => findHeaderRow(sheetRows(w, sn), ["ITEM CD", "MAKER"], [], ["ETD"]) >= 0)) { SHIP_PDFS = { forFile: xls[0].name, files: pdfs }; setMode("mon", true); put("ship", [xls[0]]); toast(`주간 리스트 + 주문서 PDF ${pdfs.length}개 → 월요일 메일을 만들고, 주문서 첨부가 필요한 업체 메일에 붙입니다.`); return; } }
+    // 월요일 메일을 만든 뒤 PDF만 놓음 → 그 PDF에 주문서 첨부 업체(대아산업) 것이 있으면 붙이고 화면은 그대로
+    else if (poShipTargets().length) { const r = await attachPoToShip(poShipTargets(), pdfs);
+      if (r.added.length || r.already.length) { renderResult(); toast(r.added.length ? `${r.added.join(", ")} 를 출하 요청 메일에 붙였습니다.${r.others.size ? " 다른 업체 주문서 메일은 📄 주문서 메일에서 만드세요." : ""}` : `${r.already.join(", ")} 는 이미 붙어 있습니다. 주문서 메일을 만들려면 위에서 📄 주문서 메일을 고르고 PDF를 넣으세요.`); return; } }
+    setMode("po", true); put("pdf", pdfs); toast(`주문서 PDF ${pdfs.length}개 → 주문서 메일을 만듭니다.`); return;
+  }
   if (!xls.length) { toast("엑셀(.xlsx)이나 주문서 PDF를 놓아 주세요."); return; }
   const f = xls[0];
   if (SOLO === "int") { put("intFile", [f]); return; }
