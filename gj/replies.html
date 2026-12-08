@@ -29,7 +29,7 @@ function addVendors(names, kind) { const w = W(); let n = 0; for (const v of nam
 function render() {
   const w = W(), f = $g("flt").value;
   const rows = w.rows.map((r, i) => ({ r, i })).filter(({ r }) => !f || f.includes(String(r.s)));
-  $g("tbl").innerHTML = w.rows.length ? `<tr><th>업체</th><th>상태</th><th>불가 품목·수량</th><th>입고 예정</th><th>메모</th><th></th></tr>` + rows.map(({ r, i }) => `<tr class="s${r.s}"><td><b>${escG(r.v)}</b>${r.kind ? `<br><span class="hint">${escG(r.kind)}</span>` : ""}</td>`
+  $g("tbl").innerHTML = w.rows.length ? `<tr><th>업체</th><th>상태</th><th>불가 품목·수량</th><th>입고 예정</th><th>메모</th><th></th></tr>` + rows.map(({ r, i }) => `<tr class="s${r.s}"><td><b>${escG(r.v)}</b>${r.auto ? ` <span class="hint" title="입고 파일 만들기에 넣은 회신 엑셀로 자동으로 적었습니다">· 자동</span>` : ""}${r.kind ? `<br><span class="hint">${escG(r.kind)}</span>` : ""}</td>`
     + `<td><select data-i="${i}" data-k="s">${ST.map((s, k) => `<option value="${k}" ${k === r.s ? "selected" : ""}>${s}</option>`).join("")}</select></td>`
     + ["no", "eta", "memo"].map((k) => `<td><input type="text" data-i="${i}" data-k="${k}" value="${escG(r[k])}" placeholder="${k === "no" ? "예: MG611166 3,000 불가" : k === "eta" ? "예: 12/10" : ""}"></td>`).join("")
     + `<td style="white-space:nowrap">${r.s === 0 ? `<a class="btn sm" href="mails.html?t=4&v=${encodeURIComponent(r.v)}">재요청 메일</a> ` : ""}<a href="#" data-del="${i}" style="color:#9ca3af;text-decoration:none">×</a></td></tr>`).join("")
@@ -41,7 +41,7 @@ function render() {
     + (bad.length ? `\n[출하 불가]\n${bad.map((r) => `- ${r.v}: ${r.s === 3 ? "전체 불가" : r.no || "일부 불가"}${r.eta ? ` (입고 예정 ${r.eta})` : ""}${r.memo ? ` / ${r.memo}` : ""}`).join("\n")}\n` : "")
     + (wait.length ? `\n[회신 대기]\n${wait.map((r) => `- ${r.v}`).join("\n")}\n` : "");
 }
-$g("tbl").addEventListener("change", (e) => { const t = e.target, i = t.dataset.i; if (i == null) return; W().rows[+i][t.dataset.k] = t.dataset.k === "s" ? +t.value : t.value.trim(); save(); render(); });
+$g("tbl").addEventListener("change", (e) => { const t = e.target, i = t.dataset.i; if (i == null) return; W().rows[+i][t.dataset.k] = t.dataset.k === "s" ? +t.value : t.value.trim(); if (t.dataset.k === "s") W().rows[+i].auto = false; save(); render(); });
 $g("tbl").addEventListener("click", (e) => { const a = e.target.closest("a[data-del]"); if (!a) return; e.preventDefault(); W().rows.splice(+a.dataset.del, 1); save(); render(); });
 ["wk", "flt"].forEach((id) => $g(id).addEventListener("input", render));
 $g("fromHist").onclick = () => {
