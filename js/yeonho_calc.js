@@ -23,6 +23,9 @@ function yhFac(v) {
   const s = String(v == null ? "" : v).trim().toUpperCase();
   if (s.includes("긴급")) return "긴급";
   for (const f of ["F1", "F2", "F5"]) if (s.includes(f)) return f;
+  // 수주처 숫자 코드: 1010=F1, 1060=F2, 1150=F5
+  const n = s.match(/(?:^|\D)(1010|1060|1150)(?:\D|$)/);
+  if (n) return { "1010": "F1", "1060": "F2", "1150": "F5" }[n[1]];
   return s;
 }
 const yhNum = (v) => { if (typeof v === "number") return isNaN(v) ? 0 : v; const n = Number(String(v == null ? "" : v).replace(/,/g, "").trim()); return isNaN(n) ? 0 : n; };
