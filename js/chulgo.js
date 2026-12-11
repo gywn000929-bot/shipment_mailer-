@@ -391,14 +391,14 @@ function reportData() {
       : `입고된 에어·긴급 품목 ${c.in}건은 에어 출고일로 출고해야 합니다.`,
     conf: (CG.lastConf || []).map((x) => ({ st: confState(x), date: dayLabel(x.date), raw: x.raw, unsure: x.unsure, cd: x.cd, nm: x.nm, maker: x.maker, remain: x.remain, need: x.need, noIn: x.noIn })),
     confWhat: hasOut ? "입고·출고" : "입고", confCut: dayLabel(confCut()), hasConf: CG.conf.size > 0,
-    bad: (hasOut && c.sea > 0) || !!(Q && Q.c.qMore + Q.c.qUnit), hasAir, qty: Q, sumRows, groups: groups.filter((g) => g.rows.length), need,
+    c, bad: (hasOut && c.sea > 0) || !!(Q && Q.c.qMore + Q.c.qUnit), hasAir, qty: Q, sumRows, groups: groups.filter((g) => g.rows.length), need,
   };
 }
 const stamp = () => { const d = new Date(); return `${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`; };
 const ST_LAB = { sea: "선박으로만 출고", inOnly: "입고됨·출고 안 됨", in: "입고됨 → 에어 출고", noIn: "입고 안 됨" };
 const ST_CLR = { qMore: ["B91C1C", "FDECEC"], qUnit: ["6D28D9", "F3EEFE"], qLess: ["B45309", "FEF6E7"], qNo: ["1D4ED8", "EAF1FE"], sea: ["B91C1C", "FDECEC"], inOnly: ["B45309", "FEF6E7"], in: ["1D4ED8", "EAF1FE"], noIn: ["4B5563", "F3F4F6"] };   // [상태 글자색, 상태 칸 연한 배경] — 줄 배경은 흰색
 function reportCols(D) {
-  const cols = [["No", 5], ["상태", 17], ["ITEM CD", 15], ["품명", 30], ["에어", 26]];
+  const cols = [["No", 5], ["상태", 17], ["ITEM CD", 18], ["품명", 30], ["에어", 22]];
   if (D.hasIn) cols.push(["입고 내역 (입고일자 수량 / 수주번호)", 32]);
   if (D.hasOut) cols.push(["출고 내역 (구분 날짜 수량 / 파렛트 / 주문번호)", 40]);
   return cols;
@@ -407,102 +407,158 @@ const reportRows = (D) => D.groups.flatMap((g) => g.rows);
 const colVals = (D, r, i) => [i + 1, ST_LAB[r.st] || r.st, r.cd + (r.own ? "\n" + r.own : ""), r.nm, r.req + (r.rm ? "\n" + r.rm : ""), ...(D.hasIn ? [r.inb] : []), ...(D.hasOut ? [r.out] : [])];
 // 보고서 공통 내용: 표 머리·값을 한 곳에서 만들어 엑셀·Word가 같은 모양이 되게 한다
 function reportModel(D) {
-  const cols = reportCols(D), RR = reportRows(D);
-  const main = { cols: cols.map((c) => c[0]), w: cols.map((c) => c[1]),
-    rows: RR.map((r, i) => colVals(D, r, i).map((v, c) => ({ v, st: c === 1 ? r.st : "", bold: c === 2, red: c === cols.length - 1 && D.hasOut && r.st === "sea" }))) };
-  const cf = { cols: ["No", "상태", "ITEM CD", "품명", "Maker", "컨펌", "NEED ETD"], w: [5, 16, 15, 34, 16, 16, 14],
-    rows: D.conf.map((x, i) => [i + 1, x.st, x.cd, x.nm, x.maker, x.date + (x.unsure ? "\n수량·일정 미확정" : ""), x.need].map((v, c) => ({ v, st: c === 1 ? (x.noIn ? "sea" : "inOnly") : "", bold: c === 2 }))) };
-  const todo = D.groups.map((g) => [g.st, `${ST_LAB[g.st]} → ${g.todo}`]);
-  const prevent = ["입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리", "출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인"];
-  if (D.qty) prevent.push("출고를 잡은 뒤: 입고·출고 파일을 같이 넣어 입고 수량과 출고 수량이 다른 품목이 없는지 확인");
-  const Q = D.qty;
-  const qt = Q && { cols: ["No", "상태", "ITEM CD", "품명", `입고 (${Q.inSpan})`, `출고 (${Q.outSpan})`, "차이"], w: [5, 16, 15, 28, 26, 30, 12],
+  const cols = reportCols(D), RR = reportRows(D), c = D.c, Q = D.qty;
+  const main = { cols: cols.map((x) => x[0]), w: cols.map((x) => x[1]),
+    rows: RR.map((r, i) => colVals(D, r, i).map((v, k) => ({ v, st: k === 1 ? r.st : "", bold: k === 2, red: k === cols.length - 1 && D.hasOut && r.st === "sea" }))) };
+  const cf = { cols: ["No", "상태", "ITEM CD", "품명", "Maker", "컨펌", "NEED ETD"], w: [5, 16, 18, 32, 16, 16, 14],
+    rows: D.conf.map((x, i) => [i + 1, x.st, x.cd, x.nm, x.maker, x.date + (x.unsure ? "\n수량·일정 미확정" : ""), x.need].map((v, k) => ({ v, st: k === 1 ? (x.noIn ? "sea" : "inOnly") : "", bold: k === 2 }))) };
+  const qt = Q && { cols: ["No", "상태", "ITEM CD", "품명", `입고 (${Q.inSpan})`, `출고 (${Q.outSpan})`, "차이"], w: [5, 16, 18, 28, 26, 30, 12],
     rows: Q.res.map((r, i) => [i + 1, QST[r.st][0].replace("⚠ ", ""), r.cd + (r.own && r.own !== r.cd ? "\n" + r.own : ""), r.nm + (r.vend ? "\n" + r.vend : ""),
       r.inQ + "\n" + r.ins.map(qInLine).join("\n"), r.outQ + "\n" + (r.outs.map(qOutLine).join("\n") || "출고 내역 없음"), r.diff]
-      .map((v, c) => ({ v, st: c === 1 ? r.st : "", bold: c === 2 || c === 6, red: c === 6 && r.st === "qMore" }))) };
-  const secs = [["sum", "점검 결과 요약"]];
-  if (D.hasAir) secs.push(["air", `조치 필요 품목 (${D.need}건)`]);
-  if (Q) secs.push(["qty", `입고·출고 수량 대조 (${Q.res.length}건)`]);
-  if (D.hasConf) secs.push(["conf", `컨펌 날짜가 있는데 ${D.confWhat} 안 된 자재 (${D.conf.length}건, 기준일 ${D.confCut})`]);
-  secs.push(["prev", "재발 방지"]);
-  return { main, cf, qt, todo, prevent, secTitle: (k) => { const i = secs.findIndex((x) => x[0] === k); return `${i + 1}. ${secs[i][1]}`; } };
+      .map((v, k) => ({ v, st: k === 1 ? r.st : "", bold: k === 2 || k === 6, red: k === 6 && r.st === "qMore" }))) };
+  const firstLine = (t) => String(t || "").split("\n")[0];
+  const more = (arr, n) => (arr.length > n ? [`외 ${arr.length - n}건 (아래 표 참고)`] : []);
+  // 요약 — 결론 문장(□) → 근거(▪) → 조치(⇒) 순서. 섹션 맨 앞 문장도 같은 결론 문장을 쓴다.
+  const pts = {};
+  if (D.hasAir) {
+    const g = (st) => (D.groups.find((x) => x.st === st) || { rows: [] }).rows, n = c.sea + c.mix + c.air + c.none + c.inOnly + c.in + c.noIn;
+    if (D.hasOut) {
+      const sea = g("sea"), io = g("inOnly");
+      pts.air = { bad: c.sea + (D.hasIn ? c.inOnly : 0) > 0,
+        lead: c.sea ? `에어·긴급 품목 ${n}건 중 ${c.sea}건이 선박 출고일자로 잡혀 있어 즉시 수정이 필요하다.` : `에어·긴급 품목 ${n}건 중 선박 출고일자로 잡힌 품목은 없다.`,
+        subs: [...sea.slice(0, 3).map((r) => `${r.cd} ${r.nm} → ${firstLine(r.out)}`), ...more(sea, 3),
+          ...(io.length ? [`입고됐지만 출고가 안 잡힌 에어·긴급 품목 ${io.length}건`] : []), `에어로 출고 ${c.air + c.mix}건 (에어·선박 나눠 출고 ${c.mix}건 포함, 정상)`],
+        act: c.sea ? "전산 출고일자를 에어 날짜로 고치고, 실물이 선박 파렛트에 실렸는지 바로 확인" : io.length ? "입고된 에어·긴급 품목을 에어 출고일로 출고 처리" : "" };
+    } else {
+      pts.air = { bad: false, lead: `입고된 에어·긴급 품목 ${c.in}건은 전산 출고를 잡을 때 에어 출고일로 잡아야 한다.`,
+        subs: [...g("in").slice(0, 3).map((r) => `${r.cd} ${r.nm} — 입고 ${firstLine(r.inb)}`), ...more(g("in"), 3), ...(c.noIn ? [`입고 안 된 에어·긴급 품목 ${c.noIn}건`] : [])],
+        act: c.noIn ? "입고 안 된 품목은 업체에 입고 일정 확인" : "" };
+    }
+  }
+  if (Q) {
+    const hot = Q.res.filter((r) => r.st === "qMore" || r.st === "qUnit");
+    pts.qty = { bad: hot.length > 0,
+      lead: Q.res.length ? `입고 수량과 출고 수량이 다른 품목이 ${Q.res.length}건 있으며, 이 중 ${hot.length}건은 입고보다 많이 출고됐거나 단위가 달라 확인이 필요하다.` : `입고 ${Q.items}품목 모두 입고 수량 그대로 출고됐다.`,
+      subs: Q.res.length ? [...hot.slice(0, 3).map((r) => `${r.cd} ${r.nm}: 입고 ${r.inQ} → 출고 ${r.outQ} (${r.diff})`), ...more(hot, 3),
+        `입고보다 적게 출고 ${Q.c.qLess}건 · 입고됨·출고 안 됨 ${Q.c.qNo}건 (입고 ${Q.inSpan}, 출고 ${Q.outSpan} 기준)`] : [],
+      act: Q.res.length ? "많이 출고·단위 다름은 중복 출고인지 바로 확인하고, 적게 출고·출고 안 됨은 다음 출고 예정인지 확인" : "" };
+  }
+  if (D.hasConf) pts.conf = { bad: D.conf.length > 0,
+    lead: D.conf.length ? `컨펌 날짜(기준일 ${D.confCut})가 지났는데 ${D.confWhat} 안 된 자재가 ${D.conf.length}건 있다.` : `기준일(${D.confCut})까지 컨펌된 자재는 모두 ${D.confWhat}됐다.`,
+    subs: D.conf.slice(0, 3).map((x) => `${x.cd} ${x.nm} — 컨펌 ${x.date}, ${x.st}`).concat(more(D.conf, 3)), act: D.conf.length ? "업체에 입고 일정 확인 후 입고·출고 처리" : "" };
+  const prevent = ["입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리", "출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인"];
+  if (Q) prevent.push("출고를 잡은 뒤: 입고·출고 파일을 같이 넣어 입고 수량과 출고 수량이 다른 품목이 없는지 확인");
+  // 본문 섹션: 번호, 제목, 결론 문장, 표 위 한 줄 메시지, 표 제목, 주
+  const secs = [];
+  if (D.hasAir) secs.push({ key: "air", title: D.hasOut ? "에어·긴급 품목 출고일자 점검" : "에어·긴급 품목 입고 점검", pt: pts.air, tbl: main,
+    msg: D.need ? `조치가 필요한 품목 ${D.need}건` : "조치가 필요한 품목 없음", cap: "조치 필요 품목", empty: "조치가 필요한 품목이 없습니다.",
+    notes: ["에어·선박 나눠 출고와 에어로 출고된 품목은 정상이라 표에서 뺐다.", ...(D.hasOut ? [`출고일자 구분: ${D.info.find((x) => x[0] === "출고일자 구분")[1]}`] : [])] });
+  if (Q) secs.push({ key: "qty", title: "입고·출고 수량 대조", pt: pts.qty, tbl: qt, msg: `입고 ${Q.items}품목 중 수량이 다른 품목 ${Q.res.length}건`, cap: "입고·출고 수량이 다른 품목",
+    empty: "입고된 품목은 모두 입고 수량 그대로 출고됐습니다.", notes: ["품목별 입고 합계와 출고 합계를 비교했다.", "두 파일의 날짜 범위가 다르면 다음 주에 나갈 물량이 '출고 안 됨'으로 보일 수 있다.",
+      ...(Q.onlyOut.length ? [`입고 파일에 없는데 출고된 품목 ${Q.onlyOut.length}건은 이전 재고일 수 있어 표에서 뺐다.`] : [])] });
+  if (D.hasConf) secs.push({ key: "conf", title: "에어 컨펌 자재 입고·출고 점검", pt: pts.conf, tbl: cf, msg: `컨펌 날짜가 지났는데 ${D.confWhat} 안 된 자재 ${D.conf.length}건`, cap: `${D.confWhat} 안 된 컨펌 자재 (기준일 ${D.confCut})`,
+    empty: "해당 자재가 없습니다.", notes: ["컨펌 날짜가 기준일 이전인 자재만 봤다."] });
+  const points = secs.map((x) => x.pt);
+  const src = [D.hasIn && `입고 파일(${CG.inbFile})`, D.hasOut && `출고 파일(${CG.outFile})`, D.hasAir && "에어·긴급 목록", D.hasConf && "에어 컨펌 표"].filter(Boolean).join(", ");
+  return { secs, points, prevent, src };
 }
-const C_LINE = "BFC5CF", C_HEAD = "374151", C_SUB = "6B7280";
+const NAVY = "1F3864", C_LINE = "BFC5CF", C_DOT = "A6A6A6", C_SUB = "595959", C_LIGHT = "DEE6F1";
+const tw = (t) => [...String(t)].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2e80 ? 1.8 : 1), 0);   // 한글은 두 칸 가까이
 
 // ---------------------------------------------------------------- 엑셀 (.xlsx) — 가로 A4 한 장 너비에 맞춰 인쇄
 async function downloadXlsx() {
   const D = reportData(), M = reportModel(D);
-  const W = Math.max(D.hasAir ? M.main.cols.length : 0, D.hasConf ? M.cf.cols.length : 0, M.qt ? M.qt.cols.length : 0, 4);
-  const widths = Array.from({ length: W }, (_, i) => Math.max(D.hasAir ? M.main.w[i] || 0 : 0, D.hasConf ? M.cf.w[i] || 0 : 0, M.qt ? M.qt.w[i] || 0 : 0) || 14);
-  const thin = { style: "thin", color: { rgb: C_LINE } }, box = { top: thin, bottom: thin, left: thin, right: thin };
-  const F = (o = {}) => Object.assign({ name: "맑은 고딕", sz: 10, color: { rgb: "1F2937" } }, o);
+  const W = Math.max(...M.secs.map((x) => x.tbl.cols.length), 4);
+  const widths = Array.from({ length: W }, (_, i) => Math.max(...M.secs.map((x) => x.tbl.w[i] || 0)) || 14);
+  const totW = widths.reduce((a, b) => a + b, 0);
+  const thin = { style: "thin", color: { rgb: C_LINE } }, dot = { style: "dotted", color: { rgb: C_DOT } }, nv = { style: "medium", color: { rgb: NAVY } };
+  const F = (o = {}) => Object.assign({ name: "맑은 고딕", sz: 10, color: { rgb: "1F1F1F" } }, o);
   const cells = [], merges = [], hts = []; let R = 0;
   const put = (c, v, st) => { cells.push([R, c, v, st]); };
-  const line = (v, st, h, span = W) => { put(0, v, st); for (let c = 1; c < span; c++) put(c, "", st); if (span > 1) merges.push({ s: { r: R, c: 0 }, e: { r: R, c: span - 1 } }); if (h) hts[R] = { hpt: h }; R++; };
+  const H = (t, sz, ind = 0) => Math.max(sz * 1.45 + 4, Math.ceil(tw(t) / Math.max(10, (totW - ind * 2) * (10 / sz) * 1.05)) * sz * 1.45 + 6);
+  const line = (v, st, h, span = W, from = 0) => { put(from, v, st); for (let c = from + 1; c < from + span; c++) put(c, "", st); if (span > 1) merges.push({ s: { r: R, c: from }, e: { r: R, c: from + span - 1 } }); hts[R] = { hpt: h || H(v, (st.font && st.font.sz) || 10) }; R++; };
   const gap = (h = 8) => { hts[R] = { hpt: h }; R++; };
-  const sec = (t) => { gap(14); line(t, { font: F({ sz: 12, bold: true }), border: { bottom: { style: "medium", color: { rgb: "1F2937" } } }, alignment: { vertical: "bottom" } }, 22); gap(6); };
+  const bar = () => { put(0, "", { fill: { fgColor: { rgb: NAVY } } }); put(1, "", { fill: { fgColor: { rgb: NAVY } } }); hts[R] = { hpt: 5 }; R++; };
   const table = (T) => {
-    T.cols.forEach((h, c) => put(c, h, { border: box, font: F({ bold: true, color: { rgb: "FFFFFF" } }), fill: { fgColor: { rgb: C_HEAD } }, alignment: { horizontal: "center", vertical: "center", wrapText: true } }));
+    T.cols.forEach((h, c) => put(c, h, { border: { top: nv, bottom: thin, left: c ? thin : undefined, right: c < T.cols.length - 1 ? thin : undefined }, font: F({ bold: true, color: { rgb: "FFFFFF" } }), fill: { fgColor: { rgb: NAVY } }, alignment: { horizontal: "center", vertical: "center", wrapText: true } }));
     hts[R] = { hpt: 24 }; R++;
-    const tw = (t) => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2e80 ? 1.8 : 1), 0);   // 한글은 두 칸 가까이
-    T.rows.forEach((row) => {
+    T.rows.forEach((row, ri) => {
+      const last = ri === T.rows.length - 1;
       const lines = Math.max(1, ...row.map((x, c) => String(x.v).split("\n").reduce((a, seg) => a + Math.max(1, Math.ceil(tw(seg) / Math.max(4, (widths[c] || 10) - 1.5))), 0)));
       row.forEach((x, c) => { const [fc, bg] = x.st ? ST_CLR[x.st] || [] : [];
-        put(c, x.v, { border: box, font: F({ bold: x.bold || !!x.st || x.red, color: { rgb: x.st ? fc : x.red ? "B91C1C" : "1F2937" } }), fill: { fgColor: { rgb: x.st ? bg : "FFFFFF" } },
-          alignment: { vertical: "center", wrapText: true, horizontal: c === 0 || x.st ? "center" : "left" } }); });
+        put(c, x.v, { border: { top: dot, bottom: last ? nv : dot, left: c ? thin : undefined, right: c < row.length - 1 ? thin : undefined },
+          font: F({ bold: x.bold || !!x.st || x.red, color: { rgb: x.st ? fc : x.red ? "B91C1C" : "1F1F1F" } }), fill: { fgColor: { rgb: x.st ? bg : "FFFFFF" } },
+          alignment: { vertical: "center", wrapText: true, horizontal: c === 0 || x.st || x.center ? "center" : "left" } }); });
       hts[R] = { hpt: Math.min(409, Math.max(22, lines * 13.5 + 6)) }; R++;
     });
   };
-  // 제목 · 정보
-  line(D.title, { font: F({ sz: 18, bold: true }), alignment: { vertical: "center" } }, 32);
-  line(D.info.map(([k, v]) => `${k}  ${v}`).join("     |     "), { font: F({ sz: 9, color: { rgb: C_SUB } }), border: { bottom: { style: "thin", color: { rgb: C_LINE } } } }, 18);
+  const note = (t) => line(t, { font: F({ sz: 8.5, color: { rgb: C_SUB } }), alignment: { vertical: "top", wrapText: true } });
+  let tno = 0;
+  const caption = (msg, cap, narrow) => {
+    line(msg, { font: F({ sz: 9.5, bold: true, color: { rgb: NAVY } }), border: { top: nv }, alignment: { vertical: "center" } }, 20);
+    line(`[표 ${++tno}] ${cap}`, { font: F({ sz: 10.5, bold: true }), alignment: { horizontal: "center", vertical: "center" } }, 20, narrow ? 4 : W);
+  };
+  // 제목
+  bar();
+  line(D.title, { font: F({ sz: 20, bold: true, color: { rgb: NAVY } }), alignment: { vertical: "center" } }, 36);
+  line(D.info.map(([k, v]) => `${k}  ${v}`).join("     |     "), { font: F({ sz: 9, color: { rgb: C_SUB } }), alignment: { wrapText: true } });
   gap(10);
-  line(D.headline, { font: F({ sz: 12, bold: true, color: { rgb: D.bad ? "991B1B" : "1E3A8A" } }), fill: { fgColor: { rgb: D.bad ? "FEF2F2" : "EFF6FF" } },
-    border: { left: { style: "thick", color: { rgb: D.bad ? "DC2626" : "2563EB" } } }, alignment: { vertical: "center", indent: 1 } }, 28);
-  // 1. 요약
-  sec(M.secTitle("sum"));
+  // 요약 상자: □ 결론 → ▪ 근거 → ⇒ 조치
+  const box = [];
+  box.push(["점검 요약", { sz: 13, bold: true, color: { rgb: NAVY } }, 0]);
+  M.points.forEach((p) => {
+    box.push([`□ ${p.lead}`, { sz: 11, bold: true, color: { rgb: NAVY } }, 1]);
+    p.subs.forEach((t) => box.push([`▪ ${t}`, { sz: 9.5 }, 2]));
+    if (p.act) box.push([`⇒ ${p.act}`, { sz: 10, bold: true, color: { rgb: p.bad ? "B91C1C" : NAVY } }, 2]);
+  });
+  box.forEach(([t, f, ind], i) => {
+    const b = { left: nv, right: nv, top: i === 0 ? nv : undefined, bottom: i === box.length - 1 ? nv : undefined };
+    put(0, "   ".repeat(ind) + t, { font: F(f), border: { left: nv, top: b.top, bottom: b.bottom }, alignment: { vertical: "center", wrapText: true } });
+    for (let c = 1; c < W; c++) put(c, "", { border: { right: c === W - 1 ? nv : undefined, top: b.top, bottom: b.bottom } });
+    merges.push({ s: { r: R, c: 0 }, e: { r: R, c: W - 1 } }); hts[R] = { hpt: H(t, f.sz, ind) + (i === 0 ? 8 : 0) }; R++;
+  });
+  gap(12);
+  // [표 1] 요약 숫자
+  caption("점검 결과 한눈에", "점검 결과 요약", true);
   D.sumRows.forEach(([k, v], i) => {
-    const hot = /조치/.test(k) && v;
-    put(0, k, { border: box, font: F({ bold: i === 0 }), fill: { fgColor: { rgb: i === 0 ? "F3F4F6" : "FFFFFF" } }, alignment: { vertical: "center", indent: 1 } });
-    for (let c = 1; c < 3; c++) put(c, "", { border: box, fill: { fgColor: { rgb: i === 0 ? "F3F4F6" : "FFFFFF" } } });
-    put(3, v, { border: box, font: F({ bold: true, color: { rgb: hot ? "B91C1C" : "1F2937" } }), fill: { fgColor: { rgb: i === 0 ? "F3F4F6" : "FFFFFF" } }, alignment: { horizontal: "center", vertical: "center" } });
+    const last = i === D.sumRows.length - 1, hot = /조치/.test(k) && v;
+    const bd = { top: i === 0 ? nv : dot, bottom: last ? nv : dot };
+    put(0, k, { border: bd, font: F(), alignment: { vertical: "center", indent: 1 } });
+    for (let c = 1; c < 3; c++) put(c, "", { border: bd });
+    put(3, v, { border: Object.assign({ left: thin }, bd), font: F({ bold: true, color: { rgb: hot ? "B91C1C" : "1F1F1F" } }), fill: { fgColor: { rgb: hot ? "FDECEC" : "F2F5FA" } }, alignment: { horizontal: "center", vertical: "center" } });
     merges.push({ s: { r: R, c: 0 }, e: { r: R, c: 2 } }); hts[R] = { hpt: 20 }; R++;
   });
-  // 조치 필요 품목 (에어)
-  if (D.hasAir) {
-    sec(M.secTitle("air"));
-    if (!M.main.rows.length) line("조치가 필요한 품목이 없습니다.", { font: F({ color: { rgb: "166534" } }) }, 20);
-    else { table(M.main); gap(4); M.todo.forEach(([st, t]) => line(`▶ ${t}`, { font: F({ bold: true, color: { rgb: (ST_CLR[st] || ["374151"])[0] } }) }, 18)); }
-  }
-  // 입고·출고 수량 대조
-  if (M.qt) {
-    sec(M.secTitle("qty"));
-    if (!M.qt.rows.length) line("입고된 품목은 모두 입고 수량 그대로 출고됐습니다.", { font: F({ color: { rgb: "166534" } }) }, 20);
-    else table({ cols: M.qt.cols.slice(0, W), rows: M.qt.rows.map((r) => r.slice(0, W)) });
-  }
-  // 컨펌
-  if (D.hasConf) {
-    sec(M.secTitle("conf"));
-    if (!M.cf.rows.length) line("해당 자재가 없습니다.", { font: F({ color: { rgb: "166534" } }) }, 20);
-    else table({ cols: M.cf.cols.slice(0, W), rows: M.cf.rows.map((r) => r.slice(0, W)) });
-  }
-  // 재발 방지
-  sec(M.secTitle("prev"));
-  M.prevent.forEach((t) => line(`•  ${t}`, { font: F({ color: { rgb: "374151" } }) }, 18));
+  note(`자료: ${M.src}`);
+  // 본문
+  M.secs.forEach((x, i) => {
+    gap(16); bar();
+    line(`${i + 1}. ${x.title}`, { font: F({ sz: 14, bold: true, color: { rgb: NAVY } }), alignment: { vertical: "center" } }, 26);
+    line(`${i + 1}-1.  ${x.pt.lead}`, { font: F({ sz: 10.5, bold: true, color: { rgb: NAVY } }), alignment: { vertical: "center", wrapText: true } });
+    if (x.pt.act) line(`      ⇒ ${x.pt.act}`, { font: F({ sz: 10, bold: true, color: { rgb: x.pt.bad ? "B91C1C" : NAVY } }), alignment: { vertical: "center", wrapText: true } });
+    gap(6);
+    caption(x.msg, x.cap);
+    if (!x.tbl.rows.length) line(x.empty, { font: F({ color: { rgb: "166534" } }) }, 20);
+    else table({ cols: x.tbl.cols.slice(0, W), rows: x.tbl.rows.map((r) => r.slice(0, W)) });
+    x.notes.forEach((t, k) => note(`${k ? "    " : "주: "}${k + 1}) ${t}`));
+    note(`자료: ${M.src}`);
+  });
+  gap(16); bar();
+  line(`${M.secs.length + 1}. 재발 방지`, { font: F({ sz: 14, bold: true, color: { rgb: NAVY } }), alignment: { vertical: "center" } }, 26);
+  M.prevent.forEach((t) => line(`▪ ${t}`, { font: F({ sz: 10 }), alignment: { vertical: "center", wrapText: true, indent: 1 } }));
 
   const ws = {};
   for (const [r, c, v, st] of cells) ws[XLSX.utils.encode_cell({ r, c })] = { v: v == null ? "" : v, t: typeof v === "number" ? "n" : "s", s: st };
   ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: R - 1, c: W - 1 } });
   ws["!cols"] = widths.map((w) => ({ wch: w })); ws["!merges"] = merges; ws["!rows"] = hts;
-  ws["!margins"] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+  ws["!margins"] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.25 };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "출고 점검 보고");
   let bytes = XLSX.write(wb, { type: "array", bookType: "xlsx" });
-  try {   // 인쇄 설정(가로 A4, 너비 1쪽에 맞춤, 눈금선 안 보이게) — SheetJS 가 쓰지 않아 직접 넣는다
+  try {   // 인쇄 설정(가로 A4, 너비 1쪽, 눈금선 숨김, 쪽 번호) — SheetJS 가 쓰지 않아 직접 넣는다
     const z = await JSZip.loadAsync(bytes), f = "xl/worksheets/sheet1.xml";
     let x = await z.file(f).async("string");
     x = x.replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
       .replace(/<sheetView([^>]*?)(\/?)>/, (m, a, sl) => `<sheetView${a.replace(/\s*showGridLines="[^"]*"/, "")} showGridLines="0"${sl}>`)
-      .replace(/(<pageMargins[^>]*\/>)/, '$1<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>');
+      .replace(/(<pageMargins[^>]*\/>)/, '$1<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;9&lt; &amp;P / &amp;N &gt;</oddFooter></headerFooter>');
     if (!/<sheetViews>/.test(x)) x = x.replace("</sheetPr>", '</sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>');
     z.file(f, x); bytes = await z.generateAsync({ type: "uint8array" });
   } catch (e) { /* 인쇄 설정을 못 넣어도 내용은 그대로 받는다 */ }
@@ -512,62 +568,89 @@ async function downloadXlsx() {
 // ---------------------------------------------------------------- Word (.docx) — 가로 A4, 맑은 고딕
 const xe = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 function wRun(text, o = {}) {
-  const pr = `<w:rPr><w:rFonts w:ascii="맑은 고딕" w:hAnsi="맑은 고딕" w:eastAsia="맑은 고딕"/>${o.b ? "<w:b/>" : ""}${o.color ? `<w:color w:val="${o.color}"/>` : ""}<w:sz w:val="${(o.sz || 10) * 2}"/></w:rPr>`;
+  const pr = `<w:rPr><w:rFonts w:ascii="맑은 고딕" w:hAnsi="맑은 고딕" w:eastAsia="맑은 고딕"/>${o.b ? "<w:b/>" : ""}${o.color ? `<w:color w:val="${o.color}"/>` : ""}<w:sz w:val="${Math.round((o.sz || 10) * 2)}"/></w:rPr>`;
   return String(text).split("\n").map((t, i) => `<w:r>${pr}${i ? "<w:br/>" : ""}<w:t xml:space="preserve">${xe(t)}</w:t></w:r>`).join("");
 }
 function wPara(runs, o = {}) {
-  const ppr = `<w:pPr>${o.keep ? "<w:keepNext/>" : ""}<w:spacing w:before="${o.before || 0}" w:after="${o.after == null ? 80 : o.after}"/>${o.ind ? `<w:ind w:left="${o.ind}"/>` : ""}${o.jc ? `<w:jc w:val="${o.jc}"/>` : ""}`
-    + (o.shade || o.bl || o.bb ? `<w:pBdr>${o.bl ? `<w:left w:val="single" w:sz="24" w:space="8" w:color="${o.bl}"/>` : ""}${o.bb ? `<w:bottom w:val="single" w:sz="${o.bbsz || 8}" w:space="2" w:color="${o.bb}"/>` : ""}</w:pBdr>` : "")
+  const ppr = `<w:pPr>${o.keep ? "<w:keepNext/>" : ""}<w:spacing w:before="${o.before || 0}" w:after="${o.after == null ? 80 : o.after}"/>${o.ind || o.hang || o.indR ? `<w:ind w:left="${(o.ind || 0) + (o.hang || 0)}"${o.indR ? ` w:right="${o.indR}"` : ""}${o.hang ? ` w:hanging="${o.hang}"` : ""}/>` : ""}${o.jc ? `<w:jc w:val="${o.jc}"/>` : ""}`
+    + (o.bt || o.bb ? `<w:pBdr>${o.bt ? `<w:top w:val="single" w:sz="${o.btsz || 12}" w:space="3" w:color="${o.bt}"/>` : ""}${o.bb ? `<w:bottom w:val="single" w:sz="${o.bbsz || 8}" w:space="2" w:color="${o.bb}"/>` : ""}</w:pBdr>` : "")
     + (o.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.shade}"/>` : "") + "</w:pPr>";
   return `<w:p>${ppr}${runs}</w:p>`;
 }
+const TOTAL = 15398;
 function wTable(cols, widths, rows, o = {}) {   // widths: 비율 → 본문 너비(twip)에 맞춤
-  const total = 15398, sum = widths.reduce((a, b) => a + b, 0), tw = widths.map((w) => Math.round((w / sum) * total));
-  const b = `w:val="single" w:sz="4" w:color="${C_LINE}"`;
+  const total = o.w || TOTAL, sum = widths.reduce((a, b) => a + b, 0), tw2 = widths.map((w) => Math.round((w / sum) * total));
+  const nv = `w:val="single" w:sz="12" w:color="${NAVY}"`, dt = `w:val="dotted" w:sz="4" w:color="${C_DOT}"`, vl = `w:val="single" w:sz="4" w:color="${C_LINE}"`;
   const cell = (inner, w, x = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${x.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${x.fill}"/>` : ""}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
-  const p = (runs, jc) => wPara(runs, { after: 0, jc });
-  const head = o.noHead ? "" : `<w:tr><w:trPr><w:tblHeader/></w:trPr>${cols.map((h, i) => cell(p(wRun(h, { b: true, color: "FFFFFF", sz: 9.5 }), "center"), tw[i], { fill: C_HEAD })).join("")}</w:tr>`;
+  const p = (runs, jc) => wPara(runs, { after: 0, jc, keep: o.keep });
+  const head = o.noHead ? "" : `<w:tr><w:trPr><w:tblHeader/></w:trPr>${cols.map((h, i) => cell(p(wRun(h, { b: true, color: "FFFFFF", sz: 9.5 }), "center"), tw2[i], { fill: NAVY })).join("")}</w:tr>`;
   const body = rows.map((row) => `<w:tr>${Math.max(...row.map((x) => String(x.v).split("\n").length)) <= 6 ? "<w:trPr><w:cantSplit/></w:trPr>" : ""}${row.map((x, i) => {
     const [fc, bg] = x.st ? ST_CLR[x.st] || [] : [];
     const [first, ...rest] = String(x.v).split("\n");
-    const runs = wRun(first, { b: x.bold || !!x.st || x.red, color: x.st ? fc : x.red ? "B91C1C" : x.hot ? "B91C1C" : undefined, sz: x.bold ? 10 : 9.5 })
+    const runs = wRun(first, { b: x.bold || !!x.st || x.red || x.hot, color: x.st ? fc : x.red || x.hot ? "B91C1C" : undefined, sz: x.bold ? 10 : 9.5 })
       + (rest.length ? wRun("\n" + rest.join("\n"), { color: x.red ? "B91C1C" : C_SUB, sz: 8.5, b: x.red }) : "");
-    return cell(p(runs, (i === 0 && !o.noHead) || x.st || x.center ? "center" : undefined), tw[i], { fill: x.st ? bg : x.fill });
+    return cell(p(runs, (i === 0 && !o.noHead) || x.st || x.center ? "center" : undefined), tw2[i], { fill: x.st ? bg : x.fill });
   }).join("")}</w:tr>`).join("");
-  return `<w:tbl><w:tblPr><w:tblW w:w="${o.w || total}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top ${b}/><w:left ${b}/><w:bottom ${b}/><w:right ${b}/><w:insideH ${b}/><w:insideV ${b}/></w:tblBorders>`
-    + `<w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>`
-    + `<w:tblGrid>${tw.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${head}${body}</w:tbl>`;
+  return `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top ${nv}/><w:left w:val="nil"/><w:bottom ${nv}/><w:right w:val="nil"/><w:insideH ${dt}/><w:insideV ${vl}/></w:tblBorders>`
+    + `<w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>`
+    + `<w:tblGrid>${tw2.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${head}${body}</w:tbl>`;
+}
+const wBar = () => wPara("", { keep: true, after: 0, bt: NAVY, btsz: 36, indR: TOTAL - 2600 });
+function wBox(inner) {   // 남색 테두리 상자 (요약)
+  const b = `w:val="single" w:sz="10" w:color="${NAVY}"`;
+  return `<w:tbl><w:tblPr><w:tblW w:w="${TOTAL}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top ${b}/><w:left ${b}/><w:bottom ${b}/><w:right ${b}/></w:tblBorders><w:tblCellMar><w:top w:w="160" w:type="dxa"/><w:left w:w="240" w:type="dxa"/><w:bottom w:w="120" w:type="dxa"/><w:right w:w="240" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${TOTAL}"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="${TOTAL}" w:type="dxa"/></w:tcPr>${inner}</w:tc></w:tr></w:tbl>`;
 }
 async function downloadDoc() {
   const D = reportData(), M = reportModel(D), out = [];
-  const sec = (t) => out.push(wPara(wRun(t, { b: true, sz: 12.5 }), { before: 280, after: 100, keep: true, bb: "1F2937", bbsz: 6 }));
-  out.push(wPara(wRun(D.title, { b: true, sz: 20 }), { after: 60 }));
-  out.push(wPara(wRun(D.info.map(([k, v]) => `${k}  ${v}`).join("    |    "), { sz: 9, color: C_SUB }), { after: 200, bb: C_LINE, bbsz: 4 }));
-  out.push(wPara(wRun(D.headline, { b: true, sz: 12, color: D.bad ? "991B1B" : "1E3A8A" }), { shade: D.bad ? "FEF2F2" : "EFF6FF", bl: D.bad ? "DC2626" : "2563EB", before: 60, after: 60, ind: 160 }));
-  sec(M.secTitle("sum"));
-  out.push(wTable(["구분", "건수"], [5, 1], D.sumRows.map(([k, v], i) => [{ v: k, bold: i === 0, fill: i === 0 ? "F3F4F6" : undefined }, { v, bold: true, center: true, hot: /조치/.test(k) && v, fill: i === 0 ? "F3F4F6" : undefined }]), { w: 6800, noHead: true }));
-  if (D.hasAir) {
-    sec(M.secTitle("air"));
-    if (!M.main.rows.length) out.push(wPara(wRun("조치가 필요한 품목이 없습니다.", { color: "166534" })));
-    else { out.push(wTable(M.main.cols, M.main.w, M.main.rows)); M.todo.forEach(([st, t]) => out.push(wPara(wRun(`▶ ${t}`, { b: true, sz: 9.5, color: (ST_CLR[st] || ["374151"])[0] }), { before: 80, after: 0 }))); }
-  }
-  if (M.qt) {
-    sec(M.secTitle("qty"));
-    out.push(M.qt.rows.length ? wTable(M.qt.cols, M.qt.w, M.qt.rows) : wPara(wRun("입고된 품목은 모두 입고 수량 그대로 출고됐습니다.", { color: "166534" })));
-  }
-  if (D.hasConf) {
-    sec(M.secTitle("conf"));
-    out.push(M.cf.rows.length ? wTable(M.cf.cols, M.cf.w, M.cf.rows) : wPara(wRun("해당 자재가 없습니다.", { color: "166534" })));
-  }
-  sec(M.secTitle("prev"));
-  M.prevent.forEach((t) => out.push(wPara(wRun(`•  ${t}`, { sz: 10, color: "374151" }), { after: 40, ind: 120 })));
-  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${out.join("")}`
-    + `<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const note = (t, k) => out.push(wPara(wRun(t, { sz: 8.5, color: C_SUB }), { after: 0, ind: k ? 300 : 0 }));
+  let tno = 0;
+  const caption = (msg, cap, w) => {
+    out.push(wPara(wRun(msg, { b: true, sz: 9.5, color: NAVY }), { before: 120, after: 40, keep: true, bt: NAVY, btsz: 12 }));
+    out.push(wPara(wRun(`[표 ${++tno}] ${cap}`, { b: true, sz: 10.5 }), { after: 60, keep: true, jc: "center", indR: w ? TOTAL - w : 0 }));
+  };
+  // 제목
+  out.push(wBar());
+  out.push(wPara(wRun(D.title, { b: true, sz: 22, color: NAVY }), { before: 120, after: 40 }));
+  out.push(wPara(wRun(D.info.map(([k, v]) => `${k}  ${v}`).join("    |    "), { sz: 9, color: C_SUB }), { after: 200 }));
+  // 요약 상자
+  const bx = [wPara(wRun("점검 요약", { b: true, sz: 13, color: NAVY }), { after: 120 })];
+  M.points.forEach((p) => {
+    bx.push(wPara(wRun("□ ", { b: true, sz: 11.5, color: NAVY }) + wRun(p.lead, { b: true, sz: 11.5, color: NAVY }), { before: 60, after: 60, hang: 300 }));
+    p.subs.forEach((t) => bx.push(wPara(wRun("▪ " + t, { sz: 10 }), { after: 30, ind: 300, hang: 200 })));
+    if (p.act) bx.push(wPara(wRun("⇒ " + p.act, { b: true, sz: 10.5, color: p.bad ? "B91C1C" : NAVY }), { before: 40, after: 80, ind: 300, hang: 260 }));
+  });
+  out.push(wBox(bx.join("")));
+  // [표 1]
+  out.push(wPara("", { after: 60 }));
+  caption("점검 결과 한눈에", "점검 결과 요약", 7600);
+  out.push(wTable(["구분", "건수"], [5, 1], D.sumRows.map(([k, v]) => [{ v: k }, { v, bold: true, center: true, hot: /조치/.test(k) && v, fill: /조치/.test(k) && v ? "FDECEC" : "F2F5FA" }]), { w: 7600, noHead: true, keep: true }));
+  note(`자료: ${M.src}`);
+  // 본문
+  M.secs.forEach((x, i) => {
+    out.push(wPara("", { before: 200, after: 0 })); out.push(wBar());
+    out.push(wPara(wRun(`${i + 1}. ${x.title}`, { b: true, sz: 15, color: NAVY }), { before: 80, after: 120, keep: true }));
+    out.push(wPara(wRun(`${i + 1}-1.  `, { b: true, sz: 11, color: NAVY }) + wRun(x.pt.lead, { b: true, sz: 11, color: NAVY })
+      , { after: x.pt.act ? 40 : 120, keep: true }));
+    if (x.pt.act) out.push(wPara(wRun("⇒ " + x.pt.act, { b: true, sz: 10.5, color: x.pt.bad ? "B91C1C" : NAVY }), { after: 120, ind: 420, keep: true }));
+    caption(x.msg, x.cap);
+    out.push(x.tbl.rows.length ? wTable(x.tbl.cols, x.tbl.w, x.tbl.rows) : wPara(wRun(x.empty, { color: "166534" })));
+    x.notes.forEach((t, k) => note(`${k ? "" : "주: "}${k + 1}) ${t}`, k));
+    note(`자료: ${M.src}`);
+  });
+  out.push(wPara("", { before: 200, after: 0 })); out.push(wBar());
+  out.push(wPara(wRun(`${M.secs.length + 1}. 재발 방지`, { b: true, sz: 15, color: NAVY }), { before: 80, after: 120, keep: true }));
+  M.prevent.forEach((t) => out.push(wPara(wRun("▪ " + t, { sz: 10.5 }), { after: 60, ind: 200, hang: 200 })));
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const fld = (code) => `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+  const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}><w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:sz w:val="18"/><w:color w:val="${C_SUB}"/></w:rPr></w:pPr><w:r><w:rPr><w:sz w:val="18"/><w:color w:val="${C_SUB}"/></w:rPr><w:t xml:space="preserve">&lt; </w:t></w:r>${fld("PAGE")}<w:r><w:rPr><w:sz w:val="18"/><w:color w:val="${C_SUB}"/></w:rPr><w:t xml:space="preserve"> / </w:t></w:r>${fld("NUMPAGES")}<w:r><w:rPr><w:sz w:val="18"/><w:color w:val="${C_SUB}"/></w:rPr><w:t xml:space="preserve"> &gt;</w:t></w:r></w:p></w:ftr>`;
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${out.join("")}`
+    + `<w:sectPr><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const z = new JSZip();
-  z.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
+  z.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>');
   z.file("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
-  z.file("word/_rels/document.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
-  z.file("word/styles.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="맑은 고딕" w:hAnsi="맑은 고딕" w:eastAsia="맑은 고딕" w:cs="맑은 고딕"/><w:sz w:val="20"/><w:lang w:val="ko-KR" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>');
+  z.file("word/_rels/document.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>');
+  z.file("word/styles.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="맑은 고딕" w:hAnsi="맑은 고딕" w:eastAsia="맑은 고딕" w:cs="맑은 고딕"/><w:sz w:val="20"/><w:lang w:val="ko-KR" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>');
+  z.file("word/footer1.xml", footer);
   z.file("word/document.xml", doc);
   const blob = await z.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
   download(blob, `${stamp()} 출고 점검 보고.docx`);
