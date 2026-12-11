@@ -62,6 +62,7 @@ function renderResult() {
     const cls = (st) => st === "메일 생성" ? "ok" : st.includes("건너뜀") ? "hint" : "warn";
     parts.push(`<details><summary>PDF에서 읽은 주문서 ${RESULT.poTable.length}건 보기</summary><table><tr><th>PO</th><th>쪽수</th><th>PDF 거래처명</th><th>매칭 업체</th><th>처리</th></tr>${RESULT.poTable.map((r) => `<tr><td>${esc(r.po)}</td><td>${r.pages}</td><td>${esc(r.pdfVendor)}</td><td>${esc(r.vendor || "-")}</td><td class="${cls(r.status)}">${esc(r.status)}</td></tr>`).join("")}</table></details>`);
   }
+  const dupBox = airShipDupHtml(); if (dupBox) parts.unshift(dupBox);
   $("summary").innerHTML = parts.map((p) => `<div>${p}</div>`).join("");
   RESULT.mails.forEach((m, i) => {
     if (m._origSubject == null) m._origSubject = m.subject;
@@ -424,4 +425,21 @@ window.addEventListener("DOMContentLoaded", () => {
     const w = new URLSearchParams(location.search).get("who"); $("lnkMain").href = "index.html" + (w ? "?who=" + encodeURIComponent(w) : "");
   }
   { const w = new URLSearchParams(location.search).get("who"); if ($("lnkTodo")) $("lnkTodo").href = w === "kim" ? "kim.html" : "my.html?who=" + (w || "nam"); }
+});
+
+// 🚨 에어·선박 겹침 점검 칸 (run.js airShipOverlap). 품목마다 "확인함" 체크는 이 PC에 주별로 저장
+const DUPCHK = "mailmaker_airship_checked";
+function airShipDupHtml() {
+  const list = RESULT.airShipDup || []; if (!list.length) return "";
+  const done = store.get(DUPCHK, {}), wk = RESULT.weekKey || "";
+  const left = list.filter((d) => !done[dupChkKey(wk, d)]).length;
+  const rows = list.map((d) => { const k = dupChkKey(wk, d); return `<tr class="${done[k] ? "zero" : ""}"><td><input type="checkbox" class="dupchk" data-k="${esc(k)}" ${done[k] ? "checked" : ""}></td><td>${esc(d.vendor)}</td><td>${esc(d.cd)}</td><td>${esc(d.name)}</td><td class="r">${fmtNum(d.air)}</td><td class="r">${fmtNum(d.ship)}</td></tr>`; }).join("");
+  return `<div class="dupWarn${left ? "" : " ok"}"><b>${left ? `🚨 에어·선박 겹침 ${left}품목 확인 필요` : "✅ 에어·선박 겹침 모두 확인함"}</b> — 같은 품목이 이번 주 <b>에어</b>와 <b>선박</b>에 함께 있습니다. 긴급 에어 건이 <b>선박 일자로 전산에 잡히거나 실물이 선박으로 실려 가지 않도록</b> 아래를 확인하고 체크하세요.
+    <ol style="margin:4px 0 4px 18px;padding:0"><li>전산: 에어 수량이 에어 입고 일자로 잡혀 있는지 (선박 입고 파일에 같은 품목이 같이 올라가지 않는지)</li><li>업체: 에어 수량은 에어로 따로 출하한다고 회신 받았는지</li><li>담당이 다른 품목(계장님 담당 등)이면 담당자에게 공유했는지</li></ol>
+    <table class="dupTbl"><tr><th>확인함</th><th>업체</th><th>ITEM CD</th><th>품명</th><th>에어</th><th>선박(이번 주)</th></tr>${rows}</table></div>`;
+}
+document.addEventListener("change", (e) => {
+  const t = e.target; if (!t.classList || !t.classList.contains("dupchk")) return;
+  const done = store.get(DUPCHK, {}); if (t.checked) done[t.dataset.k] = new Date().toISOString(); else delete done[t.dataset.k];
+  store.set(DUPCHK, done); renderResult();
 });
