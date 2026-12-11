@@ -196,13 +196,62 @@ function confCheck() {   // 컨펌 날짜가 기준일 이전인데 입고(또�
 const confState = (c) => [c.noIn ? "미입고" : CG.inb.length ? "입고됨" : "", c.noOut ? "미출고" : CG.out.length ? "출고됨" : ""].filter(Boolean).join(" · ");
 const ST = { sea: ["🚨 선박으로만 출고", "bad"], mix: ["✅ 에어·선박 나눠 출고 (정상)", "good"], air: ["✅ 에어로 출고", "good"], none: ["출고 내역 없음", "nil"],
   inOnly: ["📥 입고됨 · 출고 안 됨", "info"], in: ["📥 입고됨 → 에어 날짜로 출고", "info"], noIn: ["입고 안 됨", "nil"] };
+// 입고·출고 수량 대조 — 입고 파일의 품목별 합계와 출고 파일의 품목별 합계 비교 (에어 품목과 상관없이 전체)
+const QST = { qMore: ["⚠ 입고보다 많이 출고", "bad"], qUnit: ["단위 다름 — 확인", "mid"], qLess: ["입고보다 적게 출고", "mid"], qNo: ["입고됨 · 출고 안 됨", "info"] };
+const qSum = (q) => Object.entries(q).map(([u, v]) => `${fmtNum(v) || 0}${u ? " " + u : ""}`).join(" + ") || "0";
+function qtyCheck() {
+  if (!CG.out.length || !CG.inb.length) return null;
+  const group = (a) => { const m = new Map(); for (const o of a) { let x = m.get(o.key); if (!x) m.set(o.key, (x = { q: {}, rows: [] })); const u = o.unit || ""; x.q[u] = (x.q[u] || 0) + (o.qty || 0); x.rows.push(o); } return m; };
+  const I = group(CG.inb), O = group(CG.out), res = [], c = { eq: 0, qMore: 0, qUnit: 0, qLess: 0, qNo: 0, onlyOut: 0 }, onlyOut = [];
+  for (const [k, x] of I) {
+    const y = O.get(k); let st, diff = "";
+    if (!y) st = "qNo";
+    else {
+      const ui = Object.keys(x.q).sort().join(), uo = Object.keys(y.q).sort().join();
+      if (ui !== uo) st = "qUnit";
+      else {
+        const d = Object.keys(x.q).map((u) => [u, Math.round(((y.q[u] || 0) - x.q[u]) * 1000) / 1000]).filter(([, v]) => v);
+        if (!d.length) { c.eq++; continue; }
+        st = d.some(([, v]) => v > 0) ? "qMore" : "qLess";
+        diff = d.map(([u, v]) => `${v > 0 ? "+" : "−"}${fmtNum(Math.abs(v))}${u ? " " + u : ""}`).join(", ");
+      }
+    }
+    c[st]++;
+    const r0 = x.rows[0], o0 = y && y.rows[0];
+    res.push({ st, key: k, cd: (o0 && o0.cust) || r0.cust || r0.own, own: r0.own, nm: r0.nm || (o0 && o0.nm) || "", vend: uniq(x.rows.map((o) => o.vend).filter(Boolean)).join(", "),
+      inQ: qSum(x.q), outQ: y ? qSum(y.q) : "0", diff: diff || (st === "qNo" ? `−${qSum(x.q)}` : "단위 확인"),
+      ins: x.rows.slice().sort((a, b) => a.day.localeCompare(b.day)), outs: y ? y.rows.slice().sort((a, b) => a.day.localeCompare(b.day)) : [] });
+  }
+  for (const [k, y] of O) if (!I.has(k)) { c.onlyOut++; onlyOut.push({ cd: y.rows[0].cust || y.rows[0].own, nm: y.rows[0].nm, outQ: qSum(y.q) }); }
+  const ord = { qMore: 0, qUnit: 1, qLess: 2, qNo: 3 };
+  res.sort((a, b) => ord[a.st] - ord[b.st] || a.cd.localeCompare(b.cd));
+  const span = (a) => { const d = a.map((r) => r.day).sort(); return d.length ? (d[0] === d[d.length - 1] ? dayLabel(d[0]) : `${dayLabel(d[0])} ~ ${dayLabel(d[d.length - 1])}`) : ""; };
+  return { res, c, onlyOut, inSpan: span(CG.inb), outSpan: span(CG.out), items: I.size };
+}
+const qInLine = (o) => `${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.ord ? " / " + o.ord : ""}`;
+const qOutLine = (o) => `${CG.mode[o.day] === "sea" ? "선박" : CG.mode[o.day] === "air" ? "에어" : ""} ${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.plt ? " / PLT " + o.plt : ""}`.trim();
+function qtyHtml(Q) {
+  const n = Q.res.length, c = Q.c;
+  const head = `<h3 class="cfH">📦 입고·출고 수량 대조 <span class="${n ? "cfBad" : "cfOk"}">${n}건</span>
+    <span class="hint">입고 ${Q.items}품목 중 수량 같음 ${c.eq} · 많이 출고 ${c.qMore} · 단위 다름 ${c.qUnit} · 적게 출고 ${c.qLess} · 출고 안 됨 ${c.qNo}</span></h3>
+    <div class="hint">입고 파일 ${Q.inSpan} / 출고 파일 ${Q.outSpan} 기준 — 두 파일의 날짜 범위가 다르면 다음 주에 나갈 물량이 '출고 안 됨'으로 보일 수 있어요.</div>`;
+  const body = n ? `<div class="tw"><table class="cgTbl"><thead><tr><th>상태</th><th>ITEM CD</th><th>품명</th><th>입고 (${esc(Q.inSpan)})</th><th>출고 (${esc(Q.outSpan)})</th><th>차이</th></tr></thead><tbody>${Q.res.map((r) =>
+    `<tr class="${QST[r.st][1]}"><td class="st">${QST[r.st][0]}</td><td><b>${esc(r.cd)}</b>${r.own && r.own !== r.cd ? `<div class="hint">${esc(r.own)}</div>` : ""}</td><td>${esc(r.nm)}${r.vend ? `<div class="hint">${esc(r.vend)}</div>` : ""}</td>
+     <td><b>${esc(r.inQ)}</b>${r.ins.map((o) => `<div class="o">📥 ${esc(qInLine(o))}</div>`).join("")}</td>
+     <td><b>${esc(r.outQ)}</b>${r.outs.map((o) => `<div class="o ${CG.mode[o.day] || ""}">${esc(qOutLine(o))}</div>`).join("") || `<div class="hint">출고 내역 없음</div>`}</td>
+     <td><b>${esc(r.diff)}</b></td></tr>`).join("")}</tbody></table></div>`
+    : `<div class="sumOk">✅ 입고된 품목은 모두 입고 수량 그대로 출고됐습니다.</div>`;
+  const only = Q.onlyOut.length ? `<details class="hint" style="margin-top:6px"><summary>입고 파일에 없는데 출고된 품목 ${Q.onlyOut.length}건 (이전 재고일 수 있음)</summary>${Q.onlyOut.map((o) => `<div>${esc(o.cd)} · ${esc(o.nm)} · ${esc(o.outQ)}</div>`).join("")}</details>` : "";
+  return head + body + only;
+}
 const inTxt = (r) => r.ins.map((o) => `${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.ord ? " / " + o.ord : ""}`);
 function render() {
   const box = $("cgResult");
   const hasOut = CG.out.length > 0, hasIn = CG.inb.length > 0;
-  if (!(hasOut || hasIn) || !CG.air.size) {
+  const Q = qtyCheck(); CG.lastQty = Q;
+  if (!(hasOut || hasIn) || (!CG.air.size && !Q)) {
     $("cgDays").innerHTML = "";
-    box.innerHTML = `<div class="hint">${!(hasOut || hasIn) ? "① 출고 또는 입고 파일을 넣어 주세요." : ""} ${!CG.air.size ? "② 에어·긴급 품목(리스트 엑셀 또는 붙여 넣기)을 넣어 주세요." : ""}</div>`;
+    box.innerHTML = `<div class="hint">${!(hasOut || hasIn) ? "① 출고 또는 입고 파일을 넣어 주세요." : ""} ${!CG.air.size ? "② 에어·긴급 품목(리스트 엑셀 또는 붙여 넣기)을 넣어 주세요. (입고·출고 파일을 둘 다 넣으면 수량 대조는 바로 됩니다)" : ""}</div>`;
     $("btnCgCopy").disabled = $("btnCgXlsx").disabled = $("btnCgDoc").disabled = true; return;
   }
   if (hasOut) renderDays(); else $("cgDays").innerHTML = `<div class="hint">출고 파일이 없어 <b>입고 기준</b>으로 봅니다. 입고된 에어·긴급 품목은 <b>에어 출고일</b>로 잡으세요. 출고를 잡은 뒤 출고 파일을 넣으면 에어/선박까지 확인합니다.</div>`;
@@ -224,7 +273,8 @@ function render() {
     const ins = hasIn ? `<td>${inTxt(r).map((x) => `<div class="o">📥 ${esc(x)}</div>`).join("") || `<span class="hint">이 입고 파일에 없음</span>`}</td>` : "";
     return `<tr class="${cls}"><td class="st">${lab}</td><td><b>${esc(r.it.cd)}</b>${own ? `<div class="hint">${esc(own)}</div>` : ""}</td><td>${esc(r.nm)}</td><td>${why}${rm}</td>${ins}${hasOut ? `<td>${outs}</td>` : ""}</tr>`;
   }).join("");
-  box.innerHTML = sum + counts + `<div class="tw"><table class="cgTbl"><thead><tr><th>상태</th><th>ITEM CD</th><th>품명</th><th>에어 근거</th>${hasIn ? "<th>입고 내역 (입고일자 · 수량 · 수주번호)</th>" : ""}${hasOut ? "<th>출고 내역 (출고일자 · 수량 · 파렛트 · 주문번호)</th>" : ""}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+  box.innerHTML = !CG.air.size ? `<div class="hint">에어·긴급 품목을 넣지 않아 에어/선박 점검은 건너뜁니다.</div>` : sum + counts + `<div class="tw"><table class="cgTbl"><thead><tr><th>상태</th><th>ITEM CD</th><th>품명</th><th>에어 근거</th>${hasIn ? "<th>입고 내역 (입고일자 · 수량 · 수주번호)</th>" : ""}${hasOut ? "<th>출고 내역 (출고일자 · 수량 · 파렛트 · 주문번호)</th>" : ""}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+  if (Q) box.innerHTML += qtyHtml(Q);
   const cf = confCheck(); CG.lastConf = cf;
   if (CG.conf.size) {
     const datedN = [...CG.conf.values()].filter((c) => c.date).length;
@@ -241,16 +291,20 @@ function confLines() {
   const cf = CG.lastConf || []; if (!cf.length) return [];
   return ["", `[컨펌 날짜가 있는데 ${CG.out.length ? "입고·출고" : "입고"} 안 된 자재] ${cf.length}건`, ...cf.map((c) => `${confState(c)}\t컨펌 ${dayLabel(c.date)}\t${c.cd}\t${c.nm}\t${c.maker}`)];
 }
+function qtyLines() {
+  const Q = CG.lastQty; if (!Q || !Q.res.length) return [];
+  return ["", `[입고·출고 수량 대조] ${Q.res.length}건 (입고 ${Q.inSpan} / 출고 ${Q.outSpan})`, ...Q.res.map((r) => `${QST[r.st][0].replace("⚠ ", "")}\t${r.cd}\t${r.nm}\t입고 ${r.inQ}\t출고 ${r.outQ}\t차이 ${r.diff}`)];
+}
 function copyText() {
   if (!CG.out.length) {
     const res = (CG.last || []).filter((r) => r.st === "in");
-    const t = [`[출고 점검 · 입고 기준] 입고된 에어·긴급 품목 ${res.length}건 → 에어 출고일로 출고`, ...res.map((r) => `${r.it.cd}\t${r.nm}\t입고 ${inTxt(r).join(" / ")}`), ...confLines()].join("\n");
+    const t = [`[출고 점검 · 입고 기준] 입고된 에어·긴급 품목 ${res.length}건 → 에어 출고일로 출고`, ...res.map((r) => `${r.it.cd}\t${r.nm}\t입고 ${inTxt(r).join(" / ")}`), ...confLines(), ...qtyLines()].join("\n");
     return (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("복사했습니다."), () => { prompt("아래 내용을 복사하세요", t); });
   }
   const res = (CG.last || []).filter((r) => r.st === "sea");
-  const lines = [`[출고 점검] 에어·긴급 품목 중 선박 출고일자로 잡힌 품목 ${res.length}건`];
+  const lines = CG.air.size ? [`[출고 점검] 에어·긴급 품목 중 선박 출고일자로 잡힌 품목 ${res.length}건`] : [];
   for (const r of res) lines.push(`${r.it.cd}\t${r.nm}\t` + r.rows.map((o) => `${CG.mode[o.day] === "sea" ? "선박" : "에어"} ${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.plt ? " PLT " + o.plt : ""}`).join(" / "));
-  const t = lines.concat(confLines()).join("\n");
+  const t = lines.concat(confLines(), qtyLines()).join("\n");
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("복사했습니다. 메일·메신저에 붙여 넣으세요."), () => { prompt("아래 내용을 복사하세요", t); });
 }
 
@@ -309,7 +363,7 @@ function applyAir() {
 // ---------------------------------------------------------------- 보고서 받기 (엑셀 · Word)
 // 보고서에는 조치가 필요한 품목만 넣는다. 에어·선박 나눠 출고, 에어로 출고는 정상이라 건수만 적는다.
 function reportData() {
-  const all = CG.last || [], hasOut = CG.out.length > 0, hasIn = CG.inb.length > 0;
+  const hasAir = CG.air.size > 0, all = hasAir ? CG.last || [] : [], hasOut = CG.out.length > 0, hasIn = CG.inb.length > 0, Q = CG.lastQty;
   const c = { sea: 0, mix: 0, air: 0, none: 0, inOnly: 0, in: 0, noIn: 0 }; all.forEach((r) => c[r.st]++);
   const now = new Date(), cnt = {}; CG.out.forEach((r) => { cnt[r.day] = (cnt[r.day] || 0) + 1; });
   const outTxt = (r) => r.rows.map((o) => `${CG.mode[o.day] === "sea" ? "선박" : "에어"} ${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.plt ? " / PLT " + o.plt : ""}${o.ord ? " / " + o.ord : ""}`).join("\n") || "-";
@@ -322,25 +376,27 @@ function reportData() {
        ...(hasIn ? [["inOnly", "입고됐지만 출고가 안 잡힌 에어·긴급 품목", "에어 출고일로 출고 처리"]] : [])]
     : [["in", "입고된 에어·긴급 품목", "전산 출고를 잡을 때 에어 출고일로 처리"], ["noIn", "입고 안 된 에어·긴급 품목", "업체에 입고 일정 확인"]])
     .map(([st, title, todo]) => ({ st, title, todo, rows: all.filter((r) => r.st === st).map(row) }));
-  const sumRows = hasOut
+  const qRows = Q ? [["입고·출고 수량 같음", Q.c.eq], ["입고보다 많이 출고 · 단위 다름 (조치 필요)", Q.c.qMore + Q.c.qUnit], ["입고보다 적게 출고 · 출고 안 됨 (확인 필요)", Q.c.qLess + Q.c.qNo]] : [];
+  const airRows = hasOut
     ? [["에어·긴급 품목", all.length], ["선박 출고일자로 잡힘 (조치 필요)", c.sea], ...(hasIn && c.inOnly ? [["입고됨 · 출고 안 됨 (조치 필요)", c.inOnly]] : []), ["에어로 출고 (정상, 에어·선박 나눔 포함)", c.air + c.mix], ["출고 내역 없음", c.none]]
     : [["에어·긴급 품목", all.length], ["입고됨 → 에어 출고일로 출고", c.in], ["입고 안 됨", c.noIn]];
+  const sumRows = [...(hasAir ? airRows : []), ...qRows];
   const need = hasOut ? c.sea + (hasIn ? c.inOnly : 0) : c.in + c.noIn;
   return {
     hasOut, hasIn, title: hasOut ? "출고 점검 결과 보고" : "출고 점검 결과 보고 (입고 기준)",
     date: `${fmtDate(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`,
     info: [["점검 일시", `${fmtDate(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`], ...(hasIn ? [["입고 파일", CG.inbFile]] : []), ...(hasOut ? [["출고 파일", CG.outFile],
       ["출고일자 구분", Object.keys(CG.mode).sort().map((d) => `${dayLabel(d)} ${CG.mode[d] === "sea" ? "선박" : "에어"}`).join(", ")]] : [])],
-    headline: hasOut ? (c.sea ? `에어로 나가야 할 품목 ${c.sea}건이 선박 출고일자로 잡혀 있습니다.` : "선박 출고일자로 잡힌 에어·긴급 품목은 없습니다.")
+    headline: !hasAir ? (Q.res.length ? `입고·출고 수량이 다른 품목이 ${Q.res.length}건 있습니다.` : "입고된 품목은 모두 입고 수량 그대로 출고됐습니다.") : hasOut ? (c.sea ? `에어로 나가야 할 품목 ${c.sea}건이 선박 출고일자로 잡혀 있습니다.` : "선박 출고일자로 잡힌 에어·긴급 품목은 없습니다.")
       : `입고된 에어·긴급 품목 ${c.in}건은 에어 출고일로 출고해야 합니다.`,
     conf: (CG.lastConf || []).map((x) => ({ st: confState(x), date: dayLabel(x.date), raw: x.raw, unsure: x.unsure, cd: x.cd, nm: x.nm, maker: x.maker, remain: x.remain, need: x.need, noIn: x.noIn })),
     confWhat: hasOut ? "입고·출고" : "입고", confCut: dayLabel(confCut()), hasConf: CG.conf.size > 0,
-    bad: hasOut && c.sea > 0, sumRows, groups: groups.filter((g) => g.rows.length), need,
+    bad: (hasOut && c.sea > 0) || !!(Q && Q.c.qMore + Q.c.qUnit), hasAir, qty: Q, sumRows, groups: groups.filter((g) => g.rows.length), need,
   };
 }
 const stamp = () => { const d = new Date(); return `${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`; };
 const ST_LAB = { sea: "선박으로만 출고", inOnly: "입고됨·출고 안 됨", in: "입고됨 → 에어 출고", noIn: "입고 안 됨" };
-const ST_CLR = { sea: ["B91C1C", "FDECEC"], inOnly: ["B45309", "FEF6E7"], in: ["1D4ED8", "EAF1FE"], noIn: ["4B5563", "F3F4F6"] };   // [상태 글자색, 상태 칸 연한 배경] — 줄 배경은 흰색
+const ST_CLR = { qMore: ["B91C1C", "FDECEC"], qUnit: ["6D28D9", "F3EEFE"], qLess: ["B45309", "FEF6E7"], qNo: ["1D4ED8", "EAF1FE"], sea: ["B91C1C", "FDECEC"], inOnly: ["B45309", "FEF6E7"], in: ["1D4ED8", "EAF1FE"], noIn: ["4B5563", "F3F4F6"] };   // [상태 글자색, 상태 칸 연한 배경] — 줄 배경은 흰색
 function reportCols(D) {
   const cols = [["No", 5], ["상태", 17], ["ITEM CD", 15], ["품명", 30], ["에어", 26]];
   if (D.hasIn) cols.push(["입고 내역 (입고일자 수량 / 수주번호)", 32]);
@@ -358,18 +414,26 @@ function reportModel(D) {
     rows: D.conf.map((x, i) => [i + 1, x.st, x.cd, x.nm, x.maker, x.date + (x.unsure ? "\n수량·일정 미확정" : ""), x.need].map((v, c) => ({ v, st: c === 1 ? (x.noIn ? "sea" : "inOnly") : "", bold: c === 2 }))) };
   const todo = D.groups.map((g) => [g.st, `${ST_LAB[g.st]} → ${g.todo}`]);
   const prevent = ["입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리", "출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인"];
-  const secs = [["점검 결과 요약"], [`조치 필요 품목 (${D.need}건)`]];
-  if (D.hasConf) secs.push([`컨펌 날짜가 있는데 ${D.confWhat} 안 된 자재 (${D.conf.length}건, 기준일 ${D.confCut})`]);
-  secs.push(["재발 방지"]);
-  return { main, cf, todo, prevent, secTitle: (i) => `${i + 1}. ${secs[i][0]}` };
+  if (D.qty) prevent.push("출고를 잡은 뒤: 입고·출고 파일을 같이 넣어 입고 수량과 출고 수량이 다른 품목이 없는지 확인");
+  const Q = D.qty;
+  const qt = Q && { cols: ["No", "상태", "ITEM CD", "품명", `입고 (${Q.inSpan})`, `출고 (${Q.outSpan})`, "차이"], w: [5, 16, 15, 28, 26, 30, 12],
+    rows: Q.res.map((r, i) => [i + 1, QST[r.st][0].replace("⚠ ", ""), r.cd + (r.own && r.own !== r.cd ? "\n" + r.own : ""), r.nm + (r.vend ? "\n" + r.vend : ""),
+      r.inQ + "\n" + r.ins.map(qInLine).join("\n"), r.outQ + "\n" + (r.outs.map(qOutLine).join("\n") || "출고 내역 없음"), r.diff]
+      .map((v, c) => ({ v, st: c === 1 ? r.st : "", bold: c === 2 || c === 6, red: c === 6 && r.st === "qMore" }))) };
+  const secs = [["sum", "점검 결과 요약"]];
+  if (D.hasAir) secs.push(["air", `조치 필요 품목 (${D.need}건)`]);
+  if (Q) secs.push(["qty", `입고·출고 수량 대조 (${Q.res.length}건)`]);
+  if (D.hasConf) secs.push(["conf", `컨펌 날짜가 있는데 ${D.confWhat} 안 된 자재 (${D.conf.length}건, 기준일 ${D.confCut})`]);
+  secs.push(["prev", "재발 방지"]);
+  return { main, cf, qt, todo, prevent, secTitle: (k) => { const i = secs.findIndex((x) => x[0] === k); return `${i + 1}. ${secs[i][1]}`; } };
 }
 const C_LINE = "BFC5CF", C_HEAD = "374151", C_SUB = "6B7280";
 
 // ---------------------------------------------------------------- 엑셀 (.xlsx) — 가로 A4 한 장 너비에 맞춰 인쇄
 async function downloadXlsx() {
   const D = reportData(), M = reportModel(D);
-  const W = Math.max(M.main.cols.length, M.cf.cols.length);
-  const widths = Array.from({ length: W }, (_, i) => Math.max(M.main.w[i] || 0, D.hasConf ? M.cf.w[i] || 0 : 0) || 14);
+  const W = Math.max(D.hasAir ? M.main.cols.length : 0, D.hasConf ? M.cf.cols.length : 0, M.qt ? M.qt.cols.length : 0, 4);
+  const widths = Array.from({ length: W }, (_, i) => Math.max(D.hasAir ? M.main.w[i] || 0 : 0, D.hasConf ? M.cf.w[i] || 0 : 0, M.qt ? M.qt.w[i] || 0 : 0) || 14);
   const thin = { style: "thin", color: { rgb: C_LINE } }, box = { top: thin, bottom: thin, left: thin, right: thin };
   const F = (o = {}) => Object.assign({ name: "맑은 고딕", sz: 10, color: { rgb: "1F2937" } }, o);
   const cells = [], merges = [], hts = []; let R = 0;
@@ -380,12 +444,13 @@ async function downloadXlsx() {
   const table = (T) => {
     T.cols.forEach((h, c) => put(c, h, { border: box, font: F({ bold: true, color: { rgb: "FFFFFF" } }), fill: { fgColor: { rgb: C_HEAD } }, alignment: { horizontal: "center", vertical: "center", wrapText: true } }));
     hts[R] = { hpt: 24 }; R++;
+    const tw = (t) => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2e80 ? 1.8 : 1), 0);   // 한글은 두 칸 가까이
     T.rows.forEach((row) => {
-      const lines = Math.max(1, ...row.map((x) => String(x.v).split("\n").length));
+      const lines = Math.max(1, ...row.map((x, c) => String(x.v).split("\n").reduce((a, seg) => a + Math.max(1, Math.ceil(tw(seg) / Math.max(4, (widths[c] || 10) - 1.5))), 0)));
       row.forEach((x, c) => { const [fc, bg] = x.st ? ST_CLR[x.st] || [] : [];
         put(c, x.v, { border: box, font: F({ bold: x.bold || !!x.st || x.red, color: { rgb: x.st ? fc : x.red ? "B91C1C" : "1F2937" } }), fill: { fgColor: { rgb: x.st ? bg : "FFFFFF" } },
           alignment: { vertical: "center", wrapText: true, horizontal: c === 0 || x.st ? "center" : "left" } }); });
-      hts[R] = { hpt: Math.max(22, lines * 14 + 6) }; R++;
+      hts[R] = { hpt: Math.min(409, Math.max(22, lines * 13.5 + 6)) }; R++;
     });
   };
   // 제목 · 정보
@@ -395,7 +460,7 @@ async function downloadXlsx() {
   line(D.headline, { font: F({ sz: 12, bold: true, color: { rgb: D.bad ? "991B1B" : "1E3A8A" } }), fill: { fgColor: { rgb: D.bad ? "FEF2F2" : "EFF6FF" } },
     border: { left: { style: "thick", color: { rgb: D.bad ? "DC2626" : "2563EB" } } }, alignment: { vertical: "center", indent: 1 } }, 28);
   // 1. 요약
-  sec(M.secTitle(0));
+  sec(M.secTitle("sum"));
   D.sumRows.forEach(([k, v], i) => {
     const hot = /조치/.test(k) && v;
     put(0, k, { border: box, font: F({ bold: i === 0 }), fill: { fgColor: { rgb: i === 0 ? "F3F4F6" : "FFFFFF" } }, alignment: { vertical: "center", indent: 1 } });
@@ -403,19 +468,26 @@ async function downloadXlsx() {
     put(3, v, { border: box, font: F({ bold: true, color: { rgb: hot ? "B91C1C" : "1F2937" } }), fill: { fgColor: { rgb: i === 0 ? "F3F4F6" : "FFFFFF" } }, alignment: { horizontal: "center", vertical: "center" } });
     merges.push({ s: { r: R, c: 0 }, e: { r: R, c: 2 } }); hts[R] = { hpt: 20 }; R++;
   });
-  // 2. 조치 필요 품목
-  sec(M.secTitle(1));
-  if (!M.main.rows.length) line("조치가 필요한 품목이 없습니다.", { font: F({ color: { rgb: "166534" } }) }, 20);
-  else { table(M.main); gap(4); M.todo.forEach(([st, t]) => line(`▶ ${t}`, { font: F({ bold: true, color: { rgb: (ST_CLR[st] || ["374151"])[0] } }) }, 18)); }
-  // 3. 컨펌
-  let si = 2;
+  // 조치 필요 품목 (에어)
+  if (D.hasAir) {
+    sec(M.secTitle("air"));
+    if (!M.main.rows.length) line("조치가 필요한 품목이 없습니다.", { font: F({ color: { rgb: "166534" } }) }, 20);
+    else { table(M.main); gap(4); M.todo.forEach(([st, t]) => line(`▶ ${t}`, { font: F({ bold: true, color: { rgb: (ST_CLR[st] || ["374151"])[0] } }) }, 18)); }
+  }
+  // 입고·출고 수량 대조
+  if (M.qt) {
+    sec(M.secTitle("qty"));
+    if (!M.qt.rows.length) line("입고된 품목은 모두 입고 수량 그대로 출고됐습니다.", { font: F({ color: { rgb: "166534" } }) }, 20);
+    else table({ cols: M.qt.cols.slice(0, W), rows: M.qt.rows.map((r) => r.slice(0, W)) });
+  }
+  // 컨펌
   if (D.hasConf) {
-    sec(M.secTitle(si++));
+    sec(M.secTitle("conf"));
     if (!M.cf.rows.length) line("해당 자재가 없습니다.", { font: F({ color: { rgb: "166534" } }) }, 20);
     else table({ cols: M.cf.cols.slice(0, W), rows: M.cf.rows.map((r) => r.slice(0, W)) });
   }
   // 재발 방지
-  sec(M.secTitle(si));
+  sec(M.secTitle("prev"));
   M.prevent.forEach((t) => line(`•  ${t}`, { font: F({ color: { rgb: "374151" } }) }, 18));
 
   const ws = {};
@@ -455,7 +527,7 @@ function wTable(cols, widths, rows, o = {}) {   // widths: 비율 → 본문 너
   const cell = (inner, w, x = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${x.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${x.fill}"/>` : ""}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
   const p = (runs, jc) => wPara(runs, { after: 0, jc });
   const head = o.noHead ? "" : `<w:tr><w:trPr><w:tblHeader/></w:trPr>${cols.map((h, i) => cell(p(wRun(h, { b: true, color: "FFFFFF", sz: 9.5 }), "center"), tw[i], { fill: C_HEAD })).join("")}</w:tr>`;
-  const body = rows.map((row) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${row.map((x, i) => {
+  const body = rows.map((row) => `<w:tr>${Math.max(...row.map((x) => String(x.v).split("\n").length)) <= 6 ? "<w:trPr><w:cantSplit/></w:trPr>" : ""}${row.map((x, i) => {
     const [fc, bg] = x.st ? ST_CLR[x.st] || [] : [];
     const [first, ...rest] = String(x.v).split("\n");
     const runs = wRun(first, { b: x.bold || !!x.st || x.red, color: x.st ? fc : x.red ? "B91C1C" : x.hot ? "B91C1C" : undefined, sz: x.bold ? 10 : 9.5 })
@@ -472,17 +544,22 @@ async function downloadDoc() {
   out.push(wPara(wRun(D.title, { b: true, sz: 20 }), { after: 60 }));
   out.push(wPara(wRun(D.info.map(([k, v]) => `${k}  ${v}`).join("    |    "), { sz: 9, color: C_SUB }), { after: 200, bb: C_LINE, bbsz: 4 }));
   out.push(wPara(wRun(D.headline, { b: true, sz: 12, color: D.bad ? "991B1B" : "1E3A8A" }), { shade: D.bad ? "FEF2F2" : "EFF6FF", bl: D.bad ? "DC2626" : "2563EB", before: 60, after: 60, ind: 160 }));
-  sec(M.secTitle(0));
+  sec(M.secTitle("sum"));
   out.push(wTable(["구분", "건수"], [5, 1], D.sumRows.map(([k, v], i) => [{ v: k, bold: i === 0, fill: i === 0 ? "F3F4F6" : undefined }, { v, bold: true, center: true, hot: /조치/.test(k) && v, fill: i === 0 ? "F3F4F6" : undefined }]), { w: 6800, noHead: true }));
-  sec(M.secTitle(1));
-  if (!M.main.rows.length) out.push(wPara(wRun("조치가 필요한 품목이 없습니다.", { color: "166534" })));
-  else { out.push(wTable(M.main.cols, M.main.w, M.main.rows)); M.todo.forEach(([st, t]) => out.push(wPara(wRun(`▶ ${t}`, { b: true, sz: 9.5, color: (ST_CLR[st] || ["374151"])[0] }), { before: 80, after: 0 }))); }
-  let si = 2;
+  if (D.hasAir) {
+    sec(M.secTitle("air"));
+    if (!M.main.rows.length) out.push(wPara(wRun("조치가 필요한 품목이 없습니다.", { color: "166534" })));
+    else { out.push(wTable(M.main.cols, M.main.w, M.main.rows)); M.todo.forEach(([st, t]) => out.push(wPara(wRun(`▶ ${t}`, { b: true, sz: 9.5, color: (ST_CLR[st] || ["374151"])[0] }), { before: 80, after: 0 }))); }
+  }
+  if (M.qt) {
+    sec(M.secTitle("qty"));
+    out.push(M.qt.rows.length ? wTable(M.qt.cols, M.qt.w, M.qt.rows) : wPara(wRun("입고된 품목은 모두 입고 수량 그대로 출고됐습니다.", { color: "166534" })));
+  }
   if (D.hasConf) {
-    sec(M.secTitle(si++));
+    sec(M.secTitle("conf"));
     out.push(M.cf.rows.length ? wTable(M.cf.cols, M.cf.w, M.cf.rows) : wPara(wRun("해당 자재가 없습니다.", { color: "166534" })));
   }
-  sec(M.secTitle(si));
+  sec(M.secTitle("prev"));
   M.prevent.forEach((t) => out.push(wPara(wRun(`•  ${t}`, { sz: 10, color: "374151" }), { after: 40, ind: 120 })));
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${out.join("")}`
     + `<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
