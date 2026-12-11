@@ -142,16 +142,21 @@ async function downloadZip() {
 
 // ---------------------------------------------------------------- Outlook 임시 보관함에 바로 저장
 // 이 PC에서 메일 작성기 프로그램(0_run_web.bat → web_app.py)이 켜져 있으면 그 프로그램이 클래식 Outlook에 초안을 넣는다.
+// GitHub 링크 화면(https)에서 이 PC(127.0.0.1)로 가려면 Chrome/Edge가 "로컬 네트워크 접근" 허용을 한 번 묻는다.
+// 그 창에 답할 시간을 주려고 기다림을 길게(12초) 두고, 포트 여러 개를 한꺼번에 찾는다.
+const LOOPBACK = { targetAddressSpace: "loopback" };   // 이 옵션을 모르는 브라우저는 그냥 무시
 async function findBridge() {
   const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? [location.origin] : [];
-  for (const base of [...local, ...[8765, 8766, 8767, 8768, 8769].map((p) => "http://127.0.0.1:" + p)]) {
+  const bases = [...new Set([...local, ...[8765, 8766, 8767, 8768, 8769].map((p) => "http://127.0.0.1:" + p)])];
+  const one = async (base) => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
     try {
-      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 1500);
-      const r = await fetch(base + "/api/ping", { signal: ctl.signal }); clearTimeout(t);
+      const r = await fetch(base + "/api/ping", { signal: ctl.signal, cache: "no-store", ...LOOPBACK });
       const j = await r.json(); if (j && j.app === "mailmaker") return base;
-    } catch {}
-  }
-  return null;
+    } finally { clearTimeout(t); }
+    throw new Error("not mailmaker");
+  };
+  try { return await Promise.any(bases.map(one)); } catch { return null; }
 }
 async function saveToOutlook() {
   const sel = RESULT.mails.filter((m) => m.include && !m.noTo);
@@ -160,7 +165,12 @@ async function saveToOutlook() {
   try {
     const base = await findBridge();
     if (!base) {
-      alert("이 PC에서 메일 작성기 프로그램이 켜져 있지 않습니다.\n\n바탕화면의 MailMakerKim(또는 MailMakerWeb) 아이콘을 더블클릭해 켠 뒤 다시 눌러 주세요.\n\n(프로그램을 설치하지 않은 PC에서는 📦 전부 받기(ZIP)로 받아 .eml 파일을 더블클릭하세요)");
+      alert("이 PC의 메일 작성기 프로그램에 연결하지 못했습니다.\n\n" +
+        "1) 브라우저가 '로컬 네트워크 기기 접근'을 물었다면 [허용]을 누르고 다시 눌러 주세요.\n" +
+        "   (예전에 [차단]을 눌렀다면: 주소창 왼쪽 자물쇠 → 사이트 설정 → '로컬 네트워크 접근' → 허용)\n" +
+        "2) 설치한 PC라면 바탕화면 MailMakerOutlook 아이콘을 한 번 더블클릭한 뒤 다시 눌러 주세요.\n" +
+        "3) 아직 설치하지 않은 PC라면 1_install.bat을 한 번 실행해 주세요. 그다음부터는 윈도를 켤 때 자동으로 켜집니다.\n\n" +
+        "급하면 📦 전부 받기(ZIP) → .eml 더블클릭 → Ctrl+S 로도 임시 보관함에 저장됩니다.");
       return;
     }
     const mails = sel.map((m) => ({
@@ -170,7 +180,7 @@ async function saveToOutlook() {
       sig_text: CONFIG.settings["서명"] || "",
       attachments: (m.attachments || []).map((a) => ({ name: a.name, b64: b64(a.data) })),
     }));
-    const r = await fetch(base + "/api/outlook_drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mails }) });
+    const r = await fetch(base + "/api/outlook_drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mails }), ...LOOPBACK });
     const j = await r.json();
     if (j.error) { alert("Outlook에 넣지 못했습니다: " + j.error + "\n\n클래식 Outlook이 켜져 있는지, 오른쪽 위 '새 Outlook' 스위치가 꺼져 있는지 확인하세요."); return; }
     const okN = j.results.filter((x) => x.ok).length, bad = j.results.filter((x) => !x.ok);
