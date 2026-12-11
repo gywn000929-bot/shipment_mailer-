@@ -5,7 +5,7 @@
                 어느 시트든 NEED ETD 가 URGENT 이거나 REMARK 에 AIR 가 있는 줄, 붙여 넣은 글의 품목코드.
    - 출고일자별로 에어/선박을 고른다(기본: 줄이 가장 많은 날 = 선박, 나머지 = 에어). */
 "use strict";
-const CG = { out: [], outFile: "", inb: [], inbFile: "", air: new Map(), airFiles: [], mode: {} };
+const CG = { out: [], outFile: "", inb: [], inbFile: "", conf: new Map(), air: new Map(), airFiles: [], mode: {} };
 const CODE_RE = /[A-Z]\d{3}-\d{3,7}/gi;
 const upk = (s) => clean(s).replace(/\s+/g, "").toUpperCase();
 const cdKey = (s) => upk(s).replace(/[^A-Z0-9]/g, "");
@@ -82,6 +82,24 @@ function addAir(code, info) {
   if (info.remark) it.remark.add(info.remark);
   if (info.need && !it.need) it.need = info.need;
 }
+// ---------------------------------------------------------------- 컨펌 (공장 에어 컨펌 표의 CONFIRM 칸: "10-Dec", "15-DEC, THE Q'TY IS NOT FIXED YET", "CHECKING" …)
+function confDate(v) {
+  if (v instanceof Date && !isNaN(v)) return fmtDate(dayOf(v));
+  if (typeof v === "number" && v > 30000 && v < 80000) return dayKey(v);
+  const m = clean(v).match(/(\d{1,2})[-\s./]?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[A-Z]*(?:[-\s./,]+(\d{2,4}))?/i);
+  if (!m) { const k = clean(v).match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/); return k ? dayKey(clean(v)) : ""; }
+  const mi = MON.findIndex((x) => x.toLowerCase() === m[2].slice(0, 3).toLowerCase()), now = new Date();
+  let y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : now.getFullYear();
+  if (!m[3]) { const d = new Date(y, mi, +m[1]); if (d - now > 183 * 864e5) y--; else if (now - d > 183 * 864e5) y++; }
+  return fmtDate(new Date(y, mi, +m[1]));
+}
+function addConf(cd, o) {
+  const raw = clean(o.raw); if (!raw) return;
+  const k = cdKey(cd), date = confDate(o.raw);
+  if (CG.conf.has(k) && !date) return;
+  CG.conf.set(k, { cd: upk(cd), nm: o.nm || "", maker: o.maker || "", raw, date, need: o.need || "", remain: o.remain || 0, rm: o.rm || "",
+    unsure: /NOT\s*(FIXED|CONFIRM)|CHECK|TBD|\?/i.test(raw) });
+}
 function readAirWb(wb, fname) {
   let n = 0;
   for (const sn of wb.SheetNames) {
@@ -90,7 +108,7 @@ function readAirWb(wb, fname) {
     if (h < 0) continue;
     const ix = (...names) => { for (const nm of names) { const i = hd.indexOf(upk(nm)); if (i >= 0) return i; } return -1; };
     const cCd = hd.indexOf("ITEMCD"), cNm = ix("Part Name", "ITEM NM", "ITEMNM"), cPr = ix("Purchase request"), cRem = ix("Remain"),
-      cNeed = ix("NEED ETD"), cRm = ix("REMARK");
+      cNeed = ix("NEED ETD"), cRm = ix("REMARK"), cCf = ix("CONFIRM"), cMk = ix("Maker");
     const airSheet = /air|에어/i.test(sn) || cPr >= 0 || cRem >= 0;
     for (const r of rows.slice(h + 1)) {
       if (!r) continue;
@@ -98,6 +116,7 @@ function readAirWb(wb, fname) {
       const need = cNeed >= 0 ? clean(r[cNeed]) : "", rm = cRm >= 0 ? clean(r[cRm]) : "";
       const q = cRem >= 0 ? toNum(r[cRem]) : cPr >= 0 ? toNum(r[cPr]) : 0;
       const urgent = /URGENT/i.test(need), byAir = /\bAIR\b/i.test(rm);
+      if (cCf >= 0) addConf(cd, { raw: r[cCf], nm: cNm >= 0 ? clean(r[cNm]) : "", maker: cMk >= 0 ? clean(r[cMk]) : "", need, remain: cRem >= 0 ? toNum(r[cRem]) : 0, rm });
       if ((airSheet && q > 0) || urgent || byAir) {
         addAir(cd, { nm: cNm >= 0 ? clean(r[cNm]) : "", qty: airSheet ? q : 0, why: urgent ? "URGENT" : airSheet ? "에어" : "REMARK AIR", remark: rm, need });
         n++;
@@ -109,6 +128,15 @@ function readAirWb(wb, fname) {
 }
 function readAirPaste() {
   const t = $("cgPaste").value || ""; let n = 0;
+  // 표를 복사해 붙인 경우(탭으로 나뉜 칸): 머리줄의 CONFIRM 칸, 없으면 Item cd 기준 위치(Maker·Part Name·Remain·STOCK·CONFIRM·Short Del.·NEED ETD·REMARK)
+  let hd = null;
+  for (const line of t.split(/\r?\n/)) {
+    const cells = line.split("\t").map((x) => x.trim());
+    if (cells.length >= 4 && cells.some((c) => /^CONFIRM$/i.test(c))) { hd = cells.map(upk); continue; }
+    const ci = cells.findIndex((c) => /^[A-Z]\d{3}-\d{3,7}/i.test(c)); if (ci < 0 || cells.length < ci + 6) continue;
+    const at = (name, off) => { if (hd) { const i = hd.indexOf(upk(name)); return i >= 0 ? cells[i] || "" : ""; } return cells[ci + off] || ""; };
+    addConf(cells[ci], { raw: at("CONFIRM", 5), nm: at("Part Name", 2), maker: at("Maker", 1), need: at("NEED ETD", 7), remain: toNum(at("Remain", 3)), rm: at("REMARK", 8) });
+  }
   for (const line of t.split(/\r?\n/)) {
     const codes = line.match(CODE_RE); if (!codes) continue;
     const one = line.replace(/\s+/g, " ").trim(), u = one.toUpperCase().lastIndexOf("URGENT");
@@ -150,6 +178,22 @@ function check() {
   const ord = { sea: 0, inOnly: 1, in: 2, noIn: 3, mix: 4, air: 5, none: 6 };
   return res.sort((a, b) => ord[a.st] - ord[b.st] || a.it.cd.localeCompare(b.it.cd));
 }
+function confCut() {
+  const v = $("cgCut") && $("cgCut").value; if (v) return v;
+  const ds = (CG.out.length ? CG.out : CG.inb).map((r) => r.day).sort();
+  return ds.length ? ds[ds.length - 1] : fmtDate(new Date());
+}
+function confCheck() {   // 컨펌 날짜가 기준일 이전인데 입고(또는 출고) 내역이 없는 자재
+  const hasIn = CG.inb.length > 0, hasOut = CG.out.length > 0; if (!CG.conf.size || !(hasIn || hasOut)) return [];
+  const inK = new Set(CG.inb.map((r) => r.key)), outK = new Set(CG.out.map((r) => r.key)), cut = confCut(), res = [];
+  for (const [k, c] of CG.conf) {
+    if (!c.date || c.date > cut) continue;
+    const noIn = hasIn && !inK.has(k), noOut = hasOut && !outK.has(k);
+    if (noIn || noOut) res.push(Object.assign({ key: k, noIn, noOut }, c));
+  }
+  return res.sort((a, b) => a.date.localeCompare(b.date) || a.cd.localeCompare(b.cd));
+}
+const confState = (c) => [c.noIn ? "미입고" : CG.inb.length ? "입고됨" : "", c.noOut ? "미출고" : CG.out.length ? "출고됨" : ""].filter(Boolean).join(" · ");
 const ST = { sea: ["🚨 선박으로만 출고", "bad"], mix: ["✅ 에어·선박 나눠 출고 (정상)", "good"], air: ["✅ 에어로 출고", "good"], none: ["출고 내역 없음", "nil"],
   inOnly: ["📥 입고됨 · 출고 안 됨", "info"], in: ["📥 입고됨 → 에어 날짜로 출고", "info"], noIn: ["입고 안 됨", "nil"] };
 const inTxt = (r) => r.ins.map((o) => `${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.ord ? " / " + o.ord : ""}`);
@@ -181,19 +225,32 @@ function render() {
     return `<tr class="${cls}"><td class="st">${lab}</td><td><b>${esc(r.it.cd)}</b>${own ? `<div class="hint">${esc(own)}</div>` : ""}</td><td>${esc(r.nm)}</td><td>${why}${rm}</td>${ins}${hasOut ? `<td>${outs}</td>` : ""}</tr>`;
   }).join("");
   box.innerHTML = sum + counts + `<div class="tw"><table class="cgTbl"><thead><tr><th>상태</th><th>ITEM CD</th><th>품명</th><th>에어 근거</th>${hasIn ? "<th>입고 내역 (입고일자 · 수량 · 수주번호)</th>" : ""}${hasOut ? "<th>출고 내역 (출고일자 · 수량 · 파렛트 · 주문번호)</th>" : ""}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+  const cf = confCheck(); CG.lastConf = cf;
+  if (CG.conf.size) {
+    const datedN = [...CG.conf.values()].filter((c) => c.date).length;
+    box.innerHTML += `<h3 class="cfH">📋 컨펌 날짜가 있는데 ${CG.out.length ? "입고·출고" : "입고"} 안 된 자재 <span class="${cf.length ? "cfBad" : "cfOk"}">${cf.length}건</span>
+      <span class="hint">컨펌 표 ${CG.conf.size}품목 중 날짜 있는 것 ${datedN} · 기준일 ${dayLabel(confCut())} 까지</span></h3>` + (cf.length
+      ? `<div class="tw"><table class="cgTbl"><thead><tr><th>상태</th><th>컨펌</th><th>ITEM CD</th><th>품명</th><th>Maker</th><th>Remain</th><th>NEED ETD</th><th>REMARK</th></tr></thead><tbody>${cf.map((c) =>
+        `<tr class="${c.noIn ? "bad" : "mid"}"><td class="st">${esc(confState(c))}</td><td><b>${esc(dayLabel(c.date))}</b>${c.unsure ? '<div class="rm">수량·일정 미확정</div>' : ""}<div class="rm">${esc(c.raw)}</div></td><td><b>${esc(c.cd)}</b></td><td>${esc(c.nm)}</td><td>${esc(c.maker)}</td><td>${fmtNum(c.remain)}</td><td>${esc(c.need)}</td><td>${esc(c.rm)}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="sumOk">✅ 기준일까지 컨펌된 자재는 모두 ${CG.out.length ? "입고·출고" : "입고"}됐습니다.</div>`);
+  }
   $("btnCgCopy").disabled = $("btnCgXlsx").disabled = $("btnCgDoc").disabled = false;
   CG.last = res;
+}
+function confLines() {
+  const cf = CG.lastConf || []; if (!cf.length) return [];
+  return ["", `[컨펌 날짜가 있는데 ${CG.out.length ? "입고·출고" : "입고"} 안 된 자재] ${cf.length}건`, ...cf.map((c) => `${confState(c)}\t컨펌 ${dayLabel(c.date)}\t${c.cd}\t${c.nm}\t${c.maker}`)];
 }
 function copyText() {
   if (!CG.out.length) {
     const res = (CG.last || []).filter((r) => r.st === "in");
-    const t = [`[출고 점검 · 입고 기준] 입고된 에어·긴급 품목 ${res.length}건 → 에어 출고일로 출고`, ...res.map((r) => `${r.it.cd}\t${r.nm}\t입고 ${inTxt(r).join(" / ")}`)].join("\n");
+    const t = [`[출고 점검 · 입고 기준] 입고된 에어·긴급 품목 ${res.length}건 → 에어 출고일로 출고`, ...res.map((r) => `${r.it.cd}\t${r.nm}\t입고 ${inTxt(r).join(" / ")}`), ...confLines()].join("\n");
     return (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("복사했습니다."), () => { prompt("아래 내용을 복사하세요", t); });
   }
   const res = (CG.last || []).filter((r) => r.st === "sea");
   const lines = [`[출고 점검] 에어·긴급 품목 중 선박 출고일자로 잡힌 품목 ${res.length}건`];
   for (const r of res) lines.push(`${r.it.cd}\t${r.nm}\t` + r.rows.map((o) => `${CG.mode[o.day] === "sea" ? "선박" : "에어"} ${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.plt ? " PLT " + o.plt : ""}`).join(" / "));
-  const t = lines.join("\n");
+  const t = lines.concat(confLines()).join("\n");
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("복사했습니다. 메일·메신저에 붙여 넣으세요."), () => { prompt("아래 내용을 복사하세요", t); });
 }
 
@@ -219,7 +276,7 @@ function wireDrop(zoneId, inputId, fn) {
   i.addEventListener("change", () => { fn([...i.files]); i.value = ""; });
 }
 function rebuildAir() {
-  CG.air = new Map(); CG.airFiles = [];
+  CG.air = new Map(); CG.airFiles = []; CG.conf = new Map();
   for (const [wb, name] of CG.airWbs || []) readAirWb(wb, name);
 }
 function initChulgo() {
@@ -232,6 +289,7 @@ function initChulgo() {
   $("cgPaste").addEventListener("input", applyAir);
   $("cgDays").addEventListener("click", (e) => { const b = e.target.closest("button[data-d]"); if (!b) return; CG.mode[b.dataset.d] = b.dataset.m; render(); });
   $("cgShowNone").addEventListener("change", render);
+  $("cgCut").addEventListener("change", render);
   $("btnCgCopy").addEventListener("click", copyText);
   $("btnCgXlsx").addEventListener("click", downloadXlsx);
   $("btnCgDoc").addEventListener("click", downloadDoc);
@@ -275,6 +333,8 @@ function reportData() {
       ["출고일자 구분", Object.keys(CG.mode).sort().map((d) => `${dayLabel(d)} ${CG.mode[d] === "sea" ? "선박" : "에어"}`).join(", ")]] : [])],
     headline: hasOut ? (c.sea ? `에어로 나가야 할 품목 ${c.sea}건이 선박 출고일자로 잡혀 있습니다.` : "선박 출고일자로 잡힌 에어·긴급 품목은 없습니다.")
       : `입고된 에어·긴급 품목 ${c.in}건은 에어 출고일로 출고해야 합니다.`,
+    conf: (CG.lastConf || []).map((x) => ({ st: confState(x), date: dayLabel(x.date), raw: x.raw, unsure: x.unsure, cd: x.cd, nm: x.nm, maker: x.maker, remain: x.remain, need: x.need, noIn: x.noIn })),
+    confWhat: hasOut ? "입고·출고" : "입고", confCut: dayLabel(confCut()), hasConf: CG.conf.size > 0,
     bad: hasOut && c.sea > 0, sumRows, groups: groups.filter((g) => g.rows.length), need,
   };
 }
@@ -320,7 +380,21 @@ function downloadXlsx() {
   }
   D.groups.forEach((g) => add([`· ${ST_LAB[g.st]} → ${g.todo}`], () => ({ font: F({ bold: true, color: { rgb: (ST_CLR[g.st] || ["374151"])[0] } }) }), true));
   add([]);
-  add(["3. 재발 방지"], () => ({ font: F({ sz: 12, bold: true }) }), true, 20);
+  let sec = 3;
+  if (D.hasConf) {
+    add([`${sec++}. 컨펌 날짜가 있는데 ${D.confWhat} 안 된 자재 (${D.conf.length}건, 기준일 ${D.confCut})`], () => ({ font: F({ sz: 12, bold: true }) }), true, 20);
+    if (!D.conf.length) add(["해당 자재가 없습니다."], () => ({ font: F({ color: { rgb: "166534" } }) }), true);
+    else {
+      const ch = ["No", "상태", "ITEM CD", "품명", "Maker", "컨펌", "NEED ETD"].slice(0, W);
+      const dark = { style: "thin", color: { rgb: "6B7280" } }, bd = { top: dark, bottom: dark, left: dark, right: dark };
+      add(ch, () => ({ border: bd, font: F({ bold: true, color: { rgb: "FFFFFF" } }), fill: { fgColor: { rgb: "1F2937" } }, alignment: { horizontal: "center", vertical: "center" } }), false, 24);
+      D.conf.forEach((x, i) => add([i + 1, x.st, x.cd, x.nm, x.maker, x.date + (x.unsure ? " (미확정)" : ""), x.need].slice(0, W), (c) => ({ border: bd,
+        font: F(c === 1 ? { bold: true, color: { rgb: x.noIn ? "B91C1C" : "B45309" } } : c === 2 ? { bold: true } : {}), fill: { fgColor: { rgb: c === 1 ? (x.noIn ? "FDECEC" : "FEF6E7") : "FFFFFF" } },
+        alignment: { vertical: "center", wrapText: true, horizontal: c <= 1 ? "center" : "left" } }), false, 22));
+    }
+    add([]);
+  }
+  add([`${sec}. 재발 방지`], () => ({ font: F({ sz: 12, bold: true }) }), true, 20);
   ["입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리", "출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인"]
     .forEach((t) => add([`· ${t}`], () => ({ font: F({ color: { rgb: "374151" } }) }), true));
   const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -362,7 +436,10 @@ table.t th{background:#1F2937;color:#fff;font-weight:bold;padding:7pt 6pt}td.c{t
 <h2>1. 점검 결과 요약</h2>
 <table class="s">${D.sumRows.map(([k, v], i) => `<tr${i === 0 ? ' class="h"' : ""}><td>${esc(k)}</td><td class="n"${/조치/.test(k) && v ? ' style="color:#B91C1C"' : ""}>${v}</td></tr>`).join("")}</table>
 <h2>2. 조치 필요 품목${D.need ? ` (${D.need}건)` : ""}</h2>${groups ? groups + `<ul>${D.groups.map((g) => `<li style="color:#${ST_CLR[g.st][0]};font-weight:bold">${esc(ST_LAB[g.st])} → ${esc(g.todo)}</li>`).join("")}</ul>` : "<p>조치가 필요한 품목이 없습니다.</p>"}
-<h2>3. 재발 방지</h2><ul><li>입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리</li><li>출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인</li></ul>
+${D.hasConf ? `<h2>3. 컨펌 날짜가 있는데 ${esc(D.confWhat)} 안 된 자재 (${D.conf.length}건, 기준일 ${esc(D.confCut)})</h2>` + (D.conf.length
+  ? `<table class="t"><tr><th width=28>No</th><th width=96>상태</th><th width=96>ITEM CD</th><th>품명</th><th>Maker</th><th>컨펌</th><th>NEED ETD</th></tr>${D.conf.map((x, i) => `<tr><td class=c>${i + 1}</td><td class=st style="background:#${x.noIn ? "FDECEC" : "FEF6E7"};color:#${x.noIn ? "B91C1C" : "B45309"}">${esc(x.st)}</td><td class=cd><b>${esc(x.cd)}</b></td><td>${esc(x.nm)}</td><td>${esc(x.maker)}</td><td><b>${esc(x.date)}</b>${x.unsure ? "<br><span class=g>수량·일정 미확정</span>" : ""}</td><td>${esc(x.need)}</td></tr>`).join("")}</table>`
+  : "<p>해당 자재가 없습니다.</p>") : ""}
+<h2>${D.hasConf ? 4 : 3}. 재발 방지</h2><ul><li>입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리</li><li>출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인</li></ul>
 </div></body></html>`;
   download(new Blob(["﻿" + html], { type: "application/msword" }), `${stamp()} 출고 점검 보고.doc`);
 }
