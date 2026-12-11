@@ -20,6 +20,23 @@ function urgentItems(airRows, shipAll, weekEnd) {
   return items.sort((a, b) => a._d - b._d);
 }
 
+// ---------------------------------------------------------------- 🚨 에어·선박 겹침 점검
+// 같은 업체·같은 품목이 이번 주 에어(Purchase request>0)와 이번 주 선박(첫 ETD 수량>0)에 함께 있으면,
+// 긴급 에어 건이 선박 일자로 전산에 잡히거나 실물이 선박으로 실려 갈 수 있다 (2026-12 실제 사고).
+// 결과 화면 맨 위에 빨간 칸으로 보이고, 품목마다 "확인함"을 체크해야 사라진다(이 PC에 주별로 저장).
+function airShipOverlap(vendor, airRows, shipRows, etd) {
+  const sh = new Map();
+  for (const r of shipRows) { const q = toNum(r[etd]); if (q > 0) { const k = norm(r["ITEM CD"]); sh.set(k, (sh.get(k) || 0) + q); } }
+  const out = new Map();
+  for (const r of airRows) {
+    const k = norm(r["Item cd"]), q = toNum(r["Purchase request"]); if (!(q > 0) || !sh.has(k)) continue;
+    if (!out.has(k)) out.set(k, { vendor, cd: clean(r["Item cd"]), name: clean(r["Part Name"]), air: 0, ship: sh.get(k) });
+    out.get(k).air += q;
+  }
+  return [...out.values()];
+}
+const dupChkKey = (week, d) => `${week}|${d.vendor}|${norm(d.cd)}`;
+
 // ---------------------------------------------------------------- 출하 요청 메일에 주문서 PDF 붙이기
 // 업체 메모에 "주문서 … 첨부"가 적힌 업체(대아산업)는 출하 요청 메일에 주문서 PDF가 같이 가야 한다.
 // 주간 리스트와 주문서 PDF를 함께 놓거나, 결과 목록의 "📎 주문서 PDF 붙이기"로 고르면 그 업체의 PO 쪽만 잘라 붙인다.
@@ -58,7 +75,7 @@ async function runShip(fromPaste = false) {
   const fShip = fromPaste ? null : $("ship").files[0], fAir = fromPaste ? null : $("air").files[0];
   if (fromPaste && !pasted && !fRemain) { toast("먼저 큰 칸에 메일 본문의 표를 붙여 넣거나(Ctrl+V) REMAIN 엑셀을 넣으세요."); $("airPaste").focus(); return; }
   if (!fromPaste && !fShip && !fAir) { toast("선박리스트나 에어리스트 엑셀을 넣어야 합니다. (메일 본문의 표는 아래 '금요일 에어 메일' 칸에 붙여 넣으세요)"); return; }
-  clearLog(); setStatus("실행 중...", true); RESULT = { mails: [], unmatched: [], kind: "ship", extraFiles: [] };
+  clearLog(); setStatus("실행 중...", true); RESULT = { mails: [], unmatched: [], kind: "ship", extraFiles: [], airShipDup: [] };
   try {
     const S = CONFIG.settings;
     const includeZero = !["N", "NO", "X", "0"].includes(clean(S["수량없는행포함"] ?? "Y").toUpperCase());
@@ -126,9 +143,11 @@ async function runShip(fromPaste = false) {
       if (noTo) problems.push(`'${n}' : 받는 사람이 비어 있습니다 (선박 ${s.length} / 에어 ${a.length}) → 아래 결과 칸에서 메일 주소를 적어 주세요`);
       const nShipQty = s.filter((r) => r._hasQty).length;
       if (!nShipQty && !a.length) continue;
+      const dups = fri || !etdSel.length ? [] : airShipOverlap(n, a, shipAll.filter((r) => r._vendor === n), etdSel[0]);
       const subject = subjectBase + (fri ? (S["금요에어제목접미"] ?? "(금요일 에어)") : a.length && !nShipQty ? (S["에어만제목접미"] ?? "(에어)") : "");
       if (!nShipQty) s = [];
       log(`■ ${n}  선박 ${nShipQty}건${s.length !== nShipQty ? `(전체 ${s.length}행)` : ""} / 에어 ${a.length}건  ${v.attach && s.length ? "[엑셀 첨부]" : "[본문 표]"}  제목: ${subject}`);
+      if (dups.length) { RESULT.airShipDup.push(...dups); log(`   🚨 에어·선박 겹침 ${dups.length}품목: 이번 주 에어와 선박에 같은 품목이 있습니다 → 전산 일자(에어 ${koDate(airDate)})·실물 운송 구분 확인`, "warn"); dups.forEach((d) => log(`      ${d.cd}  ${d.name}  에어 ${fmtNum(d.air)} / 선박 ${fmtNum(d.ship)}`, "warn")); }
       log(`   받는 사람: ${v.to.join(", ")}`); if (v.cc.length) log(`   추가 참조: ${v.cc.join(", ")}`); if (v.memo) log(`   메모: ${v.memo}`, "warn");
       const attached = v.attach && s.length > 0;
       const attachments = attached ? [{ name: safeName(`${subjectBase}_${v.name}.xlsx`), data: vendorXlsx(s, a, etdSel) }] : [];
@@ -144,7 +163,7 @@ async function runShip(fromPaste = false) {
       };
       addInb(s.map((r) => ({ fac: r.Fac, cd: r["ITEM CD"], maker: r.MAKER, nm: r["ITEM NM"], req: toNum(r[etdSel[0]]), recv: null })), etdSel[0], shipDate, "");
       addInb(a.filter((r) => toNum(r["Purchase request"]) > 0).map((r) => ({ fac: r.FAC, cd: r["Item cd"], maker: r.Maker, nm: r["Part Name"], req: toNum(r["Purchase request"]), recv: null })), "AIR " + fmtCellDate(airDate).toUpperCase(), airDate, " AIR");
-      RESULT.mails.push({ kind: "ship", vendor: n, subject, to: v.to, cc: uniq([...commonCc, ...v.cc]), body: buildShipBody(v, a, s, etdSel, airDate, shipDate, S, attached, fri), attachments, inbounds, note: v.memo ? "메모: " + v.memo + (needsPo(v) && !fri ? " → 📎 주문서 PDF 붙이기를 누르거나, 리스트와 주문서 PDF를 함께 끌어다 놓으세요" : "") : "", ship: s, air: a, noTo, include: !noTo, keys: [`${fri ? "airfri" : "ship"}|${RESULT.weekKey}|${n}`] });
+      RESULT.mails.push({ kind: "ship", vendor: n, subject, to: v.to, cc: uniq([...commonCc, ...v.cc]), body: buildShipBody(v, a, s, etdSel, airDate, shipDate, S, attached, fri), attachments, inbounds, note: [dups.length ? `🚨 에어·선박 겹침 ${dups.length}품목 (${dups.map((d) => d.cd).join(", ")}) — 에어 품목이 선박 입고 파일에도 들어 있습니다. 전산 일자와 실물 운송 구분을 확인하세요` : "", v.memo ? "메모: " + v.memo + (needsPo(v) && !fri ? " → 📎 주문서 PDF 붙이기를 누르거나, 리스트와 주문서 PDF를 함께 끌어다 놓으세요" : "") : ""].filter(Boolean).join(" / "), ship: s, air: a, noTo, include: !noTo, keys: [`${fri ? "airfri" : "ship"}|${RESULT.weekKey}|${n}`] });
       RESULT.etdSel = etdSel; RESULT.tag = `${month}월${week}주`;
     }
     // ---- 긴급 자재 메일 (설정 "긴급메일업체"에 적힌 업체. 에어리스트에 올라온 그 업체 품목을 표로)
@@ -153,6 +172,8 @@ async function runShip(fromPaste = false) {
       const items = urgentItems(air.filter((r) => r._vendor === v.name), shipAll, addDays(monday, 7));
       if (!items.length) { log(`■ ${v.name} 긴급 자재: 에어리스트에 해당 업체 품목이 없어 만들지 않음`); continue; }
       const subject = (S["긴급제목형식"] || "대아홀딩스 {월}월 {주}째주 긴급 자재의 건").replace("{월}", month).replace("{주}", week).replace("{업체}", v.poShort);
+      const uDup = airShipOverlap(v.name, air.filter((r) => r._vendor === v.name), shipAll.filter((r) => r._vendor === v.name), etdSel[0] || "");
+      if (uDup.length) log(`   🚨 긴급 자재 중 ${uDup.length}품목이 이번 주 선박에도 있습니다 (${uDup.map((d) => d.cd).join(", ")}) → 에어로 나가는지 전산·업체 확인`, "warn");
       log(`■ ${v.name} 긴급 자재  ${items.length}품목 (붉은 칸 ${items.filter((x) => x.red).length})  제목: ${subject}`);
       if (!hasSum) log("   [참고] 선박리스트에 SUM 열이 없어 '미납수량 합계'를 ETD 열 합으로 계산했습니다.", "warn");
       const noSum = items.filter((x) => !x.sum).length; if (noSum) log(`   [확인] 선박리스트에 없는 품목 ${noSum}건은 미납수량 합계가 비어 있습니다.`, "warn");
