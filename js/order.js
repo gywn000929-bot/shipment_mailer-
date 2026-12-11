@@ -45,7 +45,7 @@ function ordParseErp(wb, fileName) {
     for (const r of body) {
       const cd = clean(r[cCd]).toUpperCase(); if (!ORD_CODE.test(cd)) continue;
       const so = cSo >= 0 ? clean(r[cSo]) : "", fm = so.match(/^(F\d+)/i);
-      out.push({ fac: fm ? fm[1].toUpperCase() : "", cd, name: cName >= 0 ? clean(r[cName]) : "", qty: toNum(r[cQty]), ord: cOrd >= 0 ? toNum(r[cOrd]) : 0, due: cDue >= 0 ? ordDate(r[cDue]) : null, vendor: cVend >= 0 ? clean(r[cVend]).replace(/\s+/g, " ") : "" });
+      out.push({ fac: fm ? fm[1].toUpperCase() : "", so, cd, name: cName >= 0 ? clean(r[cName]) : "", qty: toNum(r[cQty]), ord: cOrd >= 0 ? toNum(r[cOrd]) : 0, due: cDue >= 0 ? ordDate(r[cDue]) : null, vendor: cVend >= 0 ? clean(r[cVend]).replace(/\s+/g, " ") : "" });
     }
     return out;
   }
@@ -130,7 +130,7 @@ async function runOrder() {
     log(`[리스트] 시트 '${list.sheet}' · ${list.length}품목 · ETD ${list.etdHeads.length}주 (${list.etdHeads.map((x) => fmtCellDate(x.d)).join(", ")})`);
     let erp = [];
     for (const f of fe) { const rows = ordParseErp(await ordReadWb(f), f.name); log(`[ERP 미납] ${f.name}: ${rows.length}줄 · 거래처 ${uniq(rows.map((r) => r.vendor)).join(", ") || "?"} · 미납 합계 ${fmtNum(rows.reduce((a, r) => a + r.qty, 0))}`); erp = erp.concat(rows); }
-    ORD = { ...ordCompute(list, erp), edits: {} };
+    ORD = { ...ordCompute(list, erp), erp, edits: {} };
     if (!ORD.vends.length) log(`[확인] ERP 파일의 거래처명(${ORD.vendNames.join(", ")})을 설정 업체에서 찾지 못했습니다. 품목 코드가 같은 줄만 봅니다. 확인 메일은 만들지 않습니다.`, "warn");
     const nShort = ORD.rows.filter((r) => ORD.months.some((m) => r.sugg[m])).length;
     log(`[점검] ${ORD.vends.join(", ") || "업체 미확인"} · 대상 ${ORD.rows.length}품목 · 부족(추가 발주 추천) ${nShort}품목${ORD.onlyErp.length ? ` · 리스트에 없는 ERP 품목 ${ORD.onlyErp.length}개(이번 리스트에 필요 없음)` : ""}`, "ok");
@@ -153,8 +153,29 @@ function renderOrder() {
        ${ms.map((m) => `<td class="n">${fmtNum(r.need[m])}</td><td class="n">${fmtNum(r.sup[m])}</td><td class="sg"><input type="text" inputmode="numeric" data-k="${esc(r.fac + "|" + r.cd + "|" + m)}" value="${ordQty(r, m) ? fmtNum(ordQty(r, m)) : ""}" placeholder="${r.short[m] ? "부족 " + fmtNum(r.short[m]) : ""}"></td>`).join("")}
        ${hasLater ? `<td class="n">${fmtNum(r.later)}</td>` : ""}<td class="n ${r.br < 0 ? "neg" : ""}">${r.br ? r.br.toLocaleString("en-US") : ""}</td><td class="n mut">${fmtNum(r.unit)}</td></tr>`).join("") || `<tr><td colspan="${6 + (hasLater ? 1 : 0) + ms.length * 3}" class="hint">부족한 품목이 없습니다. "부족 품목만" 체크를 끄면 전체가 보입니다.</td></tr>`}
    </tbody></table></div>
+   ${ordBackHtml()}
    <div class="hint">추가 발주 = 재고 + 그달까지의 기발주로 그달까지의 필요량이 모자라는 만큼을 포장단위(지난 발주수량들의 최대공약수)로 올린 값입니다. 칸을 고치면 엑셀에도 고친 값이 들어갑니다. 빨간 줄 = 부족이 있는 품목.</div>`;
   $("ordDl").onclick = ordDownload;
+}
+// 백데이터: ERP 미납을 공장·납기월별로 품목마다 합친 표 (계장님 작업본의 피벗 시트와 같은 것)
+function ordPivot() {
+  const g = new Map(), inList = new Set(ORD.rows.map((r) => r.cd));
+  for (const e of ORD.erp) {
+    const m = e.due ? monthKey(e.due) : "", key = (e.fac || "?") + "|" + m;
+    if (!g.has(key)) g.set(key, { fac: e.fac || "?", m, items: new Map() });
+    const it = g.get(key).items; const x = it.get(e.cd) || { cd: e.cd, name: e.name, qty: 0, ord: 0, n: 0, inList: inList.has(e.cd) };
+    x.qty += e.qty; x.ord += e.ord; x.n++; it.set(e.cd, x);
+  }
+  return [...g.values()].sort((a, b) => a.fac.localeCompare(b.fac) || (a.m || "9999").localeCompare(b.m || "9999")).map((p) => ({ ...p, label: `${p.fac} ${p.m ? monthLabel(p.m) : "납기 없음"} 미납`, items: [...p.items.values()].sort((a, b) => a.cd.localeCompare(b.cd)) }));
+}
+function ordBackHtml() {
+  if (!ORD.erp || !ORD.erp.length) return "";
+  const ps = ordPivot();
+  return `<details class="ordBack" style="margin-top:12px"><summary><b>📂 백데이터 — ERP 미납 공장·납기월별 합계</b> (${ps.length}개 표 · ${ORD.erp.length}줄)</summary>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:8px">${ps.map((p) => `<div><div><b>${esc(p.label)}</b> · ${p.items.length}품목 · ${fmtNum(p.items.reduce((a, x) => a + x.qty, 0))}</div>
+      <table class="ordTbl"><thead><tr><th>거래처 품목코드</th><th>품목명</th><th>미납수량 합계</th></tr></thead><tbody>
+      ${p.items.map((x) => `<tr${x.inList ? "" : ' class="mut" title="이번 리스트에 없는 품목"'}><td>${esc(x.cd)}</td><td class="nm">${esc(x.name)}</td><td class="n">${fmtNum(x.qty)}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div>
+    <div class="hint">흐린 줄 = 이번 선박리스트에 없는 품목. 엑셀 받기에 같은 표가 시트로 들어갑니다(공장·납기월마다 한 시트 + ERP 미납 원본).</div></details>`;
 }
 function ordBind() {
   $("ordOut").addEventListener("change", (e) => { const k = e.target.dataset && e.target.dataset.k; if (!k) return; ORD.edits[k] = toNum(e.target.value); renderOrder(); ordMakeMail(); renderResult(); });
@@ -178,6 +199,16 @@ function ordDownload() {
     const a2 = [["Ord Item Cd", "품목명", "발주수량"], ...rs.map((r) => [r.cd, r.name, ordQty(r, m)])];
     const w2 = XLSX.utils.aoa_to_sheet(a2); styleSheet(w2, a2.length, 3, 2);
     let nm = `${fac} ${monthLabel(m)} 발주`; if (wb.SheetNames.includes(nm)) nm = `${fac} ${m} 발주`; XLSX.utils.book_append_sheet(wb, w2, nm.slice(0, 31));
+  }
+  // 백데이터: 공장·납기월별 ERP 미납 합계 시트 + ERP 미납 원본
+  for (const p of ordPivot()) {
+    const a3 = [["거래처 품목코드", "품목명", "미납수량 합계", "발주수량 합계", "리스트"], ...p.items.map((x) => [x.cd, x.name, x.qty, x.ord || null, x.inList ? "O" : ""])];
+    const w3 = XLSX.utils.aoa_to_sheet(a3); styleSheet(w3, a3.length, 5, 2);
+    let nm = p.label.slice(0, 31); if (wb.SheetNames.includes(nm)) nm = (p.fac + " " + p.m + " 미납").slice(0, 31); XLSX.utils.book_append_sheet(wb, w3, nm);
+  }
+  if (ORD.erp && ORD.erp.length) {
+    const a4 = [["Fac", "수주번호", "거래처명", "거래처 품목코드", "품목명", "발주수량", "미납수량", "납기일자"], ...ORD.erp.map((e) => [e.fac, e.so, e.vendor, e.cd, e.name, e.ord || null, e.qty, e.due ? fmtDate(e.due) : ""])];
+    const w4 = XLSX.utils.aoa_to_sheet(a4); styleSheet(w4, a4.length, 8, 6); XLSX.utils.book_append_sheet(wb, w4, "ERP 미납 원본");
   }
   download(new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })]), safeName(`${ORD.vends[0] || "업체"} 발주 점검 ${fmtDate(new Date()).slice(5).replace("-", "")}.xlsx`));
 }
