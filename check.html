@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="js/xlsfix.js?v=1"></script>
-<script src="js/check.js?v=5" defer></script>
+<script src="js/check.js?v=6" defer></script>
 <style>
 @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css");
 :root{--bg:#f4f6fa;--card:#fff;--line:#e3e7ee;--txt:#1f2937;--mut:#6b7280;--pri:#2563eb;--pri2:#1d4ed8;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--chip:#eef2ff}
@@ -39,6 +39,7 @@ ol li{margin:4px 0}
  <div class="drop" id="drop"><b>그날 주문서 원본 전부 + 수주현황 엑셀</b>을 여기에 한꺼번에 끌어다 놓거나 클릭</div>
  <input type="file" id="files" accept=".xlsx,.xls" multiple hidden>
  <div id="chips"></div><div id="badFiles"></div>
+ <div class="opts" id="mailRow" style="align-items:center"></div>
  <div class="opts"><span class="mut">항상 봄: 줄 순서 · 수주수량 · 품명 · 품목코드(기억한 것) · 공장(거래처) · 중복</span>
   <label><input type="checkbox" data-opt="spec"> 규격</label>
   <label><input type="checkbox" data-opt="unit" checked> 단위</label>
@@ -59,6 +60,7 @@ ol li{margin:4px 0}
   <li>수주현황은 전산에서 받은 <b>.xls / .xlsx 둘 다</b> 됩니다.</li>
   <li><b>공장</b>은 주문번호 앞 두 글자로 봅니다. F1 주문은 거래처 1010(태국대아), F2 주문은 1060(DAE-A ELECTRONICS)으로 올라가 있어야 합니다.</li>
   <li>빨간 표시 종류: 수량 다름 · 품명 다름 · 품목코드 다름 · 순서 다름 · 빠짐(주문서에만 있음) · 남는 줄(수주현황에만 있음) · 중복 등록 · 공장 다름.</li>
+  <li><b>📧 메일 확인</b>: 수주현황을 넣으면 Outlook 받은 편지함(하위 폴더 포함)에서 최근 며칠(기본 7일) 받은 메일의 엑셀 첨부 중 주문서(Order No·Seq·Qty)를 찾아 같이 봅니다. <b>메일로 받았는데 수주현황에 없는 주문</b>은 맨 위 빨간 상자에 받은 때·보낸 사람·제목과 함께 나옵니다. 원본을 끌어다 놓지 않은 주문도 메일 첨부로 줄마다 비교합니다. 이 PC의 메일 작성기 프로그램(MailMakerOutlook)과 클래식 Outlook이 켜져 있어야 하고, 메일은 읽기만 합니다.</li>
   <li>규격·납기일자·단가는 원본과 다르게 올리는 경우가 있을 수 있어 기본은 꺼 두었습니다. 필요하면 체크하세요(이 PC가 기억합니다).</li>
  </ol>
 </section>

@@ -6,7 +6,8 @@
 const CK_FACTORY = { F1: "1010", F2: "1060" };
 const CK_OPT_KEY = "ck_opts_v1";
 
-const ckState = { orders: [], status: null, result: null };
+const ckState = { orders: [], status: null, result: null, mail: null }; // mail: {state, msg, days, orders:[주문서처럼 읽은 메일 첨부], at}
+const CK_MAIL_KEY = "ck_mail_days_v1";
 
 const ckS = (v) => (v === null || v === undefined ? "" : String(v)).trim();
 const ckNorm = (v) => ckS(v).normalize("NFKC").replace(/\s+/g, " ").toUpperCase();
@@ -161,8 +162,8 @@ function ckFixXls(buf) {
 }
 
 /** 파일 하나를 읽어 주문서인지 수주현황인지 알아낸다. */
-async function ckReadFile(file) {
-  const buf = await file.arrayBuffer();
+async function ckReadFile(file, bufIn) {
+  const buf = bufIn || await file.arrayBuffer();
   let wb;
   try { wb = XLSX.read(buf, { type: "array" }); } catch (e) {
     try { wb = XLSX.read(ckFixXls(buf), { type: "array" }); } catch (e2) { return { kind: "bad", name: file.name, msg: "엑셀로 열 수 없음 (엑셀에서 열어 .xlsx로 다시 저장해 넣어 보세요)" }; }
@@ -281,7 +282,7 @@ async function ckAddFiles(fileList) {
   for (const file of fileList) {
     if (!/\.xlsx?$/i.test(file.name)) { bad.push(`${file.name}: 엑셀 파일이 아님`); continue; }
     const r = await ckReadFile(file);
-    if (r.kind === "status") ckState.status = r;
+    if (r.kind === "status") { ckState.status = r; if (!ckState.mail || ckState.mail.state === "err") setTimeout(ckCheckMail, 0); }
     else if (r.kind === "order") { ckState.orders = ckState.orders.filter((o) => o.name !== r.name); ckState.orders.push(r); }
     else bad.push(`${r.name}: ${r.msg}`);
   }
@@ -289,11 +290,70 @@ async function ckAddFiles(fileList) {
   ckRender();
 }
 
+/** 메일 첨부 주문서 중 끌어다 놓은 원본에 없는 주문번호만 비교에 더한다 (같은 주문번호가 여러 메일이면 최근 메일 것) */
+function ckMailOrders() {
+  const m = ckState.mail; if (!m || !m.orders) return [];
+  const have = new Set(ckState.orders.flatMap((o) => o.lines.map((l) => l.no))), owner = new Map(), out = [];
+  for (const o of m.orders) { // 최근 메일 순
+    const keep = o.lines.filter((l) => !have.has(l.no) && (owner.get(l.no) || o.name) === o.name);
+    keep.forEach((l) => owner.set(l.no, o.name));
+    if (keep.length) out.push({ ...o, lines: keep });
+  }
+  return out;
+}
+function ckMailHtml() {
+  const m = ckState.mail, days = ckMailDays();
+  const btn = `<button class="sm" id="btnMail">📧 메일 확인</button> 최근 <input type="number" id="mailDays" min="1" max="60" value="${days}" style="width:52px"> 일 받은 메일`;
+  if (!m) return `${btn} <span class="mut">— 수주현황을 넣으면 받은 편지함의 주문서 첨부도 자동으로 봅니다 (이 PC의 메일 작성기 프로그램이 켜져 있어야 함)</span>`;
+  if (m.state === "busy") return `${btn} <span class="mut">⏳ ${ckEsc(m.msg)}</span>`;
+  if (m.state === "err") return `${btn} <span class="warn" style="display:inline">⚠ ${ckEsc(m.msg)}</span>`;
+  const nNo = new Set(m.orders.flatMap((o) => o.lines.map((l) => l.no))).size;
+  return `${btn} <span class="chip on" style="margin-top:0">📧 메일 ${m.nMail}통 · 주문서 첨부 ${m.orders.length}개 (주문 ${nNo}건)</span> <span class="mut">${ckEsc(m.at)} 기준 · 최근 ${m.days}일</span>`;
+}
+function ckMailDays() { const v = parseInt(localStorage.getItem(CK_MAIL_KEY) || "7", 10); return v > 0 ? v : 7; }
+const CK_LOOPBACK = { targetAddressSpace: "loopback" };
+async function ckFindBridge() {
+  const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? [location.origin] : [];
+  const bases = [...new Set([...local, ...[8765, 8766, 8767, 8768, 8769].map((p) => "http://127.0.0.1:" + p)])];
+  const one = async (base) => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+    try { const r = await fetch(base + "/api/ping", { signal: ctl.signal, cache: "no-store", ...CK_LOOPBACK }); const j = await r.json(); if (j && j.app === "mailmaker") return base; } finally { clearTimeout(t); }
+    throw new Error("not mailmaker");
+  };
+  try { return await Promise.any(bases.map(one)); } catch { return null; }
+}
+const ckB64 = (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+/** 받은 편지함에서 최근 며칠 메일의 엑셀 첨부를 받아 주문서(Order No·Seq·Qty)만 골라 둔다 */
+async function ckCheckMail() {
+  const days = ckMailDays();
+  ckState.mail = { state: "busy", msg: "이 PC의 메일 작성기 프로그램에 연결하는 중..." }; ckRender();
+  const base = await ckFindBridge();
+  if (!base) { ckState.mail = { state: "err", msg: "메일을 못 봤습니다 — 이 PC의 메일 작성기 프로그램(MailMakerOutlook)이 꺼져 있거나 브라우저가 '로컬 네트워크 접근'을 막았습니다. 켜고/허용하고 📧 메일 확인을 다시 누르세요." }; ckRender(); return; }
+  ckState.mail = { state: "busy", msg: `Outlook 받은 편지함에서 최근 ${days}일 메일을 보는 중... (메일이 많으면 조금 걸립니다)` }; ckRender();
+  try {
+    const r = await fetch(`${base}/api/order_mails?days=${days}`, { cache: "no-store", ...CK_LOOPBACK });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "알 수 없는 오류");
+    const orders = [];
+    for (const mail of j.mails) for (const a of mail.attachments) {
+      let x; try { x = await ckReadFile({ name: a.name }, ckB64(a.b64)); } catch (e) { continue; }
+      if (x.kind !== "order" || !x.lines.length) continue;
+      const tag = `📧 ${mail.received.slice(5)} ${a.name}`;
+      x.lines.forEach((l) => { l.file = tag; });
+      orders.push({ ...x, name: tag, mail: { subject: mail.subject, sender: mail.sender, received: mail.received, file: a.name } });
+    }
+    const t = new Date();
+    ckState.mail = { state: "ok", days, nMail: j.mails.length, orders, at: `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}` };
+  } catch (e) { ckState.mail = { state: "err", msg: "메일을 못 봤습니다 — " + (e.message || e) + " (클래식 Outlook이 켜져 있는지 확인하세요)" }; }
+  ckRender();
+}
+
 function ckRender() {
-  const { orders, status } = ckState;
+  const status = ckState.status, mailOrders = ckMailOrders(), orders = [...ckState.orders, ...mailOrders];
+  if (ck$("mailRow")) { ck$("mailRow").innerHTML = ckMailHtml(); ckBindMail(); }
   const nOrderNo = new Set(orders.flatMap((o) => o.lines.map((l) => l.no))).size;
   ck$("chips").innerHTML =
-    `<span class="chip ${orders.length ? "on" : ""}">주문서 원본 ${orders.length ? `${orders.length}개 (주문 ${nOrderNo}건, ${orders.reduce((a, o) => a + o.lines.length, 0)}줄)` : "아직 없음"}</span>` +
+    `<span class="chip ${orders.length ? "on" : ""}">주문서 원본 ${mailOrders.length ? `(메일 ${mailOrders.length}개 포함) ` : ""}${orders.length ? `${orders.length}개 (주문 ${nOrderNo}건, ${orders.reduce((a, o) => a + o.lines.length, 0)}줄)` : "아직 없음"}</span>` +
     `<span class="chip ${status ? "on" : ""}">수주현황 ${status ? `${ckEsc(status.name)} (${status.lines.length}줄)` : "아직 없음"}</span>`;
   ck$("drop").classList.toggle("has", !!(orders.length && status));
   const out = ck$("result");
@@ -311,6 +371,8 @@ function ckRender() {
   out.style.display = "";
   const errN = r.issues.length;
   let h = "";
+  if (r.notUploaded.some((x) => x.file.startsWith("📧")))
+    h += `<div class="verdict bad">📧 메일로 받은 주문 중 수주현황에 없는 것 ${r.notUploaded.filter((x) => x.file.startsWith("📧")).length}건 — 아래 빨간 상자를 확인하세요.</div>`;
   if (!errN && !r.notUploaded.length && !r.noFile.length)
     h += `<div class="verdict good">✅ 틀린 곳 없음 — 주문서 ${r.okCount}줄이 수주현황과 모두 같습니다.</div>`;
   else if (!errN)
@@ -318,9 +380,15 @@ function ckRender() {
   else
     h += `<div class="verdict bad">❌ 확인할 곳 ${errN}건 <small>(같은 줄 ${r.okCount}줄)</small></div>`;
 
-  if (r.notUploaded.length)
-    h += `<div class="box warnbox"><b>수주현황에 없는 주문서 ${r.notUploaded.length}건</b> — 아직 안 올렸거나, 다른 날·다른 회사 전산에 올린 주문입니다.<ul>` +
-      r.notUploaded.map((x) => `<li><b>${ckEsc(x.no)}</b> (${x.n}줄) <span class="mut">${ckEsc(x.file)}</span></li>`).join("") + `</ul></div>`;
+  const mailOf = new Map(mailOrders.map((o) => [o.name, o.mail]));
+  const nuMail = r.notUploaded.filter((x) => mailOf.has(x.file)), nuFile = r.notUploaded.filter((x) => !mailOf.has(x.file));
+  if (nuMail.length)
+    h += `<div class="box" style="background:#fef2f2;border:1px solid #fca5a5"><b style="color:#b91c1c">📧 메일로 받았는데 수주현황에 없는 주문 ${nuMail.length}건</b> — 아직 안 올린 PO일 수 있습니다. 다른 날짜에 올렸다면 그날 수주현황에 있습니다 (수주현황을 메일 기간과 같게 뽑아 넣으면 정확합니다).` +
+      `<table class="res"><thead><tr><th>주문번호</th><th>줄</th><th>받은 때</th><th>보낸 사람</th><th>메일 제목</th><th>첨부</th></tr></thead><tbody>` +
+      nuMail.sort((a, b) => mailOf.get(b.file).received.localeCompare(mailOf.get(a.file).received)).map((x) => { const m = mailOf.get(x.file); return `<tr><td class="nw"><b>${ckEsc(x.no)}</b></td><td>${x.n}</td><td class="nw">${ckEsc(m.received)}</td><td>${ckEsc(m.sender)}</td><td>${ckEsc(m.subject)}</td><td class="mut">${ckEsc(m.file)}</td></tr>`; }).join("") + `</tbody></table></div>`;
+  if (nuFile.length)
+    h += `<div class="box warnbox"><b>수주현황에 없는 주문서 ${nuFile.length}건</b> — 아직 안 올렸거나, 다른 날·다른 회사 전산에 올린 주문입니다.<ul>` +
+      nuFile.map((x) => `<li><b>${ckEsc(x.no)}</b> (${x.n}줄) <span class="mut">${ckEsc(x.file)}</span></li>`).join("") + `</ul></div>`;
   if (r.noFile.length)
     h += `<div class="box warnbox"><b>주문서 원본을 안 넣어서 비교 못 한 주문 ${r.noFile.length}건</b> — 원본 파일을 추가로 끌어다 놓으면 비교됩니다. (공장·중복 점검만 했습니다)<ul>` +
       r.noFile.map((x) => `<li><b>${ckEsc(x.no)}</b> (수주현황 ${x.n}줄)</li>`).join("") + `</ul></div>`;
@@ -340,7 +408,7 @@ function ckRender() {
     h += `<h3>주문별 요약</h3><table class="res"><thead><tr><th>수주번호</th><th>주문서 줄</th><th>수주현황 줄</th><th>결과</th><th>파일</th></tr></thead><tbody>` +
       r.summary.map((x) => `<tr><td class="nw">${ckEsc(x.no)}</td><td>${x.orderN}</td><td>${x.statusN}</td><td>${x.bad ? `<span class="tag red">확인 ${x.bad}줄</span>` : `<span class="tag grn">같음</span>`}</td><td class="mut">${ckEsc(x.file)}</td></tr>`).join("") + `</tbody></table>`;
   ck$("resBody").innerHTML = h;
-  ck$("btnDl").style.display = errN ? "" : "none";
+  ck$("btnDl").style.display = errN || nuMail.length ? "" : "none";
   document.querySelectorAll("[data-accept]").forEach((b) => b.addEventListener("click", () => {
     const m = ckLoadMap(); m[b.dataset.accept] = b.dataset.code; ckSaveMap(m); ckRender(); ckToast("기억했습니다. 다음부터 이 품목은 이 코드면 맞는 것으로 봅니다");
   }));
@@ -353,9 +421,19 @@ function ckDownload() {
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws["!cols"] = [16, 6, 12, 60, 30, 10, 30, 10, 8].map((w) => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "확인할 곳");
+  const mailOf = new Map(ckMailOrders().map((o) => [o.name, o.mail])), nu = r.notUploaded.filter((x) => mailOf.has(x.file));
+  if (nu.length) {
+    const w2 = XLSX.utils.aoa_to_sheet([["주문번호", "줄 수", "받은 때", "보낸 사람", "메일 제목", "첨부"], ...nu.map((x) => { const m = mailOf.get(x.file); return [x.no, x.n, m.received, m.sender, m.subject, m.file]; })]);
+    w2["!cols"] = [16, 6, 16, 20, 50, 30].map((w) => ({ wch: w })); XLSX.utils.book_append_sheet(wb, w2, "메일에만 있는 주문");
+  }
   XLSX.writeFile(wb, "수주 확인 결과.xlsx");
 }
 
+function ckBindMail() {
+  const b = ck$("btnMail"), d = ck$("mailDays");
+  if (b) b.onclick = () => { if (!ckState.mail || ckState.mail.state !== "busy") ckCheckMail(); };
+  if (d) d.onchange = () => { const v = Math.max(1, Math.min(60, parseInt(d.value, 10) || 7)); try { localStorage.setItem(CK_MAIL_KEY, String(v)); } catch (e) { /* 저장 불가 */ } d.value = v; };
+}
 function initCheck() {
   try { const saved = JSON.parse(localStorage.getItem(CK_OPT_KEY) || "{}"); document.querySelectorAll("[data-opt]").forEach((el) => { if (el.dataset.opt in saved) el.checked = !!saved[el.dataset.opt]; }); } catch (e) { /* 저장값 없음 */ }
   document.querySelectorAll("[data-opt]").forEach((el) => el.addEventListener("change", () => {
@@ -370,7 +448,7 @@ function initCheck() {
   drop.addEventListener("drop", (e) => ckAddFiles([...e.dataTransfer.files]));
   window.addEventListener("dragover", (e) => e.preventDefault());
   window.addEventListener("drop", (e) => e.preventDefault());
-  ck$("btnClear").addEventListener("click", () => { ckState.orders = []; ckState.status = null; ck$("badFiles").innerHTML = ""; ckRender(); ckToast("비웠습니다"); });
+  ck$("btnClear").addEventListener("click", () => { ckState.orders = []; ckState.status = null; ckState.mail = null; ck$("badFiles").innerHTML = ""; ckRender(); ckToast("비웠습니다"); });
   ck$("btnDl").addEventListener("click", ckDownload);
   ck$("btnMapClear").addEventListener("click", () => { if (confirm("기억한 품목코드 짝을 모두 지울까요?")) { ckSaveMap({}); ckRender(); ck$("mapInfo").textContent = "기억한 품목코드 0개"; ckToast("지웠습니다"); } });
   ck$("mapInfo").textContent = `기억한 품목코드 ${Object.keys(ckLoadMap()).length}개`;
