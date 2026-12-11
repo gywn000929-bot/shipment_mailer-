@@ -78,6 +78,8 @@ details.sub{margin-top:10px;font-size:13px;color:var(--mut)}details.sub summary{
 .edFrame{width:100%;height:420px;border:2px solid var(--pri);border-radius:8px;background:#fff;margin-top:6px}
 .modeBar{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 .modeQ{align-self:center;font-weight:bold;margin-right:4px}
+.modeGo{flex:1;min-width:200px;text-align:left;background:#fff7ed;border:2px solid #fed7aa;border-radius:12px;padding:10px 14px;text-decoration:none;color:var(--txt)}.modeGo:hover{border-color:#fb923c}
+.modeGo b{display:block;font-size:15px}.modeGo small{display:block;color:var(--mut);margin-top:3px;font-size:12px}
 .modeBtn{flex:1;min-width:200px;text-align:left;background:#f8fafc;border:2px solid var(--line);border-radius:12px;padding:10px 14px}
 .modeBtn b{display:block;font-size:15px}.modeBtn small{display:block;color:var(--mut);margin-top:3px;font-size:12px}
 .modeBtn.on{border-color:var(--pri);background:#eef2ff}.modeBtn.on b{color:var(--pri2)}
@@ -138,6 +140,7 @@ html:not(.me) .menuBox [data-me]{display:none}
  <a class="btn sm" href="list.html">📋 주간 리스트 만들기</a>
  <a class="btn sm" href="inbound.html">📥 입고 파일 만들기</a>
  <a class="btn sm" href="balju.html">🧮 발주 점검 (따로 열기)</a>
+ <a class="btn sm" href="chulgo.html">🚢 출고 점검</a>
  <a data-me class="btn sm" href="ket.html">📦 KET 대기건 · 파렛트</a>
  <a data-me class="btn sm" href="pallet.html">🧱 파렛트 수량 취합</a>
  <a data-me class="btn sm" href="match.html">🔎 업체 미납 대사</a>
@@ -165,6 +168,7 @@ html:not(.me) .menuBox [data-me]{display:none}
   <button class="modeBtn" data-mode="mon"><b>📅 월요일 메일</b><small>주간 리스트 엑셀 → 출하 요청 (선박 + 화요일 에어)</small></button>
   <button class="modeBtn" data-mode="wed"><b>✈ 수요일 REMAIN 메일</b><small>REMAIN 표 붙여넣기 → 금요일 에어</small></button>
   <button class="modeBtn" data-mode="po"><b>📄 주문서 메일</b><small>주문서 PDF → 업체별 발주서</small></button>
+  <a class="modeGo" href="chulgo.html"><b>🚢 출고 점검</b><small>출고 내역 → 에어 품목이 선박 날짜인지</small></a>
  </div>
 </section>
 <section class="card full" id="shipCard" data-modes="mon"><h2><span class="step">2</span> 주간 리스트 엑셀을 넣으세요</h2>

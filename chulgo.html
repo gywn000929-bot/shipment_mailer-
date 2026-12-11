@@ -1,0 +1,107 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>출고 점검</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="js/xlsfix.js?v=1"></script>
+<script src="js/core.js?v=15" defer></script>
+<script src="js/chulgo.js?v=1" defer></script>
+<style>
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css");
+:root{--bg:#f4f6fa;--card:#fff;--line:#e3e7ee;--txt:#1f2937;--mut:#6b7280;--pri:#2563eb;--pri2:#1d4ed8;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--chip:#eef2ff}
+*{box-sizing:border-box}body{margin:0;font-family:'Aptos','Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;text-rendering:optimizeLegibility;letter-spacing:-0.01em;background:var(--bg);color:var(--txt);font-size:14px}
+header{background:#fff;border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}header .sp{flex:1}
+select,input[type=text],input[type=date],input[type=file]{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;background:#fff}
+main{max-width:1100px;margin:20px auto;padding:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.card h2{margin:0 0 12px;font-size:16px;display:flex;align-items:center;gap:8px}
+.step{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--pri);color:#fff;font-size:12px;align-items:center;justify-content:center;flex:none}
+.drop{border:2px dashed #c7d2fe;border-radius:12px;padding:16px;text-align:center;color:var(--mut);background:#fafbff;cursor:pointer;transition:.15s}
+.drop.over{background:#eef2ff;border-color:var(--pri)}.drop.has{border-style:solid;border-color:var(--ok);background:#f0fdf4;color:var(--txt)}
+.drop b{color:var(--txt)}.drop small{display:block;margin-top:4px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}.row label{color:var(--mut);font-size:13px}
+.btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer;background:#e5e7eb;color:var(--txt)}
+button.pri{background:var(--pri);color:#fff}button.pri:hover{background:var(--pri2)}button.ok{background:var(--ok);color:#fff}button.sm{padding:6px 10px;font-size:13px}
+.full{grid-column:1/-1}
+#log{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:14px;height:300px;overflow:auto;font-family:Consolas,"D2Coding",monospace;font-size:13px;white-space:pre-wrap;line-height:1.5}
+#log .head{color:#93c5fd;font-weight:bold}#log .ok{color:#86efac}#log .warn{color:#fcd34d}#log .err{color:#fca5a5}
+.status{font-size:13px;color:var(--mut);font-weight:normal}.status.run{color:var(--pri)}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:13px}
+.tag{display:inline-block;background:var(--chip);color:var(--pri2);border-radius:6px;padding:2px 8px;font-size:12px;margin-right:6px}
+.hint{color:var(--mut);font-size:12px;margin-top:6px}.warn{color:var(--warn)}
+.mail{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}.mh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.subj{color:var(--mut);flex:1}
+.meta{font-size:13px;color:var(--mut);margin-top:4px}.prev{width:100%;height:320px;border:1px solid var(--line);border-radius:8px;margin-top:8px;background:#fff}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:bold;background:#e5e7eb}
+.badge.kim{background:#dcfce7;color:#166534}.badge.nam{background:#dbeafe;color:#1e40af}
+#summary{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0 10px;line-height:1.7}
+#summary .ok{color:var(--ok);font-weight:bold}
+.mail.noto{border-color:#fcd34d;background:#fffbeb}.inc{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:4px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:0 0 8px}.steps span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+#afterZip{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 12px;margin-top:10px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;max-width:90vw}
+.toast.show{opacity:1}
+ol li{margin:4px 0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:12px;color:var(--mut);background:#fff}.chip.on{border-color:#86efac;background:#f0fdf4;color:#166534}
+button:disabled{opacity:.5;cursor:not-allowed}
+a.btn{display:inline-block;border-radius:10px;padding:6px 10px;font-size:13px;background:#e5e7eb;color:var(--txt);text-decoration:none}
+.tag.red{background:#fee2e2;color:#b91c1c}.mail.dup{border-color:#fca5a5;background:#fef2f2}
+.alt{background:#f8fafc;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}.alt>*{margin-right:6px}.sent{font-size:13px}
+#pendingBar{background:#fffbeb;border:1px solid #fcd34d;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#pendingText{flex:1;min-width:260px}
+#uploadGuide{background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px 16px}
+#firstCard{border-color:#93c5fd;background:#f8fbff}#fcResult{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-top:10px}
+.flow{font-size:13px;color:var(--mut);margin:0}.flow a{color:var(--pri2)}
+.edwrap{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:8px}
+#edTbl{margin:0}#edTbl th{position:sticky;top:0;background:#eef2f7;z-index:1;white-space:nowrap}#edTbl td{padding:2px 3px}
+#edTbl td input[type=text]{width:100%;border:1px solid transparent;border-radius:4px;padding:5px 6px;background:transparent}#edTbl td input[type=text]:focus{border-color:var(--pri);background:#fff;outline:none}
+#edTbl td.c{text-align:center}#edTbl td.nm{white-space:nowrap;padding:5px 8px;position:sticky;left:0;background:#fff}
+#edTbl td.chg,textarea.chg{background:#fef9c3}#edTbl td.miss{background:#fee2e2}#edTbl tr.off td{opacity:.45}
+.setrow{display:grid;grid-template-columns:260px 1fr;gap:10px;margin-top:8px;align-items:start}.setrow label{display:flex;flex-direction:column}
+.setrow textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;resize:vertical}
+@media(max-width:800px){.setrow{grid-template-columns:1fr}}
+.intbl{margin-top:8px}.intbl td,.intbl th{padding:3px 6px}.intbl tr.chg td{background:#fef9c3}.intbl input{border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+
+.dayRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:6px}.dayRow .sp{flex:1}
+button.md.on.air{background:#dbeafe;color:#1e40af;font-weight:bold}button.md.on.sea{background:#fde68a;color:#92400e;font-weight:bold}
+textarea#cgPaste{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;resize:vertical}
+.sumBad{background:#fef2f2;border:2px solid #fca5a5;border-radius:10px;padding:12px 14px;color:#991b1b;margin-bottom:6px}
+.sumOk{background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:12px 14px;color:#166534;margin-bottom:6px}
+.tw{overflow:auto}.cgTbl td{vertical-align:top}.cgTbl tr.bad td{background:#fef2f2}.cgTbl tr.mid td{background:#fffbeb}.cgTbl tr.nil td{color:var(--mut)}
+.cgTbl td.st{white-space:nowrap;font-weight:bold}.cgTbl tr.bad td.st{color:#b91c1c}.cgTbl tr.mid td.st{color:#b45309}.cgTbl tr.good td.st{color:var(--ok)}
+.cgTbl .o{white-space:nowrap}.cgTbl .o.sea{color:#b91c1c;font-weight:bold}.cgTbl .rm{font-size:12px;color:var(--mut);margin-top:2px}
+</style></head><body>
+<header><h1>🚢 출고 점검</h1><span class="hint">에어·긴급 품목이 선박 출고일자로 잡혔는지 확인</span><span class="sp"></span>
+<a class="btn" data-nav href="index.html">📮 메일 작성기</a><a class="btn" data-nav href="inbound.html">📥 입고 파일 만들기</a></header>
+<main>
+<div class="full"><div class="steps"><span>1. 전산 출고 내역 넣기</span><span>2. 에어·긴급 품목 넣기 (리스트 엑셀 또는 붙여 넣기)</span><span>3. 날짜별 ✈ 에어 / 🚢 선박 확인 → 빨간 줄 확인</span></div></div>
+<section class="card"><h2><span class="step">1</span> 전산 출고 내역</h2>
+ <div class="drop" id="dropOut"><b>출고 내역 엑셀</b>(예: 선박, 에어 출고.xls)을 끌어다 놓거나 클릭<small id="cgOutName">아직 없음</small></div>
+ <input type="file" id="cgOut" accept=".xlsx,.xls" hidden>
+ <div class="hint">품목은 "거래처 품목코드"(M010-…)로 맞춥니다. 출고일자를 보고 에어/선박을 나눕니다.</div>
+</section>
+<section class="card"><h2><span class="step">2</span> 에어·긴급 품목</h2>
+ <div class="drop" id="dropAir"><b>주간 리스트 / REMAIN / 긴급 리스트 엑셀</b>을 끌어다 놓거나 클릭 (여러 개 가능)<small id="cgAirName">아직 없음</small></div>
+ <input type="file" id="cgAir" accept=".xlsx,.xls" multiple hidden>
+ <div class="hint">에어 시트의 Purchase request(또는 Remain)가 있는 품목, NEED ETD가 URGENT인 품목, REMARK에 AIR가 있는 품목을 에어로 봅니다.</div>
+ <div class="row"><label>또는 긴급 메일의 표·품목코드를 붙여 넣기 (화면 아무 곳에서 Ctrl+V 해도 됩니다)</label></div>
+ <textarea id="cgPaste" placeholder="F1  M010-006146  KYUNG SHIN  UL3271 #16 BLU ...  URGENT  12-DEC BY AIR"></textarea>
+</section>
+<section class="card full"><h2><span class="step">3</span> 결과</h2>
+ <div class="hint">출고일자별 에어/선박 — 기본은 줄이 가장 많은 날이 선박입니다. 틀리면 눌러서 바꾸세요.</div>
+ <div id="cgDays"></div>
+ <div class="row"><label><input type="checkbox" id="cgShowNone" checked> 출고 내역 없는 품목도 보기</label><span class="sp" style="flex:1"></span>
+  <button id="btnCgCopy" class="sm" disabled>📋 문제 품목 복사 (보고용)</button><button id="btnCgClear" class="sm">비우기</button></div>
+ <div id="cgResult" style="margin-top:10px"></div>
+</section>
+<section class="card full"><h2>언제 쓰나요</h2>
+ <ol>
+  <li><b>전산에 출고를 잡은 직후, 실물이 나가기 전</b>에 출고 내역을 받아 넣습니다. 에어로 나가야 할 품목이 선박 날짜에 잡혀 있으면 빨간 줄로 보입니다.</li>
+  <li>🚨 <b>선박으로만 출고</b>: 에어 품목인데 선박 날짜에만 있습니다. 전산 출고일자를 에어 날짜로 고치고, 실물이 선박 파렛트에 실렸는지 바로 확인하세요.</li>
+  <li>⚠ <b>에어·선박 나눠 출고</b>: 일부는 에어, 일부는 선박입니다. 선박 쪽이 원래 선박분(다른 주문번호)인지 확인하세요.</li>
+  <li>입고 파일로는 에어/선박을 구분할 수 없습니다(입고일이 같음). 그래서 <b>출고</b>에서 확인합니다.</li>
+ </ol>
+ <div class="hint">넣은 파일은 내 PC 밖으로 나가지 않습니다(모두 이 브라우저 안에서 처리).</div>
+</section>
+</main><div class="toast" id="toast"></div>
+<script>window.addEventListener("DOMContentLoaded", () => { document.querySelectorAll("a[data-nav]").forEach((a) => { a.href += location.search; }); initChulgo(); });</script>
+</body></html>
