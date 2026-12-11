@@ -3,7 +3,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="js/xlsfix.js?v=1"></script>
 <script src="js/core.js?v=15" defer></script>
-<script src="js/chulgo.js?v=1" defer></script>
+<script src="js/chulgo.js?v=3" defer></script>
 <style>
 @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css");
 :root{--bg:#f4f6fa;--card:#fff;--line:#e3e7ee;--txt:#1f2937;--mut:#6b7280;--pri:#2563eb;--pri2:#1d4ed8;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--chip:#eef2ff}
@@ -66,7 +66,8 @@ button.md.on.air{background:#dbeafe;color:#1e40af;font-weight:bold}button.md.on.
 textarea#cgPaste{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;resize:vertical}
 .sumBad{background:#fef2f2;border:2px solid #fca5a5;border-radius:10px;padding:12px 14px;color:#991b1b;margin-bottom:6px}
 .sumOk{background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:12px 14px;color:#166534;margin-bottom:6px}
-.tw{overflow:auto}.cgTbl td{vertical-align:top}.cgTbl tr.bad td{background:#fef2f2}.cgTbl tr.mid td{background:#fffbeb}.cgTbl tr.nil td{color:var(--mut)}
+.tw{overflow:auto}.cgTbl td{vertical-align:top}.cgTbl tr.bad td{background:#fef2f2}.cgTbl tr.mid td{background:#fffbeb}.cgTbl tr.nil td{color:var(--mut)}.cgTbl tr.info td{background:#eff6ff}.cgTbl tr.info td.st{color:#1e40af}
+.sumIn{background:#eff6ff;border:2px solid #93c5fd;border-radius:10px;padding:12px 14px;color:#1e3a8a;margin-bottom:6px}
 .cgTbl td.st{white-space:nowrap;font-weight:bold}.cgTbl tr.bad td.st{color:#b91c1c}.cgTbl tr.mid td.st{color:#b45309}.cgTbl tr.good td.st{color:var(--ok)}
 .cgTbl .o{white-space:nowrap}.cgTbl .o.sea{color:#b91c1c;font-weight:bold}.cgTbl .rm{font-size:12px;color:var(--mut);margin-top:2px}
 </style></head><body>
@@ -74,10 +75,10 @@ textarea#cgPaste{width:100%;min-height:90px;border:1px solid var(--line);border-
 <a class="btn" data-nav href="index.html">📮 메일 작성기</a><a class="btn" data-nav href="inbound.html">📥 입고 파일 만들기</a></header>
 <main>
 <div class="full"><div class="steps"><span>1. 전산 출고 내역 넣기</span><span>2. 에어·긴급 품목 넣기 (리스트 엑셀 또는 붙여 넣기)</span><span>3. 날짜별 ✈ 에어 / 🚢 선박 확인 → 빨간 줄 확인</span></div></div>
-<section class="card"><h2><span class="step">1</span> 전산 출고 내역</h2>
- <div class="drop" id="dropOut"><b>출고 내역 엑셀</b>(예: 선박, 에어 출고.xls)을 끌어다 놓거나 클릭<small id="cgOutName">아직 없음</small></div>
- <input type="file" id="cgOut" accept=".xlsx,.xls" hidden>
- <div class="hint">품목은 "거래처 품목코드"(M010-…)로 맞춥니다. 출고일자를 보고 에어/선박을 나눕니다.</div>
+<section class="card"><h2><span class="step">1</span> 전산 출고 · 입고 내역</h2>
+ <div class="drop" id="dropOut"><b>출고 내역</b>(선박, 에어 출고.xls) 또는 <b>입고 내역</b>(금주 입고.xls)을 끌어다 놓거나 클릭 (둘 다 넣어도 됩니다)<small id="cgOutName">아직 없음</small></div>
+ <input type="file" id="cgOut" accept=".xlsx,.xls" multiple hidden>
+ <div class="hint">품목은 M010-… 코드(출고: 거래처 품목코드, 입고: 수주처 품목코드)로 맞춥니다. <b>입고만</b> 넣으면 "입고된 에어 품목 → 에어 출고일로" 목록을, <b>출고</b>를 넣으면 에어/선박까지 확인합니다.</div>
 </section>
 <section class="card"><h2><span class="step">2</span> 에어·긴급 품목</h2>
  <div class="drop" id="dropAir"><b>주간 리스트 / REMAIN / 긴급 리스트 엑셀</b>을 끌어다 놓거나 클릭 (여러 개 가능)<small id="cgAirName">아직 없음</small></div>
@@ -89,8 +90,8 @@ textarea#cgPaste{width:100%;min-height:90px;border:1px solid var(--line);border-
 <section class="card full"><h2><span class="step">3</span> 결과</h2>
  <div class="hint">출고일자별 에어/선박 — 기본은 줄이 가장 많은 날이 선박입니다. 틀리면 눌러서 바꾸세요.</div>
  <div id="cgDays"></div>
- <div class="row"><label><input type="checkbox" id="cgShowNone" checked> 출고 내역 없는 품목도 보기</label><span class="sp" style="flex:1"></span>
-  <button id="btnCgCopy" class="sm" disabled>📋 문제 품목 복사 (보고용)</button><button id="btnCgClear" class="sm">비우기</button></div>
+ <div class="row"><label><input type="checkbox" id="cgShowNone" checked> 출고·입고 내역 없는 품목도 보기</label><span class="sp" style="flex:1"></span>
+  <button id="btnCgXlsx" class="sm ok" disabled>📊 엑셀로 받기</button><button id="btnCgDoc" class="sm pri" disabled>📝 Word로 받기</button><button id="btnCgCopy" class="sm" disabled>📋 문제 품목 복사</button><button id="btnCgClear" class="sm">비우기</button></div>
  <div id="cgResult" style="margin-top:10px"></div>
 </section>
 <section class="card full"><h2>언제 쓰나요</h2>
@@ -98,7 +99,7 @@ textarea#cgPaste{width:100%;min-height:90px;border:1px solid var(--line);border-
   <li><b>전산에 출고를 잡은 직후, 실물이 나가기 전</b>에 출고 내역을 받아 넣습니다. 에어로 나가야 할 품목이 선박 날짜에 잡혀 있으면 빨간 줄로 보입니다.</li>
   <li>🚨 <b>선박으로만 출고</b>: 에어 품목인데 선박 날짜에만 있습니다. 전산 출고일자를 에어 날짜로 고치고, 실물이 선박 파렛트에 실렸는지 바로 확인하세요.</li>
   <li>⚠ <b>에어·선박 나눠 출고</b>: 일부는 에어, 일부는 선박입니다. 선박 쪽이 원래 선박분(다른 주문번호)인지 확인하세요.</li>
-  <li>입고 파일로는 에어/선박을 구분할 수 없습니다(입고일이 같음). 그래서 <b>출고</b>에서 확인합니다.</li>
+  <li><b>입고 기준</b>: 출고를 잡기 전이면 입고 파일만 넣으세요. 입고된 에어·긴급 품목이 파란 줄로 나오니, 전산 출고를 잡을 때 <b>에어 출고일</b>로 잡습니다. 입고 파일만으로는 에어/선박을 구분할 수 없어서, 출고를 잡은 뒤 출고 파일로 한 번 더 확인하면 가장 안전합니다.</li>
  </ol>
  <div class="hint">넣은 파일은 내 PC 밖으로 나가지 않습니다(모두 이 브라우저 안에서 처리).</div>
 </section>
