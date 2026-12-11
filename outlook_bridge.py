@@ -19,8 +19,12 @@ _LOCK = threading.Lock()
 def _outlook():
     try:
         import pythoncom, win32com.client
-    except ImportError:
-        raise RuntimeError("pywin32가 없습니다. 1_install.bat 을 다시 실행하세요.")
+    except ImportError as e:
+        import sys
+        raise RuntimeError(
+            f"pywin32를 불러오지 못했습니다 ({e}). 지금 쓰는 Python: {sys.executable}\n"
+            f"검은 창(cmd)에서 다음 줄을 실행한 뒤 다시 해 보세요:\n"
+            f'"{sys.executable}" -m pip install --upgrade --force-reinstall pywin32')
     pythoncom.CoInitialize()
     return win32com.client.Dispatch("Outlook.Application")
 

@@ -414,7 +414,24 @@ poll();
 </script></body></html>"""
 
 
+def _already_running(port=8765):
+    """이 PC에서 메일 작성기가 이미 켜져 있으면 True (자동 시작이 두 번 켜지지 않게)."""
+    import urllib.request
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # 회사 프록시를 거치지 않게
+        with opener.open(f"http://127.0.0.1:{port}/api/ping", timeout=1.5) as r:
+            return json.loads(r.read().decode()).get("app") == "mailmaker"
+    except Exception:
+        return False
+
+
 def main():
+    bridge = "--bridge" in sys.argv   # 윈도 시작 시 창 없이 뒤에서만 도는 모드 (GitHub 링크 화면용)
+    if sys.stdout is None or sys.stderr is None:   # pythonw(창 없음)로 켜진 경우
+        f = open(os.path.join(HERE, "mailmaker_bridge.log"), "a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stdout or f; sys.stderr = sys.stderr or f
+    if bridge and _already_running():
+        return
     port = 8765
     with socket.socket() as s:
         while True:
@@ -424,8 +441,8 @@ def main():
                 port += 1
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
     url = f"http://127.0.0.1:{port}/" + ("?who=kim" if "--kim" in sys.argv else "")
-    print("메일 작성기 화면:", url, "(이 창은 닫지 마세요. 끝나면 닫으면 됩니다)")
-    if "--no-browser" not in sys.argv:
+    print(dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "메일 작성기:", url, "(이 창은 닫지 마세요. 끝나면 닫으면 됩니다)")
+    if not bridge and "--no-browser" not in sys.argv:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:
         srv.serve_forever()
