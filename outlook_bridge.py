@@ -81,3 +81,75 @@ def save_drafts(mails):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     return out
+
+
+# ---------------------------------------------------------------- 받은 메일에서 주문서 엑셀 찾기
+# check.html(수주 등록 확인)이 /api/order_mails 로 부른다. 받은 편지함(하위 폴더 포함)에서
+# 최근 며칠 동안 받은 메일의 엑셀 첨부를 꺼내 브라우저로 넘긴다. 주문서인지(Order No·Seq·Qty 머리글)는 브라우저가 가린다.
+# 메일은 읽기만 하고 아무것도 바꾸지 않는다.
+_XL_EXT = (".xls", ".xlsx", ".xlsm")
+
+
+def _naive(t):
+    import datetime as dt
+    return dt.datetime(t.year, t.month, t.day, t.hour, t.minute, t.second)
+
+
+def _folders(root, depth=0):
+    yield root
+    if depth >= 4:
+        return
+    try:
+        for f in root.Folders:
+            yield from _folders(f, depth + 1)
+    except Exception:
+        pass
+
+
+def find_order_mails(days=7, max_files=300, max_bytes=8 * 1024 * 1024):
+    """결과: [{subject, sender, received, folder, attachments:[{name, b64}]}] (받은 날짜 최근 순)"""
+    import datetime as dt
+    cutoff = dt.datetime.now() - dt.timedelta(days=max(1, int(days)))
+    out, nfiles = [], 0
+    with _LOCK:
+        app = _outlook()
+        ns = app.GetNamespace("MAPI")
+        inbox = ns.GetDefaultFolder(6)  # olFolderInbox
+        tmp = tempfile.mkdtemp(prefix="mailmaker_in_")
+        try:
+            for fd in _folders(inbox):
+                try:
+                    items = fd.Items
+                    items.Sort("[ReceivedTime]", True)
+                except Exception:
+                    continue
+                it = items.GetFirst()
+                while it is not None and nfiles < max_files:
+                    try:
+                        if getattr(it, "Class", 0) == 43:  # olMail
+                            rt = _naive(it.ReceivedTime)
+                            if rt < cutoff:
+                                break
+                            atts = []
+                            for i in range(1, it.Attachments.Count + 1):
+                                a = it.Attachments.Item(i)
+                                name = a.FileName or ""
+                                if not name.lower().endswith(_XL_EXT) or (a.Size or 0) > max_bytes:
+                                    continue
+                                p = os.path.join(tmp, f"{nfiles}_{re.sub(r'[^0-9A-Za-z._-]', '_', name)}")
+                                a.SaveAsFile(p)
+                                with open(p, "rb") as f:
+                                    atts.append({"name": name, "b64": base64.b64encode(f.read()).decode()})
+                                os.remove(p)
+                                nfiles += 1
+                            if atts:
+                                out.append({"subject": it.Subject or "", "sender": it.SenderName or "",
+                                            "received": rt.strftime("%Y-%m-%d %H:%M"), "folder": fd.Name,
+                                            "attachments": atts})
+                    except Exception:
+                        pass
+                    it = items.GetNext()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    out.sort(key=lambda m: m["received"], reverse=True)
+    return out

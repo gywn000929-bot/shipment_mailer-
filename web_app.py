@@ -199,6 +199,12 @@ class H(BaseHTTPRequestHandler):
                 lines = [l for l in STATE["log"] if l["i"] > since]
             self._json({"running": STATE["running"], "rc": STATE["rc"], "log": lines,
                         "unmatched": STATE["unmatched"], "configs": list_configs(), "monday": next_monday()})
+        elif u.path == "/api/order_mails":
+            try:
+                from outlook_bridge import find_order_mails
+                self._json({"ok": True, "mails": find_order_mails(int(q.get("days", ["7"])[0] or 7))})
+            except Exception as e:
+                self._json({"ok": False, "error": str(e)})
         elif u.path == "/api/vendors":
             try:
                 from config_tools import VendorSheet
