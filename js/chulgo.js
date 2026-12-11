@@ -254,11 +254,11 @@ function reportData() {
   const all = CG.last || [], hasOut = CG.out.length > 0, hasIn = CG.inb.length > 0;
   const c = { sea: 0, mix: 0, air: 0, none: 0, inOnly: 0, in: 0, noIn: 0 }; all.forEach((r) => c[r.st]++);
   const now = new Date(), cnt = {}; CG.out.forEach((r) => { cnt[r.day] = (cnt[r.day] || 0) + 1; });
-  const outTxt = (r) => r.rows.map((o) => `${CG.mode[o.day] === "sea" ? "선박" : "에어"} ${dayLabel(o.day)}  ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.plt ? "  (PLT " + o.plt + ")" : ""}`).join("\n") || "-";
+  const outTxt = (r) => r.rows.map((o) => `${CG.mode[o.day] === "sea" ? "선박" : "에어"} ${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.plt ? " / PLT " + o.plt : ""}${o.ord ? " / " + o.ord : ""}`).join("\n") || "-";
   const ordTxt = (r) => uniq([...r.rows, ...r.ins].map((o) => o.ord).filter(Boolean)).join("\n");
   const reqTxt = (r) => [[...r.it.why].filter((w) => w !== "붙여 넣음").join(", "), r.it.qty ? `에어 ${fmtNum(r.it.qty)}` : "", r.it.need && !/URGENT/i.test(r.it.need) ? `NEED ${r.it.need}` : ""].filter(Boolean).join(" · ") || "긴급";
   const row = (r) => ({ st: r.st, cd: r.it.cd, own: (r.rows[0] && r.rows[0].own) || (r.ins[0] && r.ins[0].own) || "", nm: r.nm, req: reqTxt(r),
-    rm: [...r.it.remark].join(" / "), inb: r.ins.map((o) => `${dayLabel(o.day)}  ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}`).join("\n") || "-", out: outTxt(r), ord: ordTxt(r) });
+    rm: [...r.it.remark].join(" / "), inb: r.ins.map((o) => `${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.ord ? " / " + o.ord : ""}`).join("\n") || "-", out: outTxt(r), ord: ordTxt(r) });
   const groups = (hasOut
     ? [["sea", "선박 출고일자로 잡힌 에어·긴급 품목", "전산 출고일자를 에어 날짜로 고치고, 실물이 선박 파렛트에 실렸는지 확인"],
        ...(hasIn ? [["inOnly", "입고됐지만 출고가 안 잡힌 에어·긴급 품목", "에어 출고일로 출고 처리"]] : [])]
@@ -279,14 +279,16 @@ function reportData() {
   };
 }
 const stamp = () => { const d = new Date(); return `${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`; };
+const ST_LAB = { sea: "선박으로만 출고", inOnly: "입고됨·출고 안 됨", in: "입고됨 → 에어 출고", noIn: "입고 안 됨" };
+const ST_CLR = { sea: ["DC2626", "FEF2F2"], inOnly: ["D97706", "FFFBEB"], in: ["2563EB", "EFF6FF"], noIn: ["6B7280", "F9FAFB"] };   // [상태 칸 배경, 줄 배경]
 function reportCols(D) {
-  const cols = [["No", 5], ["ITEM CD", 15], ["품명", 26], ["요청", 30]];
-  if (D.hasIn) cols.push(["입고", 20]);
-  if (D.hasOut) cols.push(["출고", 26]);
-  cols.push(["주문번호", 18], ["조치 내용", 26]);
+  const cols = [["No", 5], ["상태", 17], ["ITEM CD", 15], ["품명", 30], ["에어", 26]];
+  if (D.hasIn) cols.push(["입고 내역 (입고일자 수량 / 수주번호)", 32]);
+  if (D.hasOut) cols.push(["출고 내역 (구분 날짜 수량 / 파렛트 / 주문번호)", 40]);
   return cols;
 }
-const colVals = (D, r, i) => [i + 1, r.cd + (r.own ? "\n" + r.own : ""), r.nm, r.req + (r.rm ? "\n" + r.rm : ""), ...(D.hasIn ? [r.inb] : []), ...(D.hasOut ? [r.out] : []), r.ord, ""];
+const reportRows = (D) => D.groups.flatMap((g) => g.rows);
+const colVals = (D, r, i) => [i + 1, ST_LAB[r.st] || r.st, r.cd + (r.own ? "\n" + r.own : ""), r.nm, r.req + (r.rm ? "\n" + r.rm : ""), ...(D.hasIn ? [r.inb] : []), ...(D.hasOut ? [r.out] : [])];
 function downloadXlsx() {
   const D = reportData(), cols = reportCols(D), W = cols.length;
   const thin = { style: "thin", color: { rgb: "C9CED6" } }, border = { top: thin, bottom: thin, left: thin, right: thin };
@@ -304,14 +306,20 @@ function downloadXlsx() {
   const sr0 = aoa.length - D.sumRows.length; D.sumRows.forEach((_, i) => merges.push({ s: { r: sr0 + i, c: 0 }, e: { r: sr0 + i, c: 2 } }));
   add([]);
   add([`2. 조치 필요 품목${D.need ? ` (${D.need}건)` : ""}`], () => ({ font: F({ sz: 12, bold: true }) }), true, 20);
-  if (!D.groups.length) add(["조치가 필요한 품목이 없습니다."], () => ({ font: F({ color: { rgb: "166534" } }) }), true);
-  D.groups.forEach((g) => {
-    const red = g.st === "sea";
-    add([`■ ${g.title} — ${g.rows.length}건   ▶ ${g.todo}`], () => ({ font: F({ bold: true, color: { rgb: red ? "B91C1C" : "1E40AF" } }), fill: { fgColor: { rgb: red ? "FEE2E2" : "DBEAFE" } } }), true, 20);
-    add(cols.map((c) => c[0]), () => ({ border, font: F({ bold: true, color: { rgb: "FFFFFF" } }), fill: { fgColor: { rgb: "374151" } }, alignment: { horizontal: "center", vertical: "center" } }), false, 20);
-    g.rows.forEach((r, i) => add(colVals(D, r, i), (c) => ({ border, font: F({ bold: c === 1 }), alignment: { vertical: "top", wrapText: true, horizontal: c === 0 ? "center" : "left" } })));
-    add([]);
-  });
+  const RR = reportRows(D);
+  if (!RR.length) add(["조치가 필요한 품목이 없습니다."], () => ({ font: F({ color: { rgb: "166534" } }) }), true);
+  else {
+    const med = { style: "medium", color: { rgb: "111827" } }, dark = { style: "thin", color: { rgb: "6B7280" } }, bd = { top: dark, bottom: dark, left: dark, right: dark };
+    add(cols.map((c) => c[0]), () => ({ border: { top: med, bottom: med, left: dark, right: dark }, font: F({ bold: true, sz: 10, color: { rgb: "FFFFFF" } }), fill: { fgColor: { rgb: "1F2937" } }, alignment: { horizontal: "center", vertical: "center", wrapText: true } }), false, 30);
+    RR.forEach((r, i) => {
+      const [sc, bg] = ST_CLR[r.st] || ["6B7280", "FFFFFF"];
+      add(colVals(D, r, i), (c) => ({ border: bd,
+        font: F(c === 1 ? { bold: true, color: { rgb: "FFFFFF" } } : c === 2 ? { bold: true, sz: 11 } : c === cols.length - 1 && D.hasOut && r.st === "sea" ? { bold: true, color: { rgb: "B91C1C" } } : {}),
+        fill: { fgColor: { rgb: c === 1 ? sc : bg } }, alignment: { vertical: "center", wrapText: true, horizontal: c <= 1 ? "center" : "left" } }), false, 36);
+    });
+  }
+  D.groups.forEach((g) => add([`· ${ST_LAB[g.st]} → ${g.todo}`], () => ({ font: F({ bold: true, color: { rgb: (ST_CLR[g.st] || ["374151"])[0] } }) }), true));
+  add([]);
   add(["3. 재발 방지"], () => ({ font: F({ sz: 12, bold: true }) }), true, 20);
   ["입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리", "출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인"]
     .forEach((t) => add([`· ${t}`], () => ({ font: F({ color: { rgb: "374151" } }) }), true));
@@ -328,10 +336,15 @@ function downloadXlsx() {
 function downloadDoc() {
   const D = reportData(), cols = reportCols(D);
   const br = (v) => esc(String(v)).replace(/\n/g, "<br>");
-  const cell = (c, v) => c === 1 ? `<td><b>${br(v).replace("<br>", "</b><br><span class=g>")}${String(v).includes("\n") ? "</span>" : "</b>"}</td>`
-    : c === 3 ? `<td>${br(v).replace("<br>", "<br><span class=g>")}${String(v).includes("\n") ? "</span>" : ""}</td>` : `<td${c === 0 ? " class=c" : ""}>${br(v)}</td>`;
-  const groups = D.groups.map((g) => `<p class="gh ${g.st === "sea" ? "red" : "blue"}">■ ${esc(g.title)} — ${g.rows.length}건 &nbsp;▶ ${esc(g.todo)}</p>
-<table class="t"><tr>${cols.map((c) => `<th>${esc(c[0])}</th>`).join("")}</tr>${g.rows.map((r, i) => `<tr>${colVals(D, r, i).map((v, c) => cell(c, v)).join("")}</tr>`).join("")}</table>`).join("");
+  const sub = (v) => { const [a, ...b] = String(v).split("\n"); return esc(a) + (b.length ? `<br><span class=g>${b.map(esc).join("<br>")}</span>` : ""); };
+  const RR = reportRows(D);
+  const groups = !RR.length ? "" : `<table class="t"><tr>${cols.map((c, i) => `<th${i === 0 ? ' width=28' : i === 1 ? ' width=96' : i === 2 ? ' width=96' : ""}>${esc(c[0])}</th>`).join("")}</tr>` +
+    RR.map((r, i) => { const [sc, bg] = ST_CLR[r.st] || ["6B7280", "FFFFFF"], v = colVals(D, r, i);
+      return `<tr style="background:#${bg}">` + v.map((x, c) => c === 0 ? `<td class=c>${x}</td>`
+        : c === 1 ? `<td class=st style="background:#${sc}">${esc(x)}</td>`
+        : c === 2 ? `<td class=cd><b>${sub(x).replace("<br>", "</b><br>").replace(/^/, "")}</b></td>`
+        : c === 4 ? `<td>${sub(x)}</td>`
+        : `<td${c === v.length - 1 && D.hasOut && r.st === "sea" ? ' class=red' : ""}>${br(x)}</td>`).join("") + "</tr>"; }).join("") + "</table>";
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(D.title)}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
 <style>@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:36pt 36pt}div.Section1{page:Section1}
@@ -341,14 +354,14 @@ table.m td{padding:1pt 10pt 1pt 0;font-size:10pt}table.m td.k{color:#6B7280;font
 .hl{font-size:12pt;font-weight:bold;padding:7pt 10pt;margin:10pt 0;border-left:4pt solid ${D.bad ? "#DC2626" : "#2563EB"};background:${D.bad ? "#FEF2F2" : "#EFF6FF"};color:${D.bad ? "#991B1B" : "#1E3A8A"}}
 table.s{border-collapse:collapse}table.s td{border:1px solid #C9CED6;padding:3pt 10pt;font-size:10pt}table.s td.n{text-align:center;font-weight:bold;width:50pt}table.s tr.h td{background:#F3F4F6;font-weight:bold}
 .gh{font-weight:bold;padding:4pt 8pt;margin:10pt 0 0}.gh.red{background:#FEE2E2;color:#B91C1C}.gh.blue{background:#DBEAFE;color:#1E40AF}
-table.t{border-collapse:collapse;width:100%}table.t th,table.t td{border:1px solid #C9CED6;padding:4pt 5pt;font-size:9pt;vertical-align:top}
-table.t th{background:#374151;color:#fff}td.c{text-align:center}.g{color:#6B7280;font-size:8pt}ul{margin:4pt 0;padding-left:16pt}li{margin:2pt 0}</style></head>
+table.t{border-collapse:collapse;width:100%;border:1.5pt solid #111827}table.t th,table.t td{border:1px solid #6B7280;padding:6pt 6pt;font-size:10pt;vertical-align:middle}
+table.t th{background:#1F2937;color:#fff;font-weight:bold;padding:7pt 6pt}td.c{text-align:center}td.st{color:#fff;font-weight:bold;text-align:center;white-space:nowrap}td.cd{white-space:nowrap;font-size:10.5pt}td.red{color:#B91C1C;font-weight:bold}.g{color:#6B7280;font-size:8.5pt}ul{margin:4pt 0;padding-left:16pt}li{margin:2pt 0}</style></head>
 <body><div class="Section1"><h1>${esc(D.title)}</h1>
 <table class="m">${D.info.map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
 <p class="hl">${esc(D.headline)}</p>
 <h2>1. 점검 결과 요약</h2>
 <table class="s">${D.sumRows.map(([k, v], i) => `<tr${i === 0 ? ' class="h"' : ""}><td>${esc(k)}</td><td class="n"${/조치/.test(k) && v ? ' style="color:#B91C1C"' : ""}>${v}</td></tr>`).join("")}</table>
-<h2>2. 조치 필요 품목${D.need ? ` (${D.need}건)` : ""}</h2>${groups || "<p>조치가 필요한 품목이 없습니다.</p>"}
+<h2>2. 조치 필요 품목${D.need ? ` (${D.need}건)` : ""}</h2>${groups ? groups + `<ul>${D.groups.map((g) => `<li style="color:#${ST_CLR[g.st][0]};font-weight:bold">${esc(ST_LAB[g.st])} → ${esc(g.todo)}</li>`).join("")}</ul>` : "<p>조치가 필요한 품목이 없습니다.</p>"}
 <h2>3. 재발 방지</h2><ul><li>입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리</li><li>출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인</li></ul>
 </div></body></html>`;
   download(new Blob(["﻿" + html], { type: "application/msword" }), `${stamp()} 출고 점검 보고.doc`);
