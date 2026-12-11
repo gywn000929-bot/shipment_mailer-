@@ -3,7 +3,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="js/xlsfix.js?v=1"></script>
 <script src="js/core.js?v=15" defer></script>
-<script src="js/chulgo.js?v=3" defer></script>
+<script src="js/chulgo.js?v=4" defer></script>
 <style>
 @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css");
 :root{--bg:#f4f6fa;--card:#fff;--line:#e3e7ee;--txt:#1f2937;--mut:#6b7280;--pri:#2563eb;--pri2:#1d4ed8;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--chip:#eef2ff}
@@ -98,7 +98,8 @@ textarea#cgPaste{width:100%;min-height:90px;border:1px solid var(--line);border-
  <ol>
   <li><b>전산에 출고를 잡은 직후, 실물이 나가기 전</b>에 출고 내역을 받아 넣습니다. 에어로 나가야 할 품목이 선박 날짜에 잡혀 있으면 빨간 줄로 보입니다.</li>
   <li>🚨 <b>선박으로만 출고</b>: 에어 품목인데 선박 날짜에만 있습니다. 전산 출고일자를 에어 날짜로 고치고, 실물이 선박 파렛트에 실렸는지 바로 확인하세요.</li>
-  <li>⚠ <b>에어·선박 나눠 출고</b>: 일부는 에어, 일부는 선박입니다. 선박 쪽이 원래 선박분(다른 주문번호)인지 확인하세요.</li>
+  <li><b>에어·선박 나눠 출고</b>는 정상으로 봅니다(선박분은 원래 선박 주문). 보고서에도 넣지 않고 건수만 적습니다.</li>
+  <li>📊 엑셀 · 📝 Word 보고서에는 <b>조치가 필요한 품목만</b> 들어갑니다.</li>
   <li><b>입고 기준</b>: 출고를 잡기 전이면 입고 파일만 넣으세요. 입고된 에어·긴급 품목이 파란 줄로 나오니, 전산 출고를 잡을 때 <b>에어 출고일</b>로 잡습니다. 입고 파일만으로는 에어/선박을 구분할 수 없어서, 출고를 잡은 뒤 출고 파일로 한 번 더 확인하면 가장 안전합니다.</li>
  </ol>
  <div class="hint">넣은 파일은 내 PC 밖으로 나가지 않습니다(모두 이 브라우저 안에서 처리).</div>
