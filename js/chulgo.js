@@ -349,97 +349,149 @@ function reportCols(D) {
 }
 const reportRows = (D) => D.groups.flatMap((g) => g.rows);
 const colVals = (D, r, i) => [i + 1, ST_LAB[r.st] || r.st, r.cd + (r.own ? "\n" + r.own : ""), r.nm, r.req + (r.rm ? "\n" + r.rm : ""), ...(D.hasIn ? [r.inb] : []), ...(D.hasOut ? [r.out] : [])];
-function downloadXlsx() {
-  const D = reportData(), cols = reportCols(D), W = cols.length;
-  const thin = { style: "thin", color: { rgb: "C9CED6" } }, border = { top: thin, bottom: thin, left: thin, right: thin };
+// 보고서 공통 내용: 표 머리·값을 한 곳에서 만들어 엑셀·Word가 같은 모양이 되게 한다
+function reportModel(D) {
+  const cols = reportCols(D), RR = reportRows(D);
+  const main = { cols: cols.map((c) => c[0]), w: cols.map((c) => c[1]),
+    rows: RR.map((r, i) => colVals(D, r, i).map((v, c) => ({ v, st: c === 1 ? r.st : "", bold: c === 2, red: c === cols.length - 1 && D.hasOut && r.st === "sea" }))) };
+  const cf = { cols: ["No", "상태", "ITEM CD", "품명", "Maker", "컨펌", "NEED ETD"], w: [5, 16, 15, 34, 16, 16, 14],
+    rows: D.conf.map((x, i) => [i + 1, x.st, x.cd, x.nm, x.maker, x.date + (x.unsure ? "\n수량·일정 미확정" : ""), x.need].map((v, c) => ({ v, st: c === 1 ? (x.noIn ? "sea" : "inOnly") : "", bold: c === 2 }))) };
+  const todo = D.groups.map((g) => [g.st, `${ST_LAB[g.st]} → ${g.todo}`]);
+  const prevent = ["입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리", "출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인"];
+  const secs = [["점검 결과 요약"], [`조치 필요 품목 (${D.need}건)`]];
+  if (D.hasConf) secs.push([`컨펌 날짜가 있는데 ${D.confWhat} 안 된 자재 (${D.conf.length}건, 기준일 ${D.confCut})`]);
+  secs.push(["재발 방지"]);
+  return { main, cf, todo, prevent, secTitle: (i) => `${i + 1}. ${secs[i][0]}` };
+}
+const C_LINE = "BFC5CF", C_HEAD = "374151", C_SUB = "6B7280";
+
+// ---------------------------------------------------------------- 엑셀 (.xlsx) — 가로 A4 한 장 너비에 맞춰 인쇄
+async function downloadXlsx() {
+  const D = reportData(), M = reportModel(D);
+  const W = Math.max(M.main.cols.length, M.cf.cols.length);
+  const widths = Array.from({ length: W }, (_, i) => Math.max(M.main.w[i] || 0, D.hasConf ? M.cf.w[i] || 0 : 0) || 14);
+  const thin = { style: "thin", color: { rgb: C_LINE } }, box = { top: thin, bottom: thin, left: thin, right: thin };
   const F = (o = {}) => Object.assign({ name: "맑은 고딕", sz: 10, color: { rgb: "1F2937" } }, o);
-  const aoa = [], sty = [], merges = [], hts = [];
-  const add = (vals, st, merge, h) => { const r = aoa.length; aoa.push(vals); sty.push(st); if (merge) merges.push({ s: { r, c: 0 }, e: { r, c: W - 1 } }); if (h) hts[r] = { hpt: h }; };
-  add([D.title], () => ({ font: F({ sz: 16, bold: true }) }), true, 28);
-  D.info.forEach(([k, v]) => add([`${k} :  ${v}`], () => ({ font: F({ color: { rgb: "4B5563" } }) }), true));
-  add([]);
-  add([D.headline], () => ({ font: F({ sz: 12, bold: true, color: { rgb: D.bad ? "B91C1C" : "1E3A8A" } }) }), true, 22);
-  add([]);
-  add(["1. 점검 결과 요약"], () => ({ font: F({ sz: 12, bold: true }) }), true, 20);
-  D.sumRows.forEach(([k, v], i) => add([k, "", "", v], (c) => c > 3 ? null : ({ border, font: F({ bold: c === 3 || i === 0, color: { rgb: c === 3 && /조치/.test(k) && v ? "B91C1C" : "1F2937" } }),
-    fill: { fgColor: { rgb: i === 0 ? "F3F4F6" : "FFFFFF" } }, alignment: { horizontal: c === 3 ? "center" : "left", vertical: "center" } })));
-  const sr0 = aoa.length - D.sumRows.length; D.sumRows.forEach((_, i) => merges.push({ s: { r: sr0 + i, c: 0 }, e: { r: sr0 + i, c: 2 } }));
-  add([]);
-  add([`2. 조치 필요 품목${D.need ? ` (${D.need}건)` : ""}`], () => ({ font: F({ sz: 12, bold: true }) }), true, 20);
-  const RR = reportRows(D);
-  if (!RR.length) add(["조치가 필요한 품목이 없습니다."], () => ({ font: F({ color: { rgb: "166534" } }) }), true);
-  else {
-    const med = { style: "medium", color: { rgb: "111827" } }, dark = { style: "thin", color: { rgb: "6B7280" } }, bd = { top: dark, bottom: dark, left: dark, right: dark };
-    add(cols.map((c) => c[0]), () => ({ border: { top: med, bottom: med, left: dark, right: dark }, font: F({ bold: true, sz: 10, color: { rgb: "FFFFFF" } }), fill: { fgColor: { rgb: "1F2937" } }, alignment: { horizontal: "center", vertical: "center", wrapText: true } }), false, 30);
-    RR.forEach((r, i) => {
-      const [sc, bg] = ST_CLR[r.st] || ["6B7280", "FFFFFF"];
-      add(colVals(D, r, i), (c) => ({ border: bd,
-        font: F(c === 1 ? { bold: true, color: { rgb: sc } } : c === 2 ? { bold: true, sz: 11 } : c === cols.length - 1 && D.hasOut && r.st === "sea" ? { bold: true, color: { rgb: "B91C1C" } } : {}),
-        fill: { fgColor: { rgb: c === 1 ? bg : "FFFFFF" } }, alignment: { vertical: "center", wrapText: true, horizontal: c <= 1 ? "center" : "left" } }), false, 36);
+  const cells = [], merges = [], hts = []; let R = 0;
+  const put = (c, v, st) => { cells.push([R, c, v, st]); };
+  const line = (v, st, h, span = W) => { put(0, v, st); for (let c = 1; c < span; c++) put(c, "", st); if (span > 1) merges.push({ s: { r: R, c: 0 }, e: { r: R, c: span - 1 } }); if (h) hts[R] = { hpt: h }; R++; };
+  const gap = (h = 8) => { hts[R] = { hpt: h }; R++; };
+  const sec = (t) => { gap(14); line(t, { font: F({ sz: 12, bold: true }), border: { bottom: { style: "medium", color: { rgb: "1F2937" } } }, alignment: { vertical: "bottom" } }, 22); gap(6); };
+  const table = (T) => {
+    T.cols.forEach((h, c) => put(c, h, { border: box, font: F({ bold: true, color: { rgb: "FFFFFF" } }), fill: { fgColor: { rgb: C_HEAD } }, alignment: { horizontal: "center", vertical: "center", wrapText: true } }));
+    hts[R] = { hpt: 24 }; R++;
+    T.rows.forEach((row) => {
+      const lines = Math.max(1, ...row.map((x) => String(x.v).split("\n").length));
+      row.forEach((x, c) => { const [fc, bg] = x.st ? ST_CLR[x.st] || [] : [];
+        put(c, x.v, { border: box, font: F({ bold: x.bold || !!x.st || x.red, color: { rgb: x.st ? fc : x.red ? "B91C1C" : "1F2937" } }), fill: { fgColor: { rgb: x.st ? bg : "FFFFFF" } },
+          alignment: { vertical: "center", wrapText: true, horizontal: c === 0 || x.st ? "center" : "left" } }); });
+      hts[R] = { hpt: Math.max(22, lines * 14 + 6) }; R++;
     });
-  }
-  D.groups.forEach((g) => add([`· ${ST_LAB[g.st]} → ${g.todo}`], () => ({ font: F({ bold: true, color: { rgb: (ST_CLR[g.st] || ["374151"])[0] } }) }), true));
-  add([]);
-  let sec = 3;
+  };
+  // 제목 · 정보
+  line(D.title, { font: F({ sz: 18, bold: true }), alignment: { vertical: "center" } }, 32);
+  line(D.info.map(([k, v]) => `${k}  ${v}`).join("     |     "), { font: F({ sz: 9, color: { rgb: C_SUB } }), border: { bottom: { style: "thin", color: { rgb: C_LINE } } } }, 18);
+  gap(10);
+  line(D.headline, { font: F({ sz: 12, bold: true, color: { rgb: D.bad ? "991B1B" : "1E3A8A" } }), fill: { fgColor: { rgb: D.bad ? "FEF2F2" : "EFF6FF" } },
+    border: { left: { style: "thick", color: { rgb: D.bad ? "DC2626" : "2563EB" } } }, alignment: { vertical: "center", indent: 1 } }, 28);
+  // 1. 요약
+  sec(M.secTitle(0));
+  D.sumRows.forEach(([k, v], i) => {
+    const hot = /조치/.test(k) && v;
+    put(0, k, { border: box, font: F({ bold: i === 0 }), fill: { fgColor: { rgb: i === 0 ? "F3F4F6" : "FFFFFF" } }, alignment: { vertical: "center", indent: 1 } });
+    for (let c = 1; c < 3; c++) put(c, "", { border: box, fill: { fgColor: { rgb: i === 0 ? "F3F4F6" : "FFFFFF" } } });
+    put(3, v, { border: box, font: F({ bold: true, color: { rgb: hot ? "B91C1C" : "1F2937" } }), fill: { fgColor: { rgb: i === 0 ? "F3F4F6" : "FFFFFF" } }, alignment: { horizontal: "center", vertical: "center" } });
+    merges.push({ s: { r: R, c: 0 }, e: { r: R, c: 2 } }); hts[R] = { hpt: 20 }; R++;
+  });
+  // 2. 조치 필요 품목
+  sec(M.secTitle(1));
+  if (!M.main.rows.length) line("조치가 필요한 품목이 없습니다.", { font: F({ color: { rgb: "166534" } }) }, 20);
+  else { table(M.main); gap(4); M.todo.forEach(([st, t]) => line(`▶ ${t}`, { font: F({ bold: true, color: { rgb: (ST_CLR[st] || ["374151"])[0] } }) }, 18)); }
+  // 3. 컨펌
+  let si = 2;
   if (D.hasConf) {
-    add([`${sec++}. 컨펌 날짜가 있는데 ${D.confWhat} 안 된 자재 (${D.conf.length}건, 기준일 ${D.confCut})`], () => ({ font: F({ sz: 12, bold: true }) }), true, 20);
-    if (!D.conf.length) add(["해당 자재가 없습니다."], () => ({ font: F({ color: { rgb: "166534" } }) }), true);
-    else {
-      const ch = ["No", "상태", "ITEM CD", "품명", "Maker", "컨펌", "NEED ETD"].slice(0, W);
-      const dark = { style: "thin", color: { rgb: "6B7280" } }, bd = { top: dark, bottom: dark, left: dark, right: dark };
-      add(ch, () => ({ border: bd, font: F({ bold: true, color: { rgb: "FFFFFF" } }), fill: { fgColor: { rgb: "1F2937" } }, alignment: { horizontal: "center", vertical: "center" } }), false, 24);
-      D.conf.forEach((x, i) => add([i + 1, x.st, x.cd, x.nm, x.maker, x.date + (x.unsure ? " (미확정)" : ""), x.need].slice(0, W), (c) => ({ border: bd,
-        font: F(c === 1 ? { bold: true, color: { rgb: x.noIn ? "B91C1C" : "B45309" } } : c === 2 ? { bold: true } : {}), fill: { fgColor: { rgb: c === 1 ? (x.noIn ? "FDECEC" : "FEF6E7") : "FFFFFF" } },
-        alignment: { vertical: "center", wrapText: true, horizontal: c <= 1 ? "center" : "left" } }), false, 22));
-    }
-    add([]);
+    sec(M.secTitle(si++));
+    if (!M.cf.rows.length) line("해당 자재가 없습니다.", { font: F({ color: { rgb: "166534" } }) }, 20);
+    else table({ cols: M.cf.cols.slice(0, W), rows: M.cf.rows.map((r) => r.slice(0, W)) });
   }
-  add([`${sec}. 재발 방지`], () => ({ font: F({ sz: 12, bold: true }) }), true, 20);
-  ["입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리", "출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인"]
-    .forEach((t) => add([`· ${t}`], () => ({ font: F({ color: { rgb: "374151" } }) }), true));
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  for (let R = 0; R < aoa.length; R++) { if (!sty[R]) continue; for (let C = 0; C < W; C++) {
-    const st = sty[R](C); if (!st) continue; const a = XLSX.utils.encode_cell({ r: R, c: C });
-    if (!ws[a]) { if (!st.border && C > 0) continue; ws[a] = { v: "", t: "s" }; } ws[a].s = st;
-  } }
-  ws["!cols"] = cols.map((c) => ({ wch: c[1] })); ws["!merges"] = merges; ws["!rows"] = hts;
+  // 재발 방지
+  sec(M.secTitle(si));
+  M.prevent.forEach((t) => line(`•  ${t}`, { font: F({ color: { rgb: "374151" } }) }, 18));
+
+  const ws = {};
+  for (const [r, c, v, st] of cells) ws[XLSX.utils.encode_cell({ r, c })] = { v: v == null ? "" : v, t: typeof v === "number" ? "n" : "s", s: st };
+  ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: R - 1, c: W - 1 } });
+  ws["!cols"] = widths.map((w) => ({ wch: w })); ws["!merges"] = merges; ws["!rows"] = hts;
   ws["!margins"] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "출고 점검 보고");
-  download(new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/octet-stream" }), `${stamp()} 출고 점검 보고.xlsx`);
+  let bytes = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+  try {   // 인쇄 설정(가로 A4, 너비 1쪽에 맞춤, 눈금선 안 보이게) — SheetJS 가 쓰지 않아 직접 넣는다
+    const z = await JSZip.loadAsync(bytes), f = "xl/worksheets/sheet1.xml";
+    let x = await z.file(f).async("string");
+    x = x.replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
+      .replace(/<sheetView([^>]*?)(\/?)>/, (m, a, sl) => `<sheetView${a.replace(/\s*showGridLines="[^"]*"/, "")} showGridLines="0"${sl}>`)
+      .replace(/(<pageMargins[^>]*\/>)/, '$1<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>');
+    if (!/<sheetViews>/.test(x)) x = x.replace("</sheetPr>", '</sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>');
+    z.file(f, x); bytes = await z.generateAsync({ type: "uint8array" });
+  } catch (e) { /* 인쇄 설정을 못 넣어도 내용은 그대로 받는다 */ }
+  download(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${stamp()} 출고 점검 보고.xlsx`);
 }
-function downloadDoc() {
-  const D = reportData(), cols = reportCols(D);
-  const br = (v) => esc(String(v)).replace(/\n/g, "<br>");
-  const sub = (v) => { const [a, ...b] = String(v).split("\n"); return esc(a) + (b.length ? `<br><span class=g>${b.map(esc).join("<br>")}</span>` : ""); };
-  const RR = reportRows(D);
-  const groups = !RR.length ? "" : `<table class="t"><tr>${cols.map((c, i) => `<th${i === 0 ? ' width=28' : i === 1 ? ' width=96' : i === 2 ? ' width=96' : ""}>${esc(c[0])}</th>`).join("")}</tr>` +
-    RR.map((r, i) => { const [sc, bg] = ST_CLR[r.st] || ["6B7280", "FFFFFF"], v = colVals(D, r, i);
-      return `<tr>` + v.map((x, c) => c === 0 ? `<td class=c>${x}</td>`
-        : c === 1 ? `<td class=st style="background:#${bg};color:#${sc}">${esc(x)}</td>`
-        : c === 2 ? `<td class=cd><b>${sub(x).replace("<br>", "</b><br>").replace(/^/, "")}</b></td>`
-        : c === 4 ? `<td>${sub(x)}</td>`
-        : `<td${c === v.length - 1 && D.hasOut && r.st === "sea" ? ' class=red' : ""}>${br(x)}</td>`).join("") + "</tr>"; }).join("") + "</table>";
-  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(D.title)}</title>
-<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
-<style>@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:36pt 36pt}div.Section1{page:Section1}
-body{font-family:"맑은 고딕","Malgun Gothic",sans-serif;font-size:10pt;color:#1F2937}
-h1{font-size:18pt;margin:0 0 4pt;border-bottom:2pt solid #1F2937;padding-bottom:4pt}h2{font-size:12pt;margin:14pt 0 6pt}
-table.m td{padding:1pt 10pt 1pt 0;font-size:10pt}table.m td.k{color:#6B7280;font-weight:bold}
-.hl{font-size:12pt;font-weight:bold;padding:7pt 10pt;margin:10pt 0;border-left:4pt solid ${D.bad ? "#DC2626" : "#2563EB"};background:${D.bad ? "#FEF2F2" : "#EFF6FF"};color:${D.bad ? "#991B1B" : "#1E3A8A"}}
-table.s{border-collapse:collapse}table.s td{border:1px solid #C9CED6;padding:3pt 10pt;font-size:10pt}table.s td.n{text-align:center;font-weight:bold;width:50pt}table.s tr.h td{background:#F3F4F6;font-weight:bold}
-.gh{font-weight:bold;padding:4pt 8pt;margin:10pt 0 0}.gh.red{background:#FEE2E2;color:#B91C1C}.gh.blue{background:#DBEAFE;color:#1E40AF}
-table.t{border-collapse:collapse;width:100%;border:1.5pt solid #111827}table.t th,table.t td{border:1px solid #6B7280;padding:6pt 6pt;font-size:10pt;vertical-align:middle}
-table.t th{background:#1F2937;color:#fff;font-weight:bold;padding:7pt 6pt}td.c{text-align:center}td.st{font-weight:bold;text-align:center;white-space:nowrap}td.cd{white-space:nowrap;font-size:10.5pt}td.red{color:#B91C1C;font-weight:bold}.g{color:#6B7280;font-size:8.5pt}ul{margin:4pt 0;padding-left:16pt}li{margin:2pt 0}</style></head>
-<body><div class="Section1"><h1>${esc(D.title)}</h1>
-<table class="m">${D.info.map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
-<p class="hl">${esc(D.headline)}</p>
-<h2>1. 점검 결과 요약</h2>
-<table class="s">${D.sumRows.map(([k, v], i) => `<tr${i === 0 ? ' class="h"' : ""}><td>${esc(k)}</td><td class="n"${/조치/.test(k) && v ? ' style="color:#B91C1C"' : ""}>${v}</td></tr>`).join("")}</table>
-<h2>2. 조치 필요 품목${D.need ? ` (${D.need}건)` : ""}</h2>${groups ? groups + `<ul>${D.groups.map((g) => `<li style="color:#${ST_CLR[g.st][0]};font-weight:bold">${esc(ST_LAB[g.st])} → ${esc(g.todo)}</li>`).join("")}</ul>` : "<p>조치가 필요한 품목이 없습니다.</p>"}
-${D.hasConf ? `<h2>3. 컨펌 날짜가 있는데 ${esc(D.confWhat)} 안 된 자재 (${D.conf.length}건, 기준일 ${esc(D.confCut)})</h2>` + (D.conf.length
-  ? `<table class="t"><tr><th width=28>No</th><th width=96>상태</th><th width=96>ITEM CD</th><th>품명</th><th>Maker</th><th>컨펌</th><th>NEED ETD</th></tr>${D.conf.map((x, i) => `<tr><td class=c>${i + 1}</td><td class=st style="background:#${x.noIn ? "FDECEC" : "FEF6E7"};color:#${x.noIn ? "B91C1C" : "B45309"}">${esc(x.st)}</td><td class=cd><b>${esc(x.cd)}</b></td><td>${esc(x.nm)}</td><td>${esc(x.maker)}</td><td><b>${esc(x.date)}</b>${x.unsure ? "<br><span class=g>수량·일정 미확정</span>" : ""}</td><td>${esc(x.need)}</td></tr>`).join("")}</table>`
-  : "<p>해당 자재가 없습니다.</p>") : ""}
-<h2>${D.hasConf ? 4 : 3}. 재발 방지</h2><ul><li>입고 후: 입고 파일로 에어·긴급 품목을 확인하고, 출고를 잡을 때 에어 출고일로 처리</li><li>출고를 잡은 직후, 실물 출하 전: 출고 파일로 선박 출고일자에 잡힌 에어 품목이 없는지 확인</li></ul>
-</div></body></html>`;
-  download(new Blob(["﻿" + html], { type: "application/msword" }), `${stamp()} 출고 점검 보고.doc`);
+
+// ---------------------------------------------------------------- Word (.docx) — 가로 A4, 맑은 고딕
+const xe = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function wRun(text, o = {}) {
+  const pr = `<w:rPr><w:rFonts w:ascii="맑은 고딕" w:hAnsi="맑은 고딕" w:eastAsia="맑은 고딕"/>${o.b ? "<w:b/>" : ""}${o.color ? `<w:color w:val="${o.color}"/>` : ""}<w:sz w:val="${(o.sz || 10) * 2}"/></w:rPr>`;
+  return String(text).split("\n").map((t, i) => `<w:r>${pr}${i ? "<w:br/>" : ""}<w:t xml:space="preserve">${xe(t)}</w:t></w:r>`).join("");
+}
+function wPara(runs, o = {}) {
+  const ppr = `<w:pPr>${o.keep ? "<w:keepNext/>" : ""}<w:spacing w:before="${o.before || 0}" w:after="${o.after == null ? 80 : o.after}"/>${o.ind ? `<w:ind w:left="${o.ind}"/>` : ""}${o.jc ? `<w:jc w:val="${o.jc}"/>` : ""}`
+    + (o.shade || o.bl || o.bb ? `<w:pBdr>${o.bl ? `<w:left w:val="single" w:sz="24" w:space="8" w:color="${o.bl}"/>` : ""}${o.bb ? `<w:bottom w:val="single" w:sz="${o.bbsz || 8}" w:space="2" w:color="${o.bb}"/>` : ""}</w:pBdr>` : "")
+    + (o.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.shade}"/>` : "") + "</w:pPr>";
+  return `<w:p>${ppr}${runs}</w:p>`;
+}
+function wTable(cols, widths, rows, o = {}) {   // widths: 비율 → 본문 너비(twip)에 맞춤
+  const total = 15398, sum = widths.reduce((a, b) => a + b, 0), tw = widths.map((w) => Math.round((w / sum) * total));
+  const b = `w:val="single" w:sz="4" w:color="${C_LINE}"`;
+  const cell = (inner, w, x = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${x.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${x.fill}"/>` : ""}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
+  const p = (runs, jc) => wPara(runs, { after: 0, jc });
+  const head = o.noHead ? "" : `<w:tr><w:trPr><w:tblHeader/></w:trPr>${cols.map((h, i) => cell(p(wRun(h, { b: true, color: "FFFFFF", sz: 9.5 }), "center"), tw[i], { fill: C_HEAD })).join("")}</w:tr>`;
+  const body = rows.map((row) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${row.map((x, i) => {
+    const [fc, bg] = x.st ? ST_CLR[x.st] || [] : [];
+    const [first, ...rest] = String(x.v).split("\n");
+    const runs = wRun(first, { b: x.bold || !!x.st || x.red, color: x.st ? fc : x.red ? "B91C1C" : x.hot ? "B91C1C" : undefined, sz: x.bold ? 10 : 9.5 })
+      + (rest.length ? wRun("\n" + rest.join("\n"), { color: x.red ? "B91C1C" : C_SUB, sz: 8.5, b: x.red }) : "");
+    return cell(p(runs, (i === 0 && !o.noHead) || x.st || x.center ? "center" : undefined), tw[i], { fill: x.st ? bg : x.fill });
+  }).join("")}</w:tr>`).join("");
+  return `<w:tbl><w:tblPr><w:tblW w:w="${o.w || total}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top ${b}/><w:left ${b}/><w:bottom ${b}/><w:right ${b}/><w:insideH ${b}/><w:insideV ${b}/></w:tblBorders>`
+    + `<w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>`
+    + `<w:tblGrid>${tw.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${head}${body}</w:tbl>`;
+}
+async function downloadDoc() {
+  const D = reportData(), M = reportModel(D), out = [];
+  const sec = (t) => out.push(wPara(wRun(t, { b: true, sz: 12.5 }), { before: 280, after: 100, keep: true, bb: "1F2937", bbsz: 6 }));
+  out.push(wPara(wRun(D.title, { b: true, sz: 20 }), { after: 60 }));
+  out.push(wPara(wRun(D.info.map(([k, v]) => `${k}  ${v}`).join("    |    "), { sz: 9, color: C_SUB }), { after: 200, bb: C_LINE, bbsz: 4 }));
+  out.push(wPara(wRun(D.headline, { b: true, sz: 12, color: D.bad ? "991B1B" : "1E3A8A" }), { shade: D.bad ? "FEF2F2" : "EFF6FF", bl: D.bad ? "DC2626" : "2563EB", before: 60, after: 60, ind: 160 }));
+  sec(M.secTitle(0));
+  out.push(wTable(["구분", "건수"], [5, 1], D.sumRows.map(([k, v], i) => [{ v: k, bold: i === 0, fill: i === 0 ? "F3F4F6" : undefined }, { v, bold: true, center: true, hot: /조치/.test(k) && v, fill: i === 0 ? "F3F4F6" : undefined }]), { w: 6800, noHead: true }));
+  sec(M.secTitle(1));
+  if (!M.main.rows.length) out.push(wPara(wRun("조치가 필요한 품목이 없습니다.", { color: "166534" })));
+  else { out.push(wTable(M.main.cols, M.main.w, M.main.rows)); M.todo.forEach(([st, t]) => out.push(wPara(wRun(`▶ ${t}`, { b: true, sz: 9.5, color: (ST_CLR[st] || ["374151"])[0] }), { before: 80, after: 0 }))); }
+  let si = 2;
+  if (D.hasConf) {
+    sec(M.secTitle(si++));
+    out.push(M.cf.rows.length ? wTable(M.cf.cols, M.cf.w, M.cf.rows) : wPara(wRun("해당 자재가 없습니다.", { color: "166534" })));
+  }
+  sec(M.secTitle(si));
+  M.prevent.forEach((t) => out.push(wPara(wRun(`•  ${t}`, { sz: 10, color: "374151" }), { after: 40, ind: 120 })));
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${out.join("")}`
+    + `<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const z = new JSZip();
+  z.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
+  z.file("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file("word/_rels/document.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  z.file("word/styles.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="맑은 고딕" w:hAnsi="맑은 고딕" w:eastAsia="맑은 고딕" w:cs="맑은 고딕"/><w:sz w:val="20"/><w:lang w:val="ko-KR" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>');
+  z.file("word/document.xml", doc);
+  const blob = await z.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  download(blob, `${stamp()} 출고 점검 보고.docx`);
 }
