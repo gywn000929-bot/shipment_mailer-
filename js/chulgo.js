@@ -478,10 +478,11 @@ async function downloadXlsx() {
   const H = (t, sz, ind = 0) => Math.max(sz * 1.45 + 4, Math.ceil(tw(t) / Math.max(10, (totW - ind * 2) * (10 / sz) * 1.05)) * sz * 1.45 + 6);
   const line = (v, st, h, span = W, from = 0) => { put(from, v, st); for (let c = from + 1; c < from + span; c++) put(c, "", st); if (span > 1) merges.push({ s: { r: R, c: from }, e: { r: R, c: from + span - 1 } }); hts[R] = { hpt: h || H(v, (st.font && st.font.sz) || 10) }; R++; };
   const gap = (h = 8) => { hts[R] = { hpt: h }; R++; };
-  const bar = () => { put(0, "", { fill: { fgColor: { rgb: NAVY } } }); put(1, "", { fill: { fgColor: { rgb: NAVY } } }); hts[R] = { hpt: 5 }; R++; };
+  const keep = new Set(), K = () => keep.add(R - 1);   // 이 줄은 다음 줄과 같은 쪽에 (인쇄 쪽 나눔용)
+  const bar = () => { keep.add(R); put(0, "", { fill: { fgColor: { rgb: NAVY } } }); put(1, "", { fill: { fgColor: { rgb: NAVY } } }); hts[R] = { hpt: 5 }; R++; };
   const table = (T) => {
     T.cols.forEach((h, c) => put(c, h, { border: { top: nv, bottom: thin, left: c ? thin : undefined, right: c < T.cols.length - 1 ? thin : undefined }, font: F({ bold: true, color: { rgb: "FFFFFF" } }), fill: { fgColor: { rgb: NAVY } }, alignment: { horizontal: "center", vertical: "center", wrapText: true } }));
-    hts[R] = { hpt: 24 }; R++;
+    hts[R] = { hpt: 24 }; R++; K();
     T.rows.forEach((row, ri) => {
       const last = ri === T.rows.length - 1;
       const lines = Math.max(1, ...row.map((x, c) => String(x.v).split("\n").reduce((a, seg) => a + Math.max(1, Math.ceil(tw(seg) / Math.max(4, (widths[c] || 10) - 1.5))), 0)));
@@ -495,8 +496,8 @@ async function downloadXlsx() {
   const note = (t) => line(t, { font: F({ sz: 8.5, color: { rgb: C_SUB } }), alignment: { vertical: "top", wrapText: true } });
   let tno = 0;
   const caption = (msg, cap, narrow) => {
-    line(msg, { font: F({ sz: 9.5, bold: true, color: { rgb: NAVY } }), border: { top: nv }, alignment: { vertical: "center" } }, 20);
-    line(`[표 ${++tno}] ${cap}`, { font: F({ sz: 10.5, bold: true }), alignment: { horizontal: "center", vertical: "center" } }, 20, narrow ? 4 : W);
+    line(msg, { font: F({ sz: 9.5, bold: true, color: { rgb: NAVY } }), border: { top: nv }, alignment: { vertical: "center" } }, 20); K();
+    line(`[표 ${++tno}] ${cap}`, { font: F({ sz: 10.5, bold: true }), alignment: { horizontal: "center", vertical: "center" } }, 20, narrow ? 4 : W); K();
   };
   // 제목
   bar();
@@ -515,7 +516,7 @@ async function downloadXlsx() {
     const b = { left: nv, right: nv, top: i === 0 ? nv : undefined, bottom: i === box.length - 1 ? nv : undefined };
     put(0, "   ".repeat(ind) + t, { font: F(f), border: { left: nv, top: b.top, bottom: b.bottom }, alignment: { vertical: "center", wrapText: true } });
     for (let c = 1; c < W; c++) put(c, "", { border: { right: c === W - 1 ? nv : undefined, top: b.top, bottom: b.bottom } });
-    merges.push({ s: { r: R, c: 0 }, e: { r: R, c: W - 1 } }); hts[R] = { hpt: H(t, f.sz, ind) + (i === 0 ? 8 : 0) }; R++;
+    merges.push({ s: { r: R, c: 0 }, e: { r: R, c: W - 1 } }); hts[R] = { hpt: H(t, f.sz, ind) + (i === 0 ? 8 : 0) }; R++; if (i < box.length - 1) K();
   });
   gap(12);
   // [표 1] 요약 숫자
@@ -532,10 +533,10 @@ async function downloadXlsx() {
   // 본문
   M.secs.forEach((x, i) => {
     gap(16); bar();
-    line(`${i + 1}. ${x.title}`, { font: F({ sz: 14, bold: true, color: { rgb: NAVY } }), alignment: { vertical: "center" } }, 26);
-    line(`${i + 1}-1.  ${x.pt.lead}`, { font: F({ sz: 10.5, bold: true, color: { rgb: NAVY } }), alignment: { vertical: "center", wrapText: true } });
-    if (x.pt.act) line(`      ⇒ ${x.pt.act}`, { font: F({ sz: 10, bold: true, color: { rgb: x.pt.bad ? "B91C1C" : NAVY } }), alignment: { vertical: "center", wrapText: true } });
-    gap(6);
+    line(`${i + 1}. ${x.title}`, { font: F({ sz: 14, bold: true, color: { rgb: NAVY } }), alignment: { vertical: "center" } }, 26); K();
+    line(`${i + 1}-1.  ${x.pt.lead}`, { font: F({ sz: 10.5, bold: true, color: { rgb: NAVY } }), alignment: { vertical: "center", wrapText: true } }); K();
+    if (x.pt.act) { line(`      ⇒ ${x.pt.act}`, { font: F({ sz: 10, bold: true, color: { rgb: x.pt.bad ? "B91C1C" : NAVY } }), alignment: { vertical: "center", wrapText: true } }); K(); }
+    gap(6); K();
     caption(x.msg, x.cap);
     if (!x.tbl.rows.length) line(x.empty, { font: F({ color: { rgb: "166534" } }) }, 20);
     else table({ cols: x.tbl.cols.slice(0, W), rows: x.tbl.rows.map((r) => r.slice(0, W)) });
@@ -543,9 +544,19 @@ async function downloadXlsx() {
     note(`자료: ${M.src}`);
   });
   gap(16); bar();
-  line(`${M.secs.length + 1}. 재발 방지`, { font: F({ sz: 14, bold: true, color: { rgb: NAVY } }), alignment: { vertical: "center" } }, 26);
+  line(`${M.secs.length + 1}. 재발 방지`, { font: F({ sz: 14, bold: true, color: { rgb: NAVY } }), alignment: { vertical: "center" } }, 26); K();
   M.prevent.forEach((t) => line(`▪ ${t}`, { font: F({ sz: 10 }), alignment: { vertical: "center", wrapText: true, indent: 1 } }));
 
+  // 쪽 나눔: 가로 A4 한 쪽 너비에 맞춘 배율로 한 쪽 높이를 어림하고, 제목·표 머리가 다음 줄과 떨어지지 않게 끊는다
+  const contentPt = widths.reduce((a, w) => a + (Math.floor(w * 7 + 5) * 0.75), 0), scale = Math.min(1, 784 / contentPt);
+  const pageH = (595 - 1.1 * 72 - 24) / scale, rh = (r) => (hts[r] && hts[r].hpt) || 15, breaks = [];
+  for (let r = 0, used = 0; r < R; ) {
+    let g = r; while (keep.has(g) && g < R - 1) g++;
+    let gh = 0; for (let k = r; k <= g; k++) gh += rh(k);
+    if (used > 0 && used + gh > pageH) { breaks.push(r); used = 0; }
+    used += gh; r = g + 1;
+    while (used > pageH) used -= pageH;   // 한 쪽보다 긴 줄 묶음
+  }
   const ws = {};
   for (const [r, c, v, st] of cells) ws[XLSX.utils.encode_cell({ r, c })] = { v: v == null ? "" : v, t: typeof v === "number" ? "n" : "s", s: st };
   ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: R - 1, c: W - 1 } });
@@ -558,7 +569,8 @@ async function downloadXlsx() {
     let x = await z.file(f).async("string");
     x = x.replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
       .replace(/<sheetView([^>]*?)(\/?)>/, (m, a, sl) => `<sheetView${a.replace(/\s*showGridLines="[^"]*"/, "")} showGridLines="0"${sl}>`)
-      .replace(/(<pageMargins[^>]*\/>)/, '$1<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;9&lt; &amp;P / &amp;N &gt;</oddFooter></headerFooter>');
+      .replace(/(<pageMargins[^>]*\/>)/, '$1<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;9&lt; &amp;P / &amp;N &gt;</oddFooter></headerFooter>'
+        + (breaks.length ? `<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">${breaks.map((b) => `<brk id="${b}" max="16383" man="1"/>`).join("")}</rowBreaks>` : ""));
     if (!/<sheetViews>/.test(x)) x = x.replace("</sheetPr>", '</sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>');
     z.file(f, x); bytes = await z.generateAsync({ type: "uint8array" });
   } catch (e) { /* 인쇄 설정을 못 넣어도 내용은 그대로 받는다 */ }
