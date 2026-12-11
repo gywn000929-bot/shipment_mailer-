@@ -359,12 +359,33 @@ function listWorkbook(o) {
   if (o.ship.length) {
     const hdr = ["Fac", "ITEM CD", "MAKER", "ITEM NM", ...o.etd, "SUM", "BALANCE", "STOCK", "BALANCE 1", "B-R", "거래처명(매칭)"];
     let grp = 0, prev = ""; const tint = o.etd.map((n) => { const mo = (n.toUpperCase().match(/JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC/) || [""])[0]; if (prev && mo !== prev) grp++; prev = mo; return grp % 2 ? "E4F0DC" : "DBE9F7"; });
-    const aoa = [hdr.map((h, i) => cell(h, { bold: true, align: "center", bg: i >= 4 && i < 4 + o.etd.length ? tint[i - 4] : "FFFFFF" }))];
-    for (const r of o.ship) aoa.push([cell(r.fac, { align: "center", bg: FAC[r.fac] }), cell(r.cd), cell(r.maker), cell(r.nm), ...r.q.map((v, k) => num(v, { bg: tint[k] })), num(r.sum, { bold: true }), num(r.bal), num(r.sto), num(r.b1), num(r.br, { bold: true }), cell(r.vendor)]);
+    // 읽기 쉽게: 안쪽 선은 연한 회색, 덩어리(품목 | ETD | SUM | BALANCE~B-R | 거래처) 사이와 공장이 바뀌는 줄은 굵은 선,
+    // 숫자는 오른쪽 정렬(자리 맞춤), 이번 주(첫 ETD) 수량은 굵게, B-R 부족(음수)은 빨간 칸. 공장·월 색은 그대로.
+    const n = o.etd.length, gl = { style: "thin", color: { rgb: "BFBFBF" } }, bk = { style: "medium", color: { rgb: "000000" } };
+    const cut = new Set([0, 4, 4 + n, 5 + n, 9 + n]), last = 9 + n;   // 굵은 세로선이 왼쪽에 오는 열
+    const shipCell = (c, i, x, top) => {
+      x.s.border = { top: top ? bk : gl, bottom: gl, left: cut.has(i) ? bk : gl, right: i === last ? bk : gl };
+      if (x.t === "n") x.s.alignment = { horizontal: "right", vertical: "center", indent: 1 };
+      else if (x.s.alignment.horizontal === "left") x.s.alignment = { horizontal: "left", vertical: "center", indent: 1 };
+      return x;
+    };
+    const aoa = [hdr.map((h, i) => { const c = cell(h, { bold: true, align: "center", bg: i >= 4 && i < 4 + n ? tint[i - 4] : "F2F2F2" });
+      c.s.border = { top: bk, bottom: bk, left: cut.has(i) ? bk : gl, right: i === last ? bk : gl }; c.s.alignment.wrapText = true; return c; })];
+    let pf = "";
+    for (const r of o.ship) {
+      const top = pf && r.fac !== pf; pf = r.fac;
+      const brC = num(r.br, { bold: true }); if (r.br < 0) { brC.s.fill = { patternType: "solid", fgColor: { rgb: "FFC7CE" } }; brC.s.font = font({ bold: true, color: { rgb: "C00000" } }); }
+      const row = [cell(r.fac, { align: "center", bg: FAC[r.fac], bold: true }), cell(r.cd), cell(r.maker), cell(r.nm), ...r.q.map((v, k) => num(v, { bg: tint[k], bold: k === 0 })), num(r.sum, { bold: true }), num(r.bal), num(r.sto), num(r.b1), brC, cell(r.vendor)];
+      aoa.push(row.map((x, i) => shipCell(r, i, x, top)));
+    }
+    aoa[aoa.length - 1].forEach((x) => { x.s.border = { ...x.s.border, bottom: bk }; });
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = [5, 14, 12, 34, ...o.etd.map(() => 11), 11, 11, 11, 11, 11, 24].map((w) => ({ wch: w }));
-    ws["!rows"] = [{ hpt: 26 }]; ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: hdr.length - 1 } }) };
+    ws["!cols"] = [5, 13, 12, 34, ...o.etd.map(() => 11), 11, 11, 9, 11, 11, 22].map((w) => ({ wch: w }));
+    ws["!rows"] = [{ hpt: 30 }, ...o.ship.map(() => ({ hpt: 17 }))];
+    ws["!margins"] = { left: 0.3, right: 0.3, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.25 };
+    ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: hdr.length - 1 } }) };
     XLSX.utils.book_append_sheet(wb, ws, "선박");
+    wb.Workbook = { Names: [{ Name: "_xlnm.Print_Titles", Sheet: 0, Ref: "'선박'!$1:$1" }] };   // 인쇄할 때 쪽마다 머리줄
   }
   if (o.air.length) {
     const hdr = ["FAC", "Item cd", "Maker", "Part Name", "Purchase request", `선박 ${(o.etd[0] || "첫 ETD").replace(/^ETD\s*/i, "")}`, "BALANCE", "STOCK", "BALANCE 1", "B-R", "Short Del.", "NEED ETD", "REMARK", "거래처명(매칭)"];
@@ -385,7 +406,19 @@ function listWorkbook(o) {
   for (const b of BUILD.inputs.filter((x) => x.kind === "bal" && x.slot)) if (!wb.SheetNames.includes(b.slot)) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(b.rows.map((r) => (r || []).slice(0, 12))), b.slot);
   return wb;
 }
-const listBytes = () => new Uint8Array(XLSX.write(listWorkbook(BUILD.out), { type: "array", bookType: "xlsx" }));
+async function listBytes() {
+  let bytes = new Uint8Array(XLSX.write(listWorkbook(BUILD.out), { type: "array", bookType: "xlsx" }));
+  if (!BUILD.out.ship.length || typeof JSZip === "undefined") return bytes;
+  try {   // 선박 시트: 머리줄·품목 4칸 고정, 가로 인쇄(너비 1쪽), 쪽 번호 — SheetJS 가 쓰지 않아 직접 넣는다
+    const z = await JSZip.loadAsync(bytes), f = "xl/worksheets/sheet1.xml";
+    let x = await z.file(f).async("string");
+    x = x.replace(/<sheetView workbookViewId="0"\s*\/>/, '<sheetView workbookViewId="0" zoomScale="90"><pane xSplit="4" ySplit="1" topLeftCell="E2" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="E2" sqref="E2"/></sheetView>')
+      .replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
+      .replace(/(<pageMargins[^>]*\/>)/, '$1<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;9&amp;P / &amp;N</oddFooter></headerFooter>');
+    z.file(f, x); bytes = await z.generateAsync({ type: "uint8array" });
+  } catch (e) { console.error(e); }
+  return bytes;
+}
 function listFileName() { const d = BUILD.out.etd[0] ? BUILD.out.etd[0].replace(/^ETD\s*/i, "").replace(/\s+/g, "-") : fmtDate(new Date()); return `선박 및 에어리스트_ETD ${d}.xlsx`; }
 
 // ---------------------------------------------------------------- 화면
@@ -428,10 +461,10 @@ function bindBuild() {
     if (t.dataset.b == null) return; BUILD.inputs[+t.dataset.b].slot = t.value; BUILD.out = null; renderBuild(); });
   $("btnBuildClear").onclick = () => { BUILD.inputs = []; BUILD.out = null; $("bdFiles").value = ""; $("bdName").textContent = "아직 없음"; $("dropBuild").classList.remove("has"); renderBuild(); };
   $("btnBuild").onclick = () => { try { buildLists(); } catch (e) { console.error(e); toast(String(e.message || e)); BUILD.out = null; } renderBuild(); };
-  $("btnBuildDl").onclick = () => download(new Blob([listBytes()]), listFileName());
-  $("btnBuildUse").onclick = () => {   // 만든 리스트를 메일 작성기 화면으로 넘긴다 (이 PC의 브라우저 안에서만 전달)
+  $("btnBuildDl").onclick = async () => download(new Blob([await listBytes()]), listFileName());
+  $("btnBuildUse").onclick = async () => {   // 만든 리스트를 메일 작성기 화면으로 넘긴다 (이 PC의 브라우저 안에서만 전달)
     try {
-      let s = ""; const bytes = listBytes(); for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      let s = ""; const bytes = await listBytes(); for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
       localStorage.setItem(HANDOFF_KEY, JSON.stringify({ name: listFileName(), b64: btoa(s) }));
       location.href = "index.html" + location.search;
     } catch (e) { console.error(e); toast("바로 넘기지 못했습니다. '리스트 엑셀 받기'로 받은 뒤 메일 작성기에 넣어 주세요."); }
