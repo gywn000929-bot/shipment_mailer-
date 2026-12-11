@@ -280,7 +280,7 @@ function reportData() {
 }
 const stamp = () => { const d = new Date(); return `${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`; };
 const ST_LAB = { sea: "선박으로만 출고", inOnly: "입고됨·출고 안 됨", in: "입고됨 → 에어 출고", noIn: "입고 안 됨" };
-const ST_CLR = { sea: ["DC2626", "FEF2F2"], inOnly: ["D97706", "FFFBEB"], in: ["2563EB", "EFF6FF"], noIn: ["6B7280", "F9FAFB"] };   // [상태 칸 배경, 줄 배경]
+const ST_CLR = { sea: ["B91C1C", "FDECEC"], inOnly: ["B45309", "FEF6E7"], in: ["1D4ED8", "EAF1FE"], noIn: ["4B5563", "F3F4F6"] };   // [상태 글자색, 상태 칸 연한 배경] — 줄 배경은 흰색
 function reportCols(D) {
   const cols = [["No", 5], ["상태", 17], ["ITEM CD", 15], ["품명", 30], ["에어", 26]];
   if (D.hasIn) cols.push(["입고 내역 (입고일자 수량 / 수주번호)", 32]);
@@ -314,8 +314,8 @@ function downloadXlsx() {
     RR.forEach((r, i) => {
       const [sc, bg] = ST_CLR[r.st] || ["6B7280", "FFFFFF"];
       add(colVals(D, r, i), (c) => ({ border: bd,
-        font: F(c === 1 ? { bold: true, color: { rgb: "FFFFFF" } } : c === 2 ? { bold: true, sz: 11 } : c === cols.length - 1 && D.hasOut && r.st === "sea" ? { bold: true, color: { rgb: "B91C1C" } } : {}),
-        fill: { fgColor: { rgb: c === 1 ? sc : bg } }, alignment: { vertical: "center", wrapText: true, horizontal: c <= 1 ? "center" : "left" } }), false, 36);
+        font: F(c === 1 ? { bold: true, color: { rgb: sc } } : c === 2 ? { bold: true, sz: 11 } : c === cols.length - 1 && D.hasOut && r.st === "sea" ? { bold: true, color: { rgb: "B91C1C" } } : {}),
+        fill: { fgColor: { rgb: c === 1 ? bg : "FFFFFF" } }, alignment: { vertical: "center", wrapText: true, horizontal: c <= 1 ? "center" : "left" } }), false, 36);
     });
   }
   D.groups.forEach((g) => add([`· ${ST_LAB[g.st]} → ${g.todo}`], () => ({ font: F({ bold: true, color: { rgb: (ST_CLR[g.st] || ["374151"])[0] } }) }), true));
@@ -340,8 +340,8 @@ function downloadDoc() {
   const RR = reportRows(D);
   const groups = !RR.length ? "" : `<table class="t"><tr>${cols.map((c, i) => `<th${i === 0 ? ' width=28' : i === 1 ? ' width=96' : i === 2 ? ' width=96' : ""}>${esc(c[0])}</th>`).join("")}</tr>` +
     RR.map((r, i) => { const [sc, bg] = ST_CLR[r.st] || ["6B7280", "FFFFFF"], v = colVals(D, r, i);
-      return `<tr style="background:#${bg}">` + v.map((x, c) => c === 0 ? `<td class=c>${x}</td>`
-        : c === 1 ? `<td class=st style="background:#${sc}">${esc(x)}</td>`
+      return `<tr>` + v.map((x, c) => c === 0 ? `<td class=c>${x}</td>`
+        : c === 1 ? `<td class=st style="background:#${bg};color:#${sc}">${esc(x)}</td>`
         : c === 2 ? `<td class=cd><b>${sub(x).replace("<br>", "</b><br>").replace(/^/, "")}</b></td>`
         : c === 4 ? `<td>${sub(x)}</td>`
         : `<td${c === v.length - 1 && D.hasOut && r.st === "sea" ? ' class=red' : ""}>${br(x)}</td>`).join("") + "</tr>"; }).join("") + "</table>";
@@ -355,7 +355,7 @@ table.m td{padding:1pt 10pt 1pt 0;font-size:10pt}table.m td.k{color:#6B7280;font
 table.s{border-collapse:collapse}table.s td{border:1px solid #C9CED6;padding:3pt 10pt;font-size:10pt}table.s td.n{text-align:center;font-weight:bold;width:50pt}table.s tr.h td{background:#F3F4F6;font-weight:bold}
 .gh{font-weight:bold;padding:4pt 8pt;margin:10pt 0 0}.gh.red{background:#FEE2E2;color:#B91C1C}.gh.blue{background:#DBEAFE;color:#1E40AF}
 table.t{border-collapse:collapse;width:100%;border:1.5pt solid #111827}table.t th,table.t td{border:1px solid #6B7280;padding:6pt 6pt;font-size:10pt;vertical-align:middle}
-table.t th{background:#1F2937;color:#fff;font-weight:bold;padding:7pt 6pt}td.c{text-align:center}td.st{color:#fff;font-weight:bold;text-align:center;white-space:nowrap}td.cd{white-space:nowrap;font-size:10.5pt}td.red{color:#B91C1C;font-weight:bold}.g{color:#6B7280;font-size:8.5pt}ul{margin:4pt 0;padding-left:16pt}li{margin:2pt 0}</style></head>
+table.t th{background:#1F2937;color:#fff;font-weight:bold;padding:7pt 6pt}td.c{text-align:center}td.st{font-weight:bold;text-align:center;white-space:nowrap}td.cd{white-space:nowrap;font-size:10.5pt}td.red{color:#B91C1C;font-weight:bold}.g{color:#6B7280;font-size:8.5pt}ul{margin:4pt 0;padding-left:16pt}li{margin:2pt 0}</style></head>
 <body><div class="Section1"><h1>${esc(D.title)}</h1>
 <table class="m">${D.info.map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
 <p class="hl">${esc(D.headline)}</p>
