@@ -1,7 +1,7 @@
 /* 남효주 전용 화면(ket·pallet·match·tools·mine·my·yeonho·check)의 공통 모양.
    업무매뉴얼과 같은 규칙: 흰 바탕, 선박리스트 헤더색(#2E5C8A) 띠, 검정 글자, 줄 친 표, 로컬 폰트(Aptos·맑은 고딕).
    각 화면의 <style> 뒤에 불러와서 색과 테두리만 덮어쓴다. 배치·기능은 그대로 둔다.
-   계장님 화면(index.html, gj/, list·inbound·chulgo·kim)에는 불러오지 않는다. */
+   인쇄용(kim-print·my-print)과 v1206 고정 사본에는 불러오지 않는다. gj/는 gj.css에 같은 규칙을 둔다. */
 :root{
   --navy:#1F4470;--navy2:#2E5C8A;--navy3:#2E5C8A;--pri:#2E5C8A;--pri2:#1F4470;
   --bg:#fff;--card:#fff;--line:#c3d0de;--txt:#000;--mut:#2b2f36;--chip:#EAF1F8;
@@ -78,3 +78,17 @@ ol.steps>li{border-radius:0;background:#fff}ol.steps>li::before{border-radius:0;
 .big.sub a{background:#EAF1F8;color:#1F4470;border:1px solid #c3d0de}.big.sub a:hover{background:#dbe7f3}
 
 .toast{border-radius:4px;background:#1F4470}
+
+/* 메일 작성기 첫 화면(index.html): 메일 종류 고르기 카드 */
+.modeBar{border-radius:0;border:0;border-top:2px solid #2E5C8A;background:#fff}
+.modeBtn,.modeGo{border-radius:0;background:#fff;border:2px solid #c3d0de;color:#000}
+.modeBtn small,.modeGo small{color:#2b2f36}
+.modeBtn:hover,.modeGo:hover{border-color:#2E5C8A;background:#EAF1F8}
+.modeBtn.on{border-color:#2E5C8A;background:#EAF1F8;box-shadow:inset 0 0 0 1px #2E5C8A}.modeBtn.on b{color:#1F4470}
+.menuBox{border-radius:0}
+details summary{color:#1F4470}
+body>header summary.btn{display:inline-block;background:#fff;color:#1F4470;border:1px solid #fff;border-radius:4px;font-weight:700;padding:6px 10px}
+body>header .menuBox{color:#000}
+body>header .menuBox a,body>header .menuBox a.btn,body>header .menuBox button{background:#fff;color:#1F4470;border:1px solid #9fb2c7}
+body>header .menuBox a:hover,body>header .menuBox button:hover{background:#EAF1F8;border-color:#2E5C8A}
+body>header .menuBox label,body>header .menuBox small,body>header .menuBox select{color:#000}

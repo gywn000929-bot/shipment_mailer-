@@ -1,5 +1,4 @@
 /* 계장님 전용 화면(gj/) 공통 모양 */
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css");
 :root{--bg:#f3f5f9;--card:#fff;--line:#e2e6ee;--txt:#1c2434;--mut:#667085;--navy:#1e3a5f;--navy2:#2c5282;--sky:#e8f0fb;--ok:#15803d;--okbg:#e7f6ec;--warn:#b45309;--warnbg:#fff4e0;--err:#c62828;--errbg:#fdecec}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--txt);font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;font-size:15px;line-height:1.65;letter-spacing:-0.01em}
@@ -45,3 +44,23 @@ ul.chk li input{margin-top:5px;width:18px;height:18px;flex:none}ul.chk li.done s
 mark{background:#fef08a;border-radius:3px;padding:0 2px}
 footer.gf{max-width:1080px;margin:0 auto 40px;padding:0 16px;color:var(--mut);font-size:12.5px}
 @media print{nav.gn,.noprint,button,.btn{display:none!important}body{background:#fff}.card{border:0;padding:0}main{margin:0}.top{background:#fff;color:#000;border-bottom:2px solid #000}.top a.home{display:none}}
+
+/* 2026-12 업무매뉴얼과 같은 모양: 흰 바탕, 네이비 띠, 각진 모서리, 진한 글자, 로컬 폰트(Aptos·맑은 고딕) */
+:root{--bg:#fff;--line:#c3d0de;--txt:#000;--mut:#2b2f36;--navy:#2E5C8A;--navy2:#2E5C8A;--sky:#EAF1F8}
+body{font-family:Aptos,"맑은 고딕","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;letter-spacing:0;color:#000;background:#fff}
+a{color:#1F4470}
+.top{background:#2E5C8A}.top .sub{opacity:1}
+.top a.home{background:#fff;color:#1F4470;border-radius:4px;font-weight:700}
+nav.gn{border-bottom:2px solid #2E5C8A}
+nav.gn a{border-radius:4px;border-color:#c3d0de;color:#000}
+nav.gn a.on,nav.gn a:hover{background:#2E5C8A;border-color:#2E5C8A;color:#fff}
+.card{border-radius:0;border:0;border-top:2px solid #2E5C8A;padding-left:4px;padding-right:4px}
+.tile{border-radius:0}.tile:hover{box-shadow:none;background:#EAF1F8}
+.pill{border-radius:2px}.box{border-radius:0}
+button,.btn{border-radius:4px;background:#fff;border:1px solid #9fb2c7;color:#000}
+button:hover,.btn:hover{background:#EAF1F8;border-color:#2E5C8A}
+input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{border-radius:4px;border-color:#9fb2c7}
+.toast{border-radius:4px;background:#1F4470}
+:focus-visible{outline:3px solid #2E5C8A;outline-offset:2px}
+button.pri,.btn.pri{background:#2E5C8A;color:#fff;border-color:#2E5C8A}button.pri:hover,.btn.pri:hover{background:#1F4470}
+button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
