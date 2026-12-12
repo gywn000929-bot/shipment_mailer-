@@ -2,9 +2,12 @@
    1. USD 출고단가 계산: 한국단가 ÷ 환율 × (1 + 마진). 소수점 5자리(6자리에서 반올림). 버림 값도 같이 보여 준다
       (정산은 반올림·버림 중 본사가 약간 손해 보는 쪽 = 낮은 값을 고른다는 부장님 기준).
    2. 대아산업 픽업 요청 메일: 주문서 번호 + 품명·수량·픽업일 → 제목·본문 (수기 발주 금지, 주문서로만)
+   1-1. 반올림 칸 클릭 복사, 달별 적용 환율 기억, 부장님께 "○○ 단가 전산 입력의 건" 보고 메일(표 포함)
    3. 미결 트래커: 아직 안 끝난 건을 적어 두는 표. 이 PC에 저장, 엑셀로 받기/불러오기(계장님과 파일로 주고받기) */
 "use strict";
-const TL_LS = { rate: "tools_rate_v1", track: "tools_track_v1", pick: "tools_pick_v1" };
+const TL_LS = { rate: "tools_rate_v1", track: "tools_track_v1", pick: "tools_pick_v1", months: "tools_rate_month_v1", title: "tools_title_v1" };
+const TL_MONTH_SEED = { "2026-09": "1370", "2026-10": "1350", "2026-11": "1330" };   // 지난 적용 환율
+const tlCopied = new Set();   // 반올림 칸을 눌러 복사한 줄 (이 화면을 연 동안만)
 const WHO = new URLSearchParams(location.search).get("who") === "kim" ? "kim" : "nam";
 const ME = WHO === "kim" ? { intro: "대아홀딩스 김민지 계장입니다.", cc: "ejkim@kdaea.com, hjnam@kdaea.com" } : { intro: "대아홀딩스 남효주입니다.", cc: "ejkim@kdaea.com, minji3907@kdaea.com" };
 
@@ -24,8 +27,31 @@ function usdRows() {
 function renderUsd() {
   const dp = toNum($("tlDp").value), rows = usdRows(), fx = (n) => n.toFixed(dp);
   store.set(TL_LS.rate, { rate: $("tlRate").value, margin: $("tlMargin").value, dp: $("tlDp").value });
-  $("tlUsd").innerHTML = rows.length ? `<table><tr><th>품목</th><th>한국단가(원)</th><th>계산값</th><th>반올림</th><th>버림</th><th>정산에 쓸 값(낮은 쪽)</th></tr>`
-    + rows.map((r) => `<tr><td>${esc(r.nm)}</td><td>${r.krw.toLocaleString()}</td><td class="hint">${r.raw.toFixed(dp + 3)}</td><td><b>${fx(r.rnd)}</b></td><td>${fx(r.cut)}</td><td>${fx(r.pick)}${r.pick !== r.rnd ? ' <span class="tag">버림</span>' : ""}</td></tr>`).join("") + `</table>` : `<div class="hint">한 줄에 하나씩 "품목명 [탭] 한국단가" 또는 단가만 적으세요. 엑셀에서 두 칸을 복사해 붙여넣어도 됩니다.</div>`;
+  $("tlUsd").innerHTML = rows.length ? `<table><tr><th>품목</th><th>한국단가(원)</th><th>계산값</th><th>반올림 (눌러서 복사)</th><th>버림</th><th>정산에 쓸 값(낮은 쪽)</th></tr>`
+    + rows.map((r, i) => `<tr><td>${esc(r.nm)}</td><td>${r.krw.toLocaleString()}</td><td class="hint">${r.raw.toFixed(dp + 3)}</td><td data-cp="${fx(r.rnd)}" data-row="${i}" style="cursor:pointer;${tlCopied.has(i + "|" + fx(r.rnd)) ? "background:#EAF1F8;text-decoration:line-through;" : ""}" title="눌러서 복사"><b>${fx(r.rnd)}</b></td><td>${fx(r.cut)}</td><td>${fx(r.pick)}${r.pick !== r.rnd ? ' <span class="tag">버림</span>' : ""}</td></tr>`).join("") + `</table>` : `<div class="hint">한 줄에 하나씩 "품목명 [탭] 한국단가" 또는 단가만 적으세요. 엑셀에서 두 칸을 복사해 붙여넣어도 됩니다.</div>`;
+  renderMonths(); renderTlMail();
+}
+function renderMonths() {   // 달별 적용 환율: 누르면 환율 칸에 들어간다
+  const m = { ...TL_MONTH_SEED, ...store.get(TL_LS.months, {}) };
+  const keys = Object.keys(m).sort().slice(-6);
+  $("tlMonths").innerHTML = `<label>달별 환율</label>` + keys.map((k) => `<button type="button" class="sm${clean($("tlRate").value) === m[k] ? " on" : ""}" data-rate="${esc(m[k])}">${+k.slice(5)}월 ${toNum(m[k]).toLocaleString()}</button>`).join("")
+    + `<button type="button" class="sm" id="btnRateKeep">지금 환율을 이번 달로 기억</button>`;
+}
+function tlMailParts() {
+  const dp = toNum($("tlDp").value), rows = usdRows().filter((r) => r.krw), title = clean($("tlTitle").value) || "〔건명〕";
+  const rate = toNum($("tlRate").value), mg = $("tlMargin").value;
+  const subject = `${title} 단가 전산 입력의 건`;
+  const td = (c, th, right) => `<${th ? "th" : "td"} style="border:1px solid #808080;padding:3px 8px;${th ? "background:#2E5C8A;color:#fff;" : ""}${right ? "text-align:right;" : ""}">${esc(c)}</${th ? "th" : "td"}>`;
+  const table = `<table style="border-collapse:collapse;font-family:'맑은 고딕',Calibri,sans-serif;font-size:10pt"><tr>${td("품목", 1)}${td("한국단가(원)", 1)}${td("USD 단가", 1)}</tr>`
+    + rows.map((r) => `<tr>${td(r.nm)}${td(r.krw.toLocaleString(), 0, 1)}${td(r.rnd.toFixed(dp), 0, 1)}</tr>`).join("") + "</table>";
+  const head = `부장님 수고 많으십니다.\n하기 ${title} USD 단가 전산 입력 완료했습니다.\n적용 환율 ${rate.toLocaleString()}원 · 마진 ${mg}% (한국단가 ÷ 환율 × (1 + 마진))`;
+  const plain = `${head}\n\n${rows.map((r) => `${r.nm}\t${r.krw.toLocaleString()}\t${r.rnd.toFixed(dp)}`).join("\n")}\n\n감사합니다.`;
+  const html = `<div style="font-family:'맑은 고딕',Calibri,sans-serif;font-size:10pt">${esc(head).replace(/\n/g, "<br>")}<br><br>${table}<br>감사합니다.</div>`;
+  return { subject, html, plain, n: rows.length };
+}
+function renderTlMail() {
+  const m = tlMailParts(); store.set(TL_LS.title, $("tlTitle").value);
+  $("tlMail").innerHTML = m.n ? `<b>제목: ${esc(m.subject)}</b><br><br>${m.html}` : `<span class="hint">위에 단가를 넣으면 보고 메일이 만들어집니다.</span>`;
 }
 
 // ---------------------------------------------------------------- 2. 대아산업 픽업
@@ -101,5 +127,14 @@ function initTools() {
   $("btnTrAdd").onclick = () => { TR.rows.unshift({ st: "대기", vendor: "", item: "", what: "", due: "", next: "" }); saveTr(); renderTrack(); };
   $("btnTrDl").onclick = () => download(new Blob([XLSX.write(trWorkbook(), { type: "array", bookType: "xlsx" })]), `미결 트래커_${fmtDate(new Date()).replace(/-/g, "")}.xlsx`);
   $("trImp").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) trImport(f); e.target.value = ""; });
+  $("tlTitle").value = store.get(TL_LS.title, "") || ""; $("tlTitle").addEventListener("input", renderTlMail);
+  $("tlUsd").addEventListener("click", async (e) => { const c = e.target.closest("td[data-cp]"); if (!c) return; try { await navigator.clipboard.writeText(c.dataset.cp); tlCopied.add(c.dataset.row + "|" + c.dataset.cp); renderUsd(); toast(`${c.dataset.cp} 복사`); } catch { toast("복사하지 못했습니다"); } });
+  $("tlMonths").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.id === "btnRateKeep") { const d = new Date(), k = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; store.set(TL_LS.months, { ...store.get(TL_LS.months, {}), [k]: clean($("tlRate").value) }); toast(`${d.getMonth() + 1}월 환율로 기억했습니다`); renderMonths(); return; }
+    $("tlRate").value = b.dataset.rate; renderUsd();
+  });
+  $("btnTlMail").onclick = async () => { const m = tlMailParts(); if (!m.n) return toast("단가를 먼저 넣으세요"); try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([m.html], { type: "text/html" }), "text/plain": new Blob([m.plain], { type: "text/plain" }) })]); toast("보고 메일 본문을 복사했습니다"); } catch { toast("복사가 막혀 있습니다. 미리보기를 직접 골라 복사하세요"); } };
+  $("btnTlSubj").onclick = async () => { try { await navigator.clipboard.writeText(tlMailParts().subject); toast("제목을 복사했습니다"); } catch { toast("복사하지 못했습니다"); } };
   renderUsd(); renderPick(); renderTrack();
 }

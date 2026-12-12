@@ -1,0 +1,30 @@
+# PR을 올리거나 main에 반영될 때마다 모든 화면을 띄워 깨진 곳이 없는지 점검한다.
+# (.claude/skills/shipment-mailer-work/scripts/smoke.js 와 같은 점검. 실패하면 PR에 빨간 X가 뜬다)
+name: 화면 점검
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Playwright 설치
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: 모든 화면 점검
+        env:
+          LC_ALL: C.UTF-8
+        run: node .claude/skills/shipment-mailer-work/scripts/smoke.js

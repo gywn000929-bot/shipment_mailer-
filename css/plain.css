@@ -98,3 +98,8 @@ body>header .menuBox label,body>header .menuBox small,body>header .menuBox selec
   body>header .menuBox{position:absolute;left:8px;right:8px;top:auto;min-width:0;max-height:70vh;overflow-y:auto;margin-top:6px}
   body>header{position:relative}
 }
+
+/* 바뀐 점 알림 띠 (index.html) */
+.notice{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#EAF1F8;border-bottom:2px solid #2E5C8A;padding:10px 24px;color:#000;font-size:15px}
+.notice[hidden]{display:none}
+.notice button{background:#2E5C8A;color:#fff;border-color:#2E5C8A;font-weight:700;min-height:36px}

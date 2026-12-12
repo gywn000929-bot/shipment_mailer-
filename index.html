@@ -133,7 +133,7 @@ html:not(.me) .menuBox [data-me]{display:none}
 </style>
 <script>/* 내 링크(me.html · ?me=1)에서만 ☰ 더보기 전체 메뉴. 기본 링크는 주간 리스트·입고 파일·발주 점검만 */
 (function(){var q=new URLSearchParams(location.search).get("me"),k="mailmaker_me",on;try{if(q==="1")localStorage.setItem(k,"1");if(q==="0")localStorage.removeItem(k);on=localStorage.getItem(k)==="1"}catch(e){on=q==="1"}if(on)document.documentElement.classList.add("me")})();</script>
-<link rel="stylesheet" href="css/plain.css?v=4">
+<link rel="stylesheet" href="css/plain.css?v=5">
 </head><body>
 <header><h1 id="appTitle">📮 대아홀딩스 메일 작성기</h1><span class="badge" id="whoBadge">설정 불러오는 중…</span><span class="sp"></span>
 <a class="btn sm soloOnly" id="lnkMain" href="index.html">📮 메일 작성기로</a><button id="btnMailText" class="sm" title="메일 제목·본문·서명을 Outlook 새 메일 창처럼 고칩니다">✉ 메일 문구 고치기</button><button id="btnEdit" class="sm" title="업체 메일 주소를 고칩니다">🏢 업체 주소</button>
@@ -151,11 +151,18 @@ html:not(.me) .menuBox [data-me]{display:none}
  <a data-me class="btn sm" href="pallet.html">🧱 파렛트 수량 취합</a>
  <a data-me class="btn sm" href="match.html">🔎 업체 미납 대사</a>
  <a data-me class="btn sm" href="tools.html">🧰 작은 도구</a>
+ <a data-me class="btn sm" href="mailbox.html">✉ 메일 문구 보관함</a>
+ <a data-me class="btn sm" href="invoice.html">🧾 인보이스 수량 대조</a>
+ <a data-me class="btn sm" href="monthly.html">📈 차월 선박 요청 현황</a>
  <a data-me class="btn sm" href="gyejang.html">📨 계장님께 메일 (따로 열기)</a>
  <div class="menuCfg"><label class="hint">설정 파일</label>
   <select id="config"><option value="config.xlsx">config.xlsx (남효주)</option><option value="config_kim.xlsx">config_kim.xlsx (김민지 계장)</option><option value="__file__">내 PC의 설정 파일 올리기…</option></select>
   <input type="file" id="configFile" accept=".xlsx" style="display:none"><span class="hint" id="cfgInfo">설정 불러오는 중…</span></div>
 </div></details></header>
+<div class="notice" id="notice" hidden><span><b>12/12 화면 색과 모양이 바뀌었습니다.</b> 메뉴 위치, 기능, 메일 내용은 그대로예요.</span><button type="button" id="btnNotice">알겠어요</button></div>
+<script>/* 바뀐 점 알림 띠: 한 번 닫으면 이 PC에서는 다시 안 보임. 새 알림을 띄우려면 NOTICE_ID와 문구를 바꾼다 */
+(function () { var NOTICE_ID = "notice_20261212", n = document.getElementById("notice"); var seen = false; try { seen = localStorage.getItem(NOTICE_ID) === "1"; } catch (e) {}
+  if (!seen) n.hidden = false; document.getElementById("btnNotice").onclick = function () { n.hidden = true; try { localStorage.setItem(NOTICE_ID, "1"); } catch (e) {} }; })();</script>
 <main>
 <div class="full" id="pendingBar" style="display:none"><span id="pendingText"></span>
  <button class="pri sm" id="btnDlCfg">설정 파일 받아서 올리기</button><button class="sm" id="btnDiscard">이 PC 변경 버리기</button></div>

@@ -1,0 +1,33 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>차월 선박 요청 현황</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="css/base.css?v=3">
+<script src="js/core.js?v=15" defer></script>
+<script src="js/shiplog.js?v=1" defer></script>
+<script src="js/monthly.js?v=1" defer></script>
+<style>
+#mrTable td,#mrTable th{text-align:center;white-space:nowrap}#mrTable td.l{text-align:left;white-space:normal}
+#mrTable tr.tot td{background:#BDD7EE;font-weight:700}
+#mrMail{border:1px solid #c3d0de;padding:14px 16px;background:#fff;line-height:1.6;margin-top:10px}
+#mrMail table{border-collapse:collapse}#mrMail th,#mrMail td{border:1px solid #808080;padding:3px 8px;font-size:13px}
+</style>
+<link rel="stylesheet" href="css/plain.css?v=5">
+</head><body>
+<header><h1>📈 차월 선박 요청 현황</h1><span class="hint">주간 리스트를 만들 때마다 자동으로 쌓인 기록으로 월말 보고 표를 만듭니다</span><span class="sp"></span>
+<a class="btn" data-nav href="list.html">📋 주간 리스트 만들기</a><a class="btn" data-nav href="mine.html">🧰 내 도구 모음</a></header>
+<main>
+<section class="card full"><h2>보고할 달 <span class="status" id="mrInfo"></span></h2>
+ <div class="row"><label>차월</label><input type="month" id="mrMonth"><label>기준일</label><input type="date" id="mrDay"></div>
+ <div class="hint">기록은 이 PC(브라우저)에 있습니다. "주간 리스트 만들기"에서 리스트를 만들 때마다 공장별 ETD 요청수량과 품목 수가 그날 기준으로 하나씩 쌓입니다.</div>
+</section>
+<section class="card full"><h2>보고 표</h2>
+ <div class="gwrap"><table class="grid" id="mrTable"></table></div>
+ <div class="btns"><button class="pri" id="btnMrCopy">📋 메일 본문 복사 (표 포함)</button><button id="btnMrXlsx" class="ok">📥 엑셀로 받기</button></div>
+ <div class="hint">월별 수량은 그 달 ETD의 요청수량(가장 늦게 기록된 리스트 기준)입니다. 실제 출고 수량과 다를 수 있으니 보내기 전에 확인하세요.</div>
+ <div id="mrMail"></div>
+</section>
+<section class="card full"><details><summary>쌓인 기록 보기 · 지우기</summary><div id="mrLog"></div>
+ <div class="btns"><button id="btnMrDel">기록 모두 지우기</button></div></details></section>
+</main><div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" defer></script>
+<script>window.addEventListener("DOMContentLoaded", () => { document.querySelectorAll("a[data-nav]").forEach((a) => { a.href += location.search; }); initMonthly(); });</script>
+</body></html>
