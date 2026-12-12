@@ -1,0 +1,80 @@
+/* 남효주 전용 화면(ket·pallet·match·tools·mine·my·yeonho·check)의 공통 모양.
+   업무매뉴얼과 같은 규칙: 흰 바탕, 선박리스트 헤더색(#2E5C8A) 띠, 검정 글자, 줄 친 표, 로컬 폰트(Aptos·맑은 고딕).
+   각 화면의 <style> 뒤에 불러와서 색과 테두리만 덮어쓴다. 배치·기능은 그대로 둔다.
+   계장님 화면(index.html, gj/, list·inbound·chulgo·kim)에는 불러오지 않는다. */
+:root{
+  --navy:#1F4470;--navy2:#2E5C8A;--navy3:#2E5C8A;--pri:#2E5C8A;--pri2:#1F4470;
+  --bg:#fff;--card:#fff;--line:#c3d0de;--txt:#000;--mut:#2b2f36;--chip:#EAF1F8;
+  --pale:#EAF1F8;
+  --font:Aptos,"맑은 고딕","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+}
+html body{font-family:var(--font);background:#fff;color:#000;letter-spacing:0;-webkit-font-smoothing:auto}
+
+/* 머리 띠: 그라데이션 대신 단색 네이비 */
+body>header{background:#2E5C8A;color:#fff;border-bottom:0;padding-top:18px;padding-bottom:18px}
+body>header h1{color:#fff;font-weight:700;letter-spacing:-.01em}
+body>header p,body>header .status,body>header small{color:#fff;opacity:1}
+body>header a{color:#fff}
+body>header a.btn,body>header button{background:#fff;color:#1F4470;border:1px solid #fff;border-radius:4px;font-weight:700}
+body>header a.btn:hover,body>header button:hover{background:#EAF1F8}
+
+/* 카드·구역: 둥근 상자 대신 위쪽 굵은 줄 */
+.card,main>section,main section.card{background:#fff;border:0;border-top:2px solid #2E5C8A;border-radius:0;box-shadow:none;padding-left:4px;padding-right:4px}
+.card h2,main>section>h2,h2{color:#000}
+.step,h2 .n{background:#2E5C8A;border-radius:0}
+
+/* 글자: 흐린 회색 대신 진한 색 */
+.hint,.muted,.mut,.lead,.status,.meta,.subj,.legend,.drop .d,.vc dt,.a,.flow div{color:#2b2f36}
+.row label,.drop small{color:#2b2f36}
+
+/* 버튼: 각진 모서리, 주 버튼은 네이비 */
+button,a.btn,label.btn,.btn{border-radius:4px}
+button{background:#fff;color:#000;border:1px solid #9fb2c7}
+button:hover{border-color:#2E5C8A;background:#EAF1F8}
+button.pri,.btn.pri,a.go,.chip.pri{background:#2E5C8A;color:#fff;border-color:#2E5C8A}
+button.pri:hover,a.go:hover{background:#1F4470}
+button.on{background:#EAF1F8;border-color:#2E5C8A;color:#1F4470}
+a.btn,label.btn{background:#fff;color:#1F4470;border:1px solid #9fb2c7;font-weight:700}
+a.btn:hover,label.btn:hover{background:#EAF1F8;border-color:#2E5C8A}
+:focus-visible{outline:3px solid #2E5C8A;outline-offset:2px}
+
+/* 입력칸 */
+select,input[type=text],input[type=date],input[type=number],input[type=search],textarea{border-radius:4px;border-color:#9fb2c7;color:#000}
+
+/* 파일 넣는 칸 */
+.drop{border-radius:0;border-color:#2E5C8A;background:#fff;color:#000}
+.drop:hover,.drop.over{background:#EAF1F8;border-color:#1F4470}
+.drop b,.drop b.t{color:#000}
+
+/* 표: 선박리스트처럼 네이비 머리줄 */
+table th,table.res th,table.grid th{background:#2E5C8A;color:#fff;font-weight:700}
+table.grid th.stick{background:#2E5C8A}
+table td{border-bottom-color:#c3d0de;color:#000}
+.gwrap,.tblwrap{border-radius:0;border-color:#c3d0de}
+
+/* 칩·태그·안내 상자 */
+.tag,.chip,.badge{border-radius:2px}
+.chip{background:#EAF1F8;border-color:#c3d0de;color:#000}
+.box{border-radius:0}
+.tip{background:#EAF1F8;border-left-color:#2E5C8A}
+.steps span{border-radius:0;color:#000}
+
+/* 내 담당 업체(my.html) 옆 메뉴: 어두운 판 대신 흰 바탕 */
+nav{background:#fff!important;border:0;border-top:2px solid #2E5C8A;border-radius:0}
+nav b{color:#000;letter-spacing:0;font-size:13px}
+nav a{color:#000;border-left:3px solid transparent;border-radius:0}
+nav a:hover{background:#EAF1F8;color:#000;border-left-color:#2E5C8A}
+nav .tools{border-top:1px solid #c3d0de}nav .tools a{color:#1F4470}
+
+/* 요일 카드(my.html): 오늘은 주황 대신 진한 네이비 */
+.day{border-radius:0}.day>h3{background:#2E5C8A}.day.today>h3{background:#1F4470;box-shadow:inset 6px 0 0 #00B0F0}
+.day li.done span{color:#4b5563}
+.flow div,.tool,.vc{border-radius:0;background:#fff}
+.tool:hover{background:#EAF1F8;border-color:#2E5C8A}
+ol.steps>li{border-radius:0;background:#fff}ol.steps>li::before{border-radius:0;background:#2E5C8A}
+
+/* 내 도구 모음(mine.html) 큰 버튼 */
+.big a{border-radius:0;background:#2E5C8A}.big a:hover{background:#1F4470}
+.big.sub a{background:#EAF1F8;color:#1F4470;border:1px solid #c3d0de}.big.sub a:hover{background:#dbe7f3}
+
+.toast{border-radius:4px;background:#1F4470}
