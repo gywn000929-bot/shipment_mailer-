@@ -4,8 +4,8 @@
 <script src="js/xlsfix.js?v=1"></script>
 <link rel="stylesheet" href="css/base.css?v=3">
 <script src="js/core.js?v=15" defer></script>
-<script src="js/tools.js?v=2" defer></script>
-<link rel="stylesheet" href="css/plain.css?v=4">
+<script src="js/tools.js?v=3" defer></script>
+<link rel="stylesheet" href="css/plain.css?v=5">
 </head><body>
 <header><h1>🧰 작은 도구</h1><span class="hint">USD 단가 계산 · 대아산업 픽업 메일 · 미결 트래커</span><span class="sp"></span>
 <a class="btn" href="guide.html#tools" target="_blank" rel="noopener">📖 사용 안내</a><a class="btn" data-nav href="index.html">📮 메일 작성기</a></header>
@@ -14,8 +14,14 @@
  <div class="row"><label>환율</label><input type="text" id="tlRate" value="1330" style="width:80px"><label>마진 %</label><input type="text" id="tlMargin" value="6" style="width:60px"><label>소수점</label><input type="text" id="tlDp" value="5" style="width:50px"></div>
  <textarea id="tlPrices" rows="5" placeholder="품목명 [탭] 한국단가 (한 줄에 하나, 엑셀에서 두 칸 복사해 붙여넣기)" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit"></textarea>
  <div class="hint">USD = 한국단가 ÷ 환율 × (1 + 마진). 소수점 5자리까지, 6자리에서 반올림. 정산할 때는 반올림·버림 중 낮은 쪽(본사가 약간 손해 보는 쪽)을 씁니다.</div>
+ <div class="row" id="tlMonths"></div>
  <div id="tlUsd"></div>
  <div class="btns"><button class="sm" id="btnUsdCopy">📋 반올림 값 복사</button></div>
+ <div class="hint">반올림 칸을 누르면 그 값만 복사되고 색이 바뀝니다(ERP에 하나씩 넣을 때).</div>
+ <h3 style="margin:16px 0 4px">부장님 보고 메일</h3>
+ <div class="row"><label>건명</label><input type="text" id="tlTitle" placeholder="예: 태양기전 HARNESS TAPE" style="width:260px"></div>
+ <div id="tlMail" class="box" style="background:#fff;border:1px solid #c3d0de"></div>
+ <div class="btns"><button class="sm pri" id="btnTlMail">📋 보고 메일 본문 복사 (표 포함)</button><button class="sm" id="btnTlSubj">제목 복사</button></div>
 </section>
 <section class="card"><h2><span class="step">2</span> 대아산업 픽업 요청 메일</h2>
  <div class="row"><label>주차</label><input type="text" id="pkWeek" placeholder="예: 12월 1주" style="width:110px"><label>주문서 번호</label><input type="text" id="pkPo" placeholder="예: 47878" style="width:100px"></div>

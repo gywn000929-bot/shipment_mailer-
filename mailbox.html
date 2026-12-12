@@ -1,0 +1,50 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>메일 문구 보관함</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="css/base.css?v=3">
+<script src="js/core.js?v=15" defer></script>
+<script src="js/mailbox.js?v=1" defer></script>
+<style>
+.tpls{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tpls button.on{background:#2E5C8A;color:#fff;border-color:#2E5C8A}
+.fld{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 10px;align-items:center;margin-top:10px}
+.fld input,.fld textarea{width:100%}
+#mbTable{width:100%;min-height:120px;font:inherit;padding:8px}
+#mbPrev{border:1px solid #c3d0de;padding:14px 16px;margin-top:10px;background:#fff;white-space:pre-wrap;line-height:1.6}
+#mbPrev table{border-collapse:collapse;margin:8px 0;width:auto}
+#mbPrev th,#mbPrev td{border:1px solid #808080;padding:3px 8px;font-size:13px;white-space:nowrap}
+#mbPrev th{background:#2E5C8A;color:#fff}
+#mbTpl{width:100%;min-height:200px;font:inherit;padding:8px;line-height:1.6}
+</style>
+<link rel="stylesheet" href="css/plain.css?v=5">
+</head><body>
+<header><h1>✉ 메일 문구 보관함</h1><span class="hint">양식을 고르고 표만 붙여 넣으면 메일 본문이 완성됩니다</span><span class="sp"></span>
+<a class="btn" data-nav href="mine.html">🧰 내 도구 모음</a><a class="btn" data-nav href="index.html">📮 메일 작성기</a></header>
+<main>
+<section class="card full"><h2><span class="step">1</span> 양식 고르기</h2>
+ <div class="tpls" id="mbList"></div>
+ <div class="fld">
+  <label for="mbTo">받는 분</label><input type="text" id="mbTo" placeholder="예: Ms. Nit / 연호엠에스">
+  <label for="mbFac">공장·업체</label><input type="text" id="mbFac" placeholder="예: F2">
+  <label for="mbNote">한 줄 메모</label><input type="text" id="mbNote" placeholder="본문 {메모} 자리에 들어갑니다 (비워도 됨)">
+ </div>
+</section>
+<section class="card full"><h2><span class="step">2</span> 표 붙여넣기</h2>
+ <textarea id="mbTable" placeholder="엑셀에서 머리글 줄부터 표를 복사해 여기에 붙여넣으세요 (Ctrl+V)"></textarea>
+ <div class="hint">본문의 {표} 자리에 들어갑니다. 표가 필요 없는 양식은 비워 두세요.</div>
+</section>
+<section class="card full"><h2><span class="step">3</span> 완성된 메일 <span class="status" id="mbInfo"></span></h2>
+ <div class="fld"><label>제목</label><input type="text" id="mbSubj"></div>
+ <div id="mbPrev"></div>
+ <div class="btns"><button class="pri" id="btnMbCopy">📋 본문 복사 (표 포함)</button><button id="btnMbSubj">제목 복사</button><a class="btn" id="mbMailto" href="#">✉ 새 메일 창 열기 (표 없이)</a></div>
+ <div class="hint">"본문 복사"는 표를 표 모양 그대로 복사합니다. Outlook 새 메일에 붙여넣으세요. 메일은 이 화면에서 보내지 않습니다.</div>
+</section>
+<section class="card full"><details><summary>양식 고치기 · 새 양식 만들기</summary>
+ <div class="fld"><label for="mbName">양식 이름</label><input type="text" id="mbName">
+  <label for="mbSubjT">제목 틀</label><input type="text" id="mbSubjT"></div>
+ <textarea id="mbTpl" style="margin-top:8px"></textarea>
+ <div class="hint">쓸 수 있는 자리: {받는분} {공장} {메모} {표} {인사} {서명} {오늘}. 고친 양식은 이 PC에 저장됩니다.</div>
+ <div class="btns"><button class="pri" id="btnTplSave">이 양식 저장</button><button id="btnTplNew">+ 새 양식</button><button id="btnTplDel">이 양식 지우기</button><button id="btnTplReset">처음 양식으로 되돌리기</button></div>
+</details></section>
+</main><div class="toast" id="toast"></div>
+<script>window.addEventListener("DOMContentLoaded", () => { document.querySelectorAll("a[data-nav]").forEach((a) => { a.href += location.search; }); initMailbox(); });</script>
+</body></html>
