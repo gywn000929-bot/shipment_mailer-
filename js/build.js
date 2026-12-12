@@ -430,12 +430,21 @@ function renderBuild() {
     : x.kind === "sea" && x.noFac ? `<select data-f="${i}"><option value="">(공장을 골라 주세요)</option>${["F1", "F2", "F5"].map((f) => `<option ${f === x.fac ? "selected" : ""}>${f}</option>`).join("")}</select>`
     : x.kind === "sea" ? esc((x.facs || []).join(", ")) : ""}</td></tr>`).join("") : "";
   const has = (k) => I.some((x) => x.kind === k), slots = I.filter((x) => x.kind === "bal" && x.slot).map((x) => x.slot);
-  const chip = (ok, t) => `<span class="chip ${ok ? "on" : ""}">${ok ? "✔" : "·"} ${t}</span>`;
+  const chip = (ok, t) => `<span class="chip ${ok ? "on" : ""}">${ok ? "✔" : "○"} ${t} <span class="st">${ok ? "들어감" : "아직"}</span></span>`;
   const facs = uniq(I.filter((x) => x.kind === "sea").flatMap((x) => x.facs || []));
-  $("bdNeed").innerHTML = ["F1", "F2", "F5"].map((f) => chip(facs.includes(f), `${f} 선박 요청`)).join("") + chip(has("air"), "에어 리포트")
-    + ["F1", "F2", "F5"].map((f) => chip(slots.includes(`${f} Bal`), `${f} Balance`)).join("") + chip(slots.some((s) => s.includes("JST")), "JST Balance") + chip(slots.some((s) => s.endsWith("Sto")), "Stock")
-    + chip(true, has("vendor") ? "거래처 표 (넣은 파일)" : saved === BUILTIN_VTBL ? `거래처 표 (내장 · ${saved.at})` : `거래처 표 (이 PC에 넣은 것 · ${saved.at})`);
+  const need = [...["F1", "F2", "F5"].map((f) => [facs.includes(f), `${f} 선박 요청`]), [has("air"), "에어 리포트"],
+    ...["F1", "F2", "F5"].map((f) => [slots.includes(`${f} Bal`), `${f} Balance`]), [slots.some((s) => s.includes("JST")), "JST Balance"], [slots.some((s) => s.endsWith("Sto")), "Stock"]];
+  const nOn = need.filter((x) => x[0]).length;
+  $("bdNeed").innerHTML = `<div class="needHead"><b>받은 파일 확인</b><span class="cnt">${need.length}개 중 ${nOn}개 들어감</span></div>`
+    + need.map(([ok, t]) => chip(ok, t)).join("")
+    + `<span class="chip on fixed">✔ ${has("vendor") ? "거래처 표 (넣은 파일)" : saved === BUILTIN_VTBL ? `거래처 표 (내장 · ${saved.at})` : `거래처 표 (이 PC에 넣은 것 · ${saved.at})`}</span>`;
   $("btnBuild").disabled = !(has("sea") || has("air"));
+  const why = $("bdWhy");
+  if (why) {   // 버튼 옆 한 줄: 왜 아직 못 누르는지 / 빠진 파일이 있어도 만들 수 있는지
+    why.className = "why" + ($("btnBuild").disabled ? "" : " ready");
+    why.textContent = $("btnBuild").disabled ? "선박 요청 파일이나 에어 리포트를 먼저 넣어 주세요."
+      : BUILD.out ? "" : nOn < need.length ? `'아직'인 파일 ${need.length - nOn}개는 없어도 만들 수 있습니다(그 칸은 비어 나옵니다).` : "모든 파일이 들어왔습니다. '리스트 만들기'를 누르세요.";
+  }
   const o = BUILD.out; $("bdResult").style.display = o ? "" : "none";
   if (o) {
     const byFac = (rows) => ["F1", "F2", "F5"].map((f) => `${f} ${rows.filter((r) => r.fac === f).length}`).join(" · ");
