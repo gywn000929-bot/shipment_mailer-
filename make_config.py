@@ -88,8 +88,9 @@ def build(path, settings_rows, overrides_rows, strip_greeting=False):
     ws.append(HDR)
     for r in VENDORS:
         r = list(r)
-        if strip_greeting:      # 계장님 메일은 '수신: ○○○' 줄·호칭을 쓰지 않음 (기존 메일 기준)
-            r[3] = ""; r[4] = ""
+        r[4] = ""               # 호칭(과장님·선임님 …)은 쓰지 않음: 메일은 "안녕하세요."로 시작
+        if strip_greeting:      # 계장님 메일은 '수신: ○○○' 줄도 쓰지 않음 (기존 메일 기준)
+            r[3] = ""
         ws.append(r)
     ws.append([])
     for n in NOTES:
@@ -142,7 +143,7 @@ NAM = [
  ["내부받는사람", "minji3907@kdaea.com", "📨 계장님께 메일의 받는 사람. 비우면 그 메뉴가 숨겨짐"],
  ["내부참조", "ejkim@kdaea.com", "📨 계장님께 메일의 참조"],
  ["내부제목형식", "{월}월 {주}째주 선박 및 에어리스트의 건", "📨 계장님께 메일 제목(에어 업데이트·REMAIN은 앞에 Re: 가 붙음)"],
- ["서명", "D.E.TECH & DAE-A HOLDINGS CO.,LTD\nTEL 055-296-1677~8 / FAX 055-296-1679\nhjnam@kdaea.com", "Outlook 기본 서명이 없을 때만 사용"],
+ ["서명", "--------------------------------------------------------------------\nD.E.TECH / DAE-A HOLDINGS CO.,LTD\nNAM HYO JU (南孝周)\nTEL: 070-4272-6682\nFAX: 055-296-1679\nMOBILE: 010-8696-0243\nMAIL: hjnam@kdaea.com\n--------------------------------------------------------------------\n12, Chasang-ro 30 beon-gil, Uichang-gu, Changwon-si, Gyeongsangnam-do, Korea\n--------------------------------------------------------------------", "Outlook 기본 서명이 없을 때만 사용"],
 ]
 
 # 계장님 금요일 에어: 표 아래 "미대응시 회신부탁드립니다." (계장님 에어리스트 메일 문구)
@@ -181,8 +182,9 @@ def web_edits(path, strip_greeting):
     diff = []
     for v in VENDORS:
         v = list(v)
+        v[4] = ""
         if strip_greeting:
-            v[3] = ""; v[4] = ""
+            v[3] = ""
         c = cur.pop(v[0], None)
         if c is None or any(c.get(h, "") != str(x).strip() for h, x in zip(HDR, v)):
             diff.append(v[0])
