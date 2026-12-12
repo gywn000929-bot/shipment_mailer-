@@ -1,4 +1,5 @@
 /* 수주 등록 확인: 태국 주문서 원본(Order No|Seq|Item cd|…|Qty|…|Item nm|Item spec) ↔ 전산 수주현황 엑셀 비교.
+   🗓 지난주 PO 점검: Outlook에서 지난주 월~일에 받은 주문서 첨부를 모두 모아 주문번호별 목록 + 수주현황에 올렸는지(올림/안 올림/일부만).
    모든 처리는 브라우저 안에서만 한다. */
 "use strict";
 
@@ -303,11 +304,13 @@ function ckMailOrders() {
 }
 function ckMailHtml() {
   const m = ckState.mail, days = ckMailDays();
-  const btn = `<button class="sm" id="btnMail">📧 메일 확인</button> 최근 <input type="number" id="mailDays" min="1" max="60" value="${days}" style="width:52px"> 일 받은 메일`;
+  const lw = ckLastWeek(), lwTo = new Date(lw.to); lwTo.setDate(lwTo.getDate() - 1);
+  const btn = `<button class="sm pri" id="btnWeek">🗓 지난주 PO 점검 (${ckYmd(lw.from)}~${ckYmd(lwTo)})</button> <button class="sm" id="btnMail">📧 메일 확인</button> 최근 <input type="number" id="mailDays" min="1" max="60" value="${days}" style="width:52px"> 일 받은 메일`;
   if (!m) return `${btn} <span class="mut">— 수주현황을 넣으면 받은 편지함의 주문서 첨부도 자동으로 봅니다 (이 PC의 메일 작성기 프로그램이 켜져 있어야 함)</span>`;
   if (m.state === "busy") return `${btn} <span class="mut">⏳ ${ckEsc(m.msg)}</span>`;
   if (m.state === "err") return `${btn} <span class="warn" style="display:inline">⚠ ${ckEsc(m.msg)}</span>`;
   const nNo = new Set(m.orders.flatMap((o) => o.lines.map((l) => l.no))).size;
+  if (m.week) { const t = new Date(m.week.to); t.setDate(t.getDate() - 1); return `${btn} <span class="chip on" style="margin-top:0">🗓 지난주 ${ckYmd(m.week.from)}~${ckYmd(t)} · 메일 ${m.nMail}통 · 주문서 첨부 ${m.orders.length}개 (주문 ${nNo}건)</span> <span class="mut">${ckEsc(m.at)} 기준</span>`; }
   return `${btn} <span class="chip on" style="margin-top:0">📧 메일 ${m.nMail}통 · 주문서 첨부 ${m.orders.length}개 (주문 ${nNo}건)</span> <span class="mut">${ckEsc(m.at)} 기준 · 최근 ${m.days}일</span>`;
 }
 function ckMailDays() { const v = parseInt(localStorage.getItem(CK_MAIL_KEY) || "7", 10); return v > 0 ? v : 7; }
@@ -324,8 +327,16 @@ async function ckFindBridge() {
 }
 const ckB64 = (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
 /** 받은 편지함에서 최근 며칠 메일의 엑셀 첨부를 받아 주문서(Order No·Seq·Qty)만 골라 둔다 */
-async function ckCheckMail() {
-  const days = ckMailDays();
+/** 지난주(월 00:00 ~ 이번 주 월 00:00) 범위. 오늘이 월요일이면 바로 전 주 */
+function ckLastWeek(now = new Date()) {
+  const thisMon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const from = new Date(thisMon); from.setDate(from.getDate() - 7);
+  return { from, to: thisMon, days: Math.ceil((now - from) / 86400000) + 1 };
+}
+const ckYmd = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+async function ckCheckMail(week) {
+  const range = week ? ckLastWeek() : null;
+  const days = range ? range.days : ckMailDays();
   ckState.mail = { state: "busy", msg: "이 PC의 메일 작성기 프로그램에 연결하는 중..." }; ckRender();
   const base = await ckFindBridge();
   if (!base) { ckState.mail = { state: "err", msg: "메일을 못 봤습니다 — 이 PC의 메일 작성기 프로그램(MailMakerOutlook)이 꺼져 있거나 브라우저가 '로컬 네트워크 접근'을 막았습니다. 켜고/허용하고 📧 메일 확인을 다시 누르세요." }; ckRender(); return; }
@@ -335,7 +346,9 @@ async function ckCheckMail() {
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || "알 수 없는 오류");
     const orders = [];
-    for (const mail of j.mails) for (const a of mail.attachments) {
+    const inRange = (m) => { if (!range) return true; const d = new Date(m.received.replace(" ", "T")); return d >= range.from && d < range.to; };
+    const mails = j.mails.filter(inRange);
+    for (const mail of mails) for (const a of mail.attachments) {
       let x; try { x = await ckReadFile({ name: a.name }, ckB64(a.b64)); } catch (e) { continue; }
       if (x.kind !== "order" || !x.lines.length) continue;
       const tag = `📧 ${mail.received.slice(5)} ${a.name}`;
@@ -343,14 +356,56 @@ async function ckCheckMail() {
       orders.push({ ...x, name: tag, mail: { subject: mail.subject, sender: mail.sender, received: mail.received, file: a.name } });
     }
     const t = new Date();
-    ckState.mail = { state: "ok", days, nMail: j.mails.length, orders, at: `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}` };
+    ckState.mail = { state: "ok", days, nMail: mails.length, orders, week: range ? { from: range.from, to: range.to } : null, at: `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}` };
   } catch (e) { ckState.mail = { state: "err", msg: "메일을 못 봤습니다 — " + (e.message || e) + " (클래식 Outlook이 켜져 있는지 확인하세요)" }; }
   ckRender();
 }
 
+/** 지난주 PO 목록: 메일로 받은 주문번호마다 받은 때·보낸 사람·공장·줄 수·수량, 수주현황에 올렸는지 */
+function ckWeekRows() {
+  const m = ckState.mail; if (!m || m.state !== "ok" || !m.week) return null;
+  const st = ckState.status, sCount = new Map();
+  if (st) for (const l of st.lines) sCount.set(l.no, (sCount.get(l.no) || 0) + 1);
+  const by = new Map();
+  for (const o of m.orders) for (const l of o.lines) {   // 최근 메일 순이라 처음 본 메일을 그 주문의 메일로
+    let x = by.get(l.no);
+    if (!x) { x = { no: l.no, fac: l.no.slice(0, 2), mail: o.mail, seqs: new Set(), qty: 0 }; by.set(l.no, x); }
+    if (x.mail !== o.mail) continue;
+    if (!x.seqs.has(l.seq)) { x.seqs.add(l.seq); x.qty += l.qty || 0; }
+  }
+  return [...by.values()].map((x) => {
+    const n = x.seqs.size, s = sCount.get(x.no) || 0;
+    const state = !st ? "수주현황 없음" : s === 0 ? "안 올림" : s < n ? "일부만" : "올림";
+    return { ...x, n, s, state };
+  }).sort((a, b) => (a.state === "안 올림" ? 0 : a.state === "일부만" ? 1 : 2) - (b.state === "안 올림" ? 0 : b.state === "일부만" ? 1 : 2) || a.mail.received.localeCompare(b.mail.received));
+}
+function ckWeekHtml() {
+  const rows = ckWeekRows(); if (!rows) return "";
+  const m = ckState.mail, t = new Date(m.week.to); t.setDate(t.getDate() - 1);
+  if (!rows.length) return `<div class="box loosebox">지난주(${ckYmd(m.week.from)}~${ckYmd(t)}) 받은 편지함에서 주문서 첨부를 찾지 못했습니다.</div>`;
+  const nNot = rows.filter((x) => x.state === "안 올림").length, nPart = rows.filter((x) => x.state === "일부만").length;
+  const head = !ckState.status ? `<div class="verdict mid">🗓 지난주 받은 PO ${rows.length}건 <small>— 지난주 기간(${ckYmd(m.week.from)}~${ckYmd(t)})으로 뽑은 수주현황을 넣으면 올렸는지 바로 나옵니다</small></div>`
+    : nNot || nPart ? `<div class="verdict bad">🗓 지난주 받은 PO ${rows.length}건 중 안 올림 ${nNot}건${nPart ? ` · 일부만 ${nPart}건` : ""}</div>`
+    : `<div class="verdict good">✅ 지난주 받은 PO ${rows.length}건 모두 수주현황에 있습니다</div>`;
+  const tag = (s) => (s === "올림" ? '<span class="tag grn">올림</span>' : s === "수주현황 없음" ? '<span class="mut">-</span>' : `<span class="tag red">${s}</span>`);
+  return head + `<div class="tblwrap"><table class="res"><thead><tr><th>주문번호</th><th>공장</th><th>줄</th><th>수량 합계</th><th>수주현황</th><th>받은 때</th><th>보낸 사람</th><th>메일 제목</th></tr></thead><tbody>`
+    + rows.map((x) => `<tr><td class="nw"><b>${ckEsc(x.no)}</b></td><td>${ckEsc(x.fac)}</td><td>${x.n}</td><td class="nw">${ckFmt(x.qty)}</td><td class="nw">${tag(x.state)}${x.state === "일부만" ? ` <span class="mut">${x.s}/${x.n}줄</span>` : ""}</td><td class="nw">${ckEsc(x.mail.received)}</td><td>${ckEsc(x.mail.sender)}</td><td>${ckEsc(x.mail.subject)}</td></tr>`).join("")
+    + `</tbody></table></div><div class="btns"><button class="sm ok" id="btnWeekDl">📥 지난주 PO 목록 엑셀로 받기</button></div>`;
+}
+function ckWeekDownload() {
+  const rows = ckWeekRows(); if (!rows || !rows.length) return;
+  const m = ckState.mail, t = new Date(m.week.to); t.setDate(t.getDate() - 1);
+  const ws = XLSX.utils.aoa_to_sheet([["주문번호", "공장", "줄 수", "수량 합계", "수주현황", "수주현황 줄", "받은 때", "보낸 사람", "메일 제목", "첨부"],
+    ...rows.map((x) => [x.no, x.fac, x.n, x.qty, x.state, x.s, x.mail.received, x.mail.sender, x.mail.subject, x.mail.file])]);
+  ws["!cols"] = [16, 6, 6, 12, 12, 10, 16, 20, 50, 30].map((w) => ({ wch: w }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "지난주 PO");
+  const p = (d) => `${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  XLSX.writeFile(wb, `지난주 PO 목록_${p(m.week.from)}-${p(t)}.xlsx`);
+}
 function ckRender() {
   const status = ckState.status, mailOrders = ckMailOrders(), orders = [...ckState.orders, ...mailOrders];
   if (ck$("mailRow")) { ck$("mailRow").innerHTML = ckMailHtml(); ckBindMail(); }
+  if (ck$("weekBox")) { ck$("weekBox").innerHTML = ckWeekHtml(); const d = ck$("btnWeekDl"); if (d) d.onclick = ckWeekDownload; }
   const nOrderNo = new Set(orders.flatMap((o) => o.lines.map((l) => l.no))).size;
   ck$("chips").innerHTML =
     `<span class="chip ${orders.length ? "on" : ""}">주문서 원본 ${mailOrders.length ? `(메일 ${mailOrders.length}개 포함) ` : ""}${orders.length ? `${orders.length}개 (주문 ${nOrderNo}건, ${orders.reduce((a, o) => a + o.lines.length, 0)}줄)` : "아직 없음"}</span>` +
@@ -432,6 +487,7 @@ function ckDownload() {
 function ckBindMail() {
   const b = ck$("btnMail"), d = ck$("mailDays");
   if (b) b.onclick = () => { if (!ckState.mail || ckState.mail.state !== "busy") ckCheckMail(); };
+  const w = ck$("btnWeek"); if (w) w.onclick = () => { if (!ckState.mail || ckState.mail.state !== "busy") ckCheckMail(true); };
   if (d) d.onchange = () => { const v = Math.max(1, Math.min(60, parseInt(d.value, 10) || 7)); try { localStorage.setItem(CK_MAIL_KEY, String(v)); } catch (e) { /* 저장 불가 */ } d.value = v; };
 }
 function initCheck() {
