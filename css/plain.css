@@ -92,3 +92,9 @@ body>header .menuBox{color:#000}
 body>header .menuBox a,body>header .menuBox a.btn,body>header .menuBox button{background:#fff;color:#1F4470;border:1px solid #9fb2c7}
 body>header .menuBox a:hover,body>header .menuBox button:hover{background:#EAF1F8;border-color:#2E5C8A}
 body>header .menuBox label,body>header .menuBox small,body>header .menuBox select{color:#000}
+/* 휴대폰·좁은 창: ☰ 더보기 메뉴가 화면 밖으로 잘리지 않게 화면 폭에 맞춰 펼침 */
+@media (max-width:700px){
+  body>header details.menu{position:static}
+  body>header .menuBox{position:absolute;left:8px;right:8px;top:auto;min-width:0;max-height:70vh;overflow-y:auto;margin-top:6px}
+  body>header{position:relative}
+}
