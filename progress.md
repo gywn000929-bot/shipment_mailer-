@@ -8,7 +8,16 @@
 
 ---
 
-## 2026-12-12 · 배포 검증 스킬 deploy-gate 추가 (PR #84)
+## 2026-12-12 · 작업 스킬 shipment-mailer-work 추가 (PR #85)
+
+### 1. 완료한 일
+- `.claude/skills/shipment-mailer-work/` 추가: 이 도구를 고칠 때 Claude가 먼저 읽는 업무 지식·작업 절차.
+  - `references/domain.md`: 업무 용어(F1/F2/F5, 화요일·금요일 에어, 연호 매칭 순서 등), 화면별 파일 지도, 메일 문구 규칙
+  - `references/report-style.md`: 보고서형(한국은행 양식)·리스트형 엑셀 양식
+  - `scripts/smoke.js`: 모든 화면 오류 점검 + 계장님 메뉴 4개 확인. 지금 main 기준 모두 통과
+- 화면·엑셀·메일 기능 변경 없음.
+
+## 2026-12-12 · 배포 검증 스킬 deploy-gate 추가 (PR #84, 머지됨)
 
 ### 1. 완료한 일
 - `.claude/skills/deploy-gate/SKILL.md` 추가. 이 저장소를 Claude Code로 열면 `/deploy-gate`로 배포 전 점검을 한다.
