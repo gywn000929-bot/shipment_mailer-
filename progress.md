@@ -8,6 +8,12 @@
 
 ---
 
+## 2026-12-12 · 배포 검증 스킬 deploy-gate 추가 (PR #84)
+
+### 1. 완료한 일
+- `.claude/skills/deploy-gate/SKILL.md` 추가. 이 저장소를 Claude Code로 열면 `/deploy-gate`로 배포 전 점검을 한다.
+- 화면·엑셀·메일 기능 변경 없음. `.claude` 폴더는 Pages에 올라가지 않는다.
+
 ## 2026-12-11 · 수주 등록 확인에 메일 확인 추가 (PR #81, 머지됨)
 
 ### 1. 완료한 일
