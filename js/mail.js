@@ -89,8 +89,11 @@ function buildShipBody(v, air, ship, etdSel, airDate, shipDate, settings, attach
   // 호칭(과장님·계장님 등)은 메일에 넣지 않음 (사용자 요청). 업체 시트의 '호칭' 칸은 무시
   const greet = (clean(settings["출하요청인사"]) || "안녕하세요.") + " " + (settings["발신자소개"] || "대아홀딩스 남효주 입니다.");
   // {안내} 줄: 설정 "안내문구"(메일 문구 고치기 화면에서 고침). {첨부하기}=첨부/하기, {리스트}=선박 리스트/에어 리스트 자동
+  //  설정 "선박에어리스트이름"이 있으면, 첨부 없이 본문에 선박·에어 표가 다 들어가는 업체는 {리스트}를 그 이름으로 (남효주: "선박 및 에어리스트")
+  const both = clean(settings["선박에어리스트이름"]) && hasShip && hasAir && !attached && !friday;
+  const listName = both ? clean(settings["선박에어리스트이름"]) : hasShip ? "선박 리스트" : `${friday ? "금요일 " : ""}에어 리스트`;
   const guide = String(settings["안내문구"] != null ? settings["안내문구"] : BLOCK_LINE_DEFAULT["안내문구"])
-    .replace(/\{첨부하기\}/g, hasShip && attached ? "첨부" : "하기").replace(/\{리스트\}/g, hasShip ? "선박 리스트" : `${friday ? "금요일 " : ""}에어 리스트`);
+    .replace(/\{첨부하기\}/g, hasShip && attached ? "첨부" : "하기").replace(/\{리스트\}/g, listName);
   let shipBlk = "", airBlk = "";
   if (hasShip) {
     shipBlk = blockLine(settings, "선박제목줄", shipDate) + (attached ? blockLine(settings, "선박첨부안내")
