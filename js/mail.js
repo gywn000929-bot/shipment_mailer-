@@ -95,6 +95,9 @@ function buildShipBody(v, air, ship, etdSel, airDate, shipDate, settings, attach
   let tpl = clean(settings[friday ? "금요에어본문" : "출하요청본문"]) ? settings[friday ? "금요에어본문" : "출하요청본문"] : friday ? FRI_TPL_DEFAULT : SHIP_TPL_DEFAULT;
   // 고친 문구에서 {선박}/{에어} 줄을 지웠어도 표가 빠지지 않게 맨 끝에 붙인다
   for (const [k, blk] of [["선박", shipBlk], ["에어", airBlk]]) if (blk && !new RegExp("^\\s*\\{" + k + "\\}\\s*$", "m").test(tpl)) tpl += `\n\n{${k}}`;
+  // 에어리스트는 늘 선박리스트 위 (사용자 요청). 예전에 저장된 문구가 {선박}을 먼저 두었어도 둘 자리를 바꾼다
+  const iShip = tpl.search(/^\s*\{선박\}\s*$/m), iAir = tpl.search(/^\s*\{에어\}\s*$/m);
+  if (iShip >= 0 && iAir > iShip) tpl = tpl.replace(/\{선박\}/, "\u0000").replace(/\{에어\}/, "{선박}").replace("\u0000", "{에어}");
   // 업체 메모는 메일 본문에 넣지 않는다 (결과 화면의 메모 표시로만 보여 줌)
   return templateHtml(tpl, { 인사: greet, 안내: guide, 호칭: "" }, { 선박: shipBlk, 에어: airBlk });
 }
