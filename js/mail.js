@@ -36,9 +36,16 @@ function bodyWrap(settings, inner) {   // 설정: 본문크기(pt), 본문굵게
 }
 // 서명: 설정 시트의 "서명". Outlook이 서명을 자동으로 넣는 PC에서는 화면의 "본문 끝에 서명 넣기"를 끈다(이 PC에 기억).
 const sigOn = () => !pref("sigOff", CONFIG_NAME);
+// 서명 한 줄: "-----"만 있는 줄은 Outlook 서명처럼 밑줄 실선(____), **글자**는 굵게 (이름 줄)
+function sigLine(l) {
+  const t = l.trim();
+  if (t.length >= 10 && /^-+$/.test(t)) return P("_".repeat(t.length));
+  const b = t.match(/^\*\*(.+)\*\*$/);
+  return P(b ? `<b>${esc(b[1])}</b>` : esc(l));
+}
 function sigHtml(settings) {
   const sig = settings["서명"] || "";
-  return sig && sigOn() ? [BR, ...sig.split("\n").map((l) => P(esc(l)))].join("") : "";
+  return sig && sigOn() ? [BR, ...sig.split("\n").map(sigLine)].join("") : "";
 }
 // 메일 한 통의 최종 본문 (본문 + 서명). 미리보기·.eml·복사에서 모두 이것을 쓴다.
 // m.customHtml: 결과 화면의 "✏ 고치기"로 이 메일만 고친 본문(서명 포함 전체)
@@ -95,9 +102,11 @@ function buildShipBody(v, air, ship, etdSel, airDate, shipDate, settings, attach
   let tpl = clean(settings[friday ? "금요에어본문" : "출하요청본문"]) ? settings[friday ? "금요에어본문" : "출하요청본문"] : friday ? FRI_TPL_DEFAULT : SHIP_TPL_DEFAULT;
   // 고친 문구에서 {선박}/{에어} 줄을 지웠어도 표가 빠지지 않게 맨 끝에 붙인다
   for (const [k, blk] of [["선박", shipBlk], ["에어", airBlk]]) if (blk && !new RegExp("^\\s*\\{" + k + "\\}\\s*$", "m").test(tpl)) tpl += `\n\n{${k}}`;
-  // 에어리스트는 늘 선박리스트 위 (사용자 요청). 예전에 저장된 문구가 {선박}을 먼저 두었어도 둘 자리를 바꾼다
+  // 에어리스트는 늘 선박리스트 위 (사용자 요청). 예전에 저장된 문구가 {선박}을 먼저 두었어도 둘 자리를 바꾼다.
+  // 단, 설정 "첨부업체선박먼저"가 Y이면 엑셀 첨부 업체는 선박(첨부 안내)을 먼저 (남효주 설정)
+  const shipFirst = attached && hasShip && /^(Y|YES|O|1)$/i.test(clean(settings["첨부업체선박먼저"]));
   const iShip = tpl.search(/^\s*\{선박\}\s*$/m), iAir = tpl.search(/^\s*\{에어\}\s*$/m);
-  if (iShip >= 0 && iAir > iShip) tpl = tpl.replace(/\{선박\}/, "\u0000").replace(/\{에어\}/, "{선박}").replace("\u0000", "{에어}");
+  if (iShip >= 0 && iAir >= 0 && (shipFirst ? iShip > iAir : iAir > iShip)) tpl = tpl.replace(/\{선박\}/, "\u0000").replace(/\{에어\}/, "{선박}").replace("\u0000", "{에어}");
   // 업체 메모는 메일 본문에 넣지 않는다 (결과 화면의 메모 표시로만 보여 줌)
   return templateHtml(tpl, { 인사: greet, 안내: guide, 호칭: "" }, { 선박: shipBlk, 에어: airBlk });
 }

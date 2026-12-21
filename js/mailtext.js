@@ -113,7 +113,7 @@ function renderMailText() {
      <span class="hint" style="margin:0">모든 메일 공통</span><span class="sp" style="flex:1"></span>
      <button class="sm" id="mtReset" title="이 메일의 제목·본문을 올려 둔 설정 파일의 문구로 되돌립니다">↺ 이 메일 원래대로</button></div>
    <div class="mtBody" id="mtBody" contenteditable="true" spellcheck="false" style="font-family:${fontCss};font-size:${size}pt;${bold ? "font-weight:bold" : ""}">${mtToHtml(bodyTpl)}</div>
-   <div class="mtSigLbl">서명 <span class="hint" style="margin:0">(모든 메일 공통 · Outlook이 서명을 스스로 넣는 PC면 비워 두세요)</span></div>
+   <div class="mtSigLbl">서명 <span class="hint" style="margin:0">(모든 메일 공통 · Outlook이 서명을 스스로 넣는 PC면 비워 두세요 · <b>**글자**</b>는 굵게, ----- 줄은 메일에서 실선으로 나옵니다)</span></div>
    <div class="mtBody mtSig" id="mtSig" contenteditable="true" spellcheck="false" style="font-family:${fontCss};font-size:${size}pt;${bold ? "font-weight:bold" : ""}">${mtToHtml(mtVal("서명"))}</div>
   </div>
   <div class="hint">글자를 눌러 바로 고치세요. 인사·안내 줄·표 위 제목 줄 같은 문구는 모두 바로 고칠 수 있습니다. <span class="mtChip">회색 칸</span>은 메일을 만들 때 자동으로 채워지는 부분(표·날짜·업체 이름 등)이고, <b class="mtPen">✎ 고치기</b>가 붙은 회색 칸(첨부/하기, 선박 리스트)은 누르면 보통 글자로 바뀌어 직접 고칠 수 있습니다. 날짜 칸(○/○일(요일))을 누르면 월·일·요일 칸으로 나뉘어, 날짜는 자동 그대로 두고 모양(예: 12/17(수), 12월 17일 수요일)이나 요일 표시를 고칠 수 있습니다. 표 위 "선박리스트 (…)" 같은 글자는 눌러서 고칠 수 있습니다(에어 제목 줄은 월요일·금요일 메일 공통). 필요 없으면 지우고, 다른 곳으로 끌어다 옮길 수 있습니다. 실수로 지웠으면 "↺ 이 메일 원래대로".</div>`;
