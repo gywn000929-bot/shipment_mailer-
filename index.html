@@ -9,9 +9,9 @@
 <script src="js/core.js?v=16" defer></script>
 <script src="js/config.js?v=15" defer></script>
 <script src="js/vendor_table.js?v=7" defer></script>
-<script src="js/lists.js?v=18" defer></script>
-<script src="js/mail.js?v=25" defer></script>
-<script src="js/run.js?v=26" defer></script>
+<script src="js/lists.js?v=19" defer></script>
+<script src="js/mail.js?v=26" defer></script>
+<script src="js/run.js?v=27" defer></script>
 <script src="js/mailtext.js?v=8" defer></script>
 <script src="js/internal.js?v=1" defer></script>
 <script src="js/order.js?v=18" defer></script>
@@ -254,6 +254,7 @@ document.querySelectorAll("#tabs a").forEach(function(a){if(a.dataset.tab===t)a.
  <div class="row" style="margin-top:6px;display:none"><label>선박 시트</label><select id="shipSheet" style="display:none"></select></div>
  <div class="row"><label>기준 주 월요일</label><input type="date" id="monday"><label>ETD 범위</label><select id="etd" title="메일 표와 업체 첨부 엑셀에 넣을 ETD 주 수"><option value="1">이번 주만</option><option value="2">이번 주 + 1주 뒤까지</option><option value="3">이번 주 + 2주 뒤까지</option><option value="4">이번 주 + 3주 뒤까지</option><option value="5">이번 주 + 4주 뒤까지</option><option value="6">이번 주 + 5주 뒤까지</option></select><span class="row" id="mineRow" style="display:none;margin:0"><label style="color:var(--txt)"><input type="checkbox" id="mineOnly"> <b>내 업체만</b></label><span class="hint" id="mineInfo" style="margin:0"></span></span></div>
  <div class="hint warn" id="monHint" style="display:none">오늘은 월요일입니다. 지금은 <b>다음 주</b> 월요일로 잡혀 있습니다. 이번 주 것을 만들려면 → <button class="sm" id="btnThisWeek">이번 주(오늘)로 바꾸기</button></div>
+ <div class="row"><label>다음 주 수량까지</label><input type="text" id="nextWk" style="width:220px" placeholder="예: 대일CST,태양단자 (보통은 비워 둠)"><span class="hint">적은 업체는 선박 이번 주·다음 주 두 열을 모두 노란색으로 요청합니다. 적은 뒤 "메일 만들기"를 다시 누르세요</span></div>
  <div class="hint warn" id="onlyNote" style="display:none"></div>
  <div class="btns"><button class="pri big" id="btnShip">메일 만들기 ▶</button><button class="sm ghost" id="advToggle">▸ 고급 설정</button></div>
  <div id="adv" style="display:none" class="advBox">
@@ -347,6 +348,8 @@ document.querySelectorAll("#tabs a").forEach(function(a){if(a.dataset.tab===t)a.
   <li><b>제일 빠른 방법</b>: 엑셀이나 주문서 PDF를 화면 <b>아무 곳에나</b> 끌어다 놓으면 메일 종류를 알아서 고르고 바로 만듭니다(선박 표가 있으면 월요일, 출고수량·Remain 열만 있으면 수요일 REMAIN, PDF는 주문서). REMAIN 메일 본문의 표는 화면 아무 곳에서나 Ctrl+V 해도 됩니다. 기준 주는 리스트의 NEED ETD 날짜로 자동으로 잡힙니다.</li>
   <li><b>📨 리스트 공유 메일</b>은 따로 여는 링크입니다(<a href="gyejang.html">gyejang.html</a>, ☰ 더보기에도 있음). <b>🧮 발주 점검</b>도 <a href="balju.html">balju.html</a>로 따로 엽니다. 계장님께 화면에 주간 리스트 엑셀을 넣으면 ① 월요일 리스트 메일(엑셀 첨부) ② 월요일 오후 에어 업데이트 전체 리스트(본문 표) ③ 수요일 REMAIN 리스트(본문 표 + 엑셀 첨부)를 만듭니다. 출고수량 열이 있으면 자동으로 ③.</li>
   <li><b>화요일 에어</b>(월요일 주간 리스트): KET 품목과 "에어 장납" 시트(시트 이름에 '장납')에 있는 품목은 NEED ETD와 상관없이 모두, 나머지 업체는 NEED ETD가 <b>URGENT</b>인 품목만 넣습니다. 장납 시트가 없는 주에는 이 PC가 지난번에 읽은 장납 목록을 씁니다.</li>
+  <li><b>URGENT 아닌 에어도 보낼 때</b>: 월요일 메일을 만들 때 URGENT가 아니라 빠지는 품목이 있으면 "모두 넣을까요?"라고 묻습니다. [확인]이면 에어 품목을 전부, [취소]면 지금처럼 URGENT만 넣습니다. 같은 파일은 한 번만 묻고, 답을 바꾸려면 화면을 새로 고치세요.</li>
+  <li><b>다음 주 수량까지</b>: "다음 주 수량까지" 칸에 업체 이름을 적으면(쉼표로 여러 곳) 그 업체는 선박 이번 주·다음 주 두 열을 모두 노란색으로 요청합니다. 첨부 엑셀도 두 열 다음에 입고수량 칸이 오고, 입고 파일 요청 수량은 두 주 합입니다.</li>
   <li><b>금요일 에어</b>(수요일 REMAIN 리스트): 받은 엑셀을 그대로 위 칸에 끌어다 놓습니다. AIR 시트의 <b>Purchase request − 출고수량</b>이 남은 품목(Remain)만 업체별로 만들고, 제목 끝에 "(금요일 에어)"가 붙습니다. 기준 주는 이번 주로 자동으로 잡힙니다.</li>
   <li>선박리스트 파일 안에 Air 시트가 같이 있으면 선박 칸에만 넣어도 에어까지 자동으로 만듭니다. 에어 표가 여러 시트(Air, Air up)면 Remain 열이 있는 시트를 쓰고, 파일 아래 "에어 시트"에서 바꿀 수 있습니다.</li>
   <li><b>KET 긴급 자재 메일</b>: 에어리스트에 KET 품목이 있으면 "긴급 자재" 표시가 붙은 메일이 하나 더 만들어집니다. 표(NO·품목명·미납수량 합계·AIR 수량·부족일정)의 숫자와 붉은 칸을 보내기 전에 꼭 확인하세요.</li>
