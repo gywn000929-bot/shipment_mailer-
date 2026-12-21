@@ -1,9 +1,14 @@
 // 연호 거래명세서 → 반장님 재고리스트 · 입고 파일 (yeonho.html 4번) 확인
-// 실행: python -m http.server 8765 & → node tests/yeonho_stmt_e2e.js
+// 실행: node tests/yeonho_stmt_e2e.js (서버는 스스로 띄움)
 const { chromium } = require("playwright");
-const BASE = process.env.BASE || "http://localhost:8765";
+const { spawn } = require("child_process"), path = require("path");
+const PORT = 8000 + Math.floor(Math.random() * 900), BASE = `http://127.0.0.1:${PORT}`;
 const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1; } else console.log("ok:", m); };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
+  const srv = spawn("python3", ["-m", "http.server", String(PORT), "--bind", "127.0.0.1"], { cwd: path.resolve(__dirname, ".."), stdio: "ignore" });
+  await wait(1200);
+  try {
   const b = await chromium.launch(), p = await b.newPage({ acceptDownloads: true }), errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(BASE + "/yeonho.html"); await p.waitForFunction(() => window.XLSX && typeof ysRead === "function");
@@ -39,4 +44,5 @@ const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1
   ok(JSON.stringify(head) === JSON.stringify([["비 고", "ITEM CD", "MAKER", "열1", "ITEM NM", "요청", "입고수량"], [1060, "M020-006861", "연호", 3840, "25045HP-07A", 24000, 24000]]), "입고 파일 열 · 수주처 코드 1060 · 업체코드 3840");
   ok(!errs.length, "페이지 오류 없음 " + errs.join(" / "));
   await b.close();
+  } catch (e) { console.error("FAIL:", e.message); process.exitCode = 1; } finally { srv.kill(); }
 })();
