@@ -16,6 +16,15 @@ import base64, html as htmlmod, os, re, shutil, tempfile, threading
 _LOCK = threading.Lock()
 
 
+
+def sig_line_html(line, esc):
+    """서명 한 줄 → HTML. "-----"만 있는 줄은 Outlook 서명처럼 밑줄 실선(____), **글자**는 굵게 (js/mail.js sigLine과 같은 규칙)"""
+    t = line.strip()
+    if len(t) >= 10 and set(t) <= {"-"}:
+        return '<p style="margin:0">' + "_" * len(t) + "</p>"
+    m = re.fullmatch(r"\*\*(.+)\*\*", t)
+    return '<p style="margin:0">' + (f"<b>{esc(m.group(1))}</b>" if m else esc(line)) + "</p>"
+
 def _outlook():
     try:
         import pythoncom, win32com.client
@@ -49,7 +58,7 @@ def _one(app, m, tmpdir):
             mail.HTMLBody = re.sub(r"(<body[^>]*>)", lambda g: g.group(1) + body, sig_html, count=1, flags=re.I)
         else:
             sig = m.get("sig_text") or ""
-            extra = "".join(f'<p style="margin:0">{htmlmod.escape(l)}</p>' for l in sig.split("\n")) if sig else ""
+            extra = "".join(sig_line_html(l, htmlmod.escape) for l in sig.split("\n")) if sig else ""
             mail.HTMLBody = body + ('<p style="margin:0">&nbsp;</p>' + extra if extra else "")
     for i, a in enumerate(m.get("attachments") or []):
         name = re.sub(r'[\\/:*?"<>|]', "_", a.get("name") or f"첨부{i + 1}")
