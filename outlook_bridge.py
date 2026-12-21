@@ -59,6 +59,9 @@ def _one(app, m, tmpdir):
         else:
             sig = m.get("sig_text") or ""
             extra = "".join(sig_line_html(l, htmlmod.escape) for l in sig.split("\n")) if sig else ""
+            if extra and m.get("sig_size"):
+                extra = f'<div style="font-size:{float(m["sig_size"]):g}pt">{extra}</div>'
+
             mail.HTMLBody = body + ('<p style="margin:0">&nbsp;</p>' + extra if extra else "")
     for i, a in enumerate(m.get("attachments") or []):
         name = re.sub(r'[\\/:*?"<>|]', "_", a.get("name") or f"첨부{i + 1}")
