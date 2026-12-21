@@ -75,7 +75,7 @@ function blockLine(settings, key, date) {
     .replace(/\{입고날\}/g, date ? date.getDate() : "").replace(/\{입고요일\}/g, date ? weekdayKo(date) : "");
   return P(/제목줄$/.test(key) ? `<b>${line}</b>` : line);   // 표 위 제목 줄은 보내던 메일처럼 줄 전체 굵게
 }
-function buildShipBody(v, air, ship, etdSel, airDate, shipDate, settings, attached, friday = false) {
+function buildShipBody(v, air, ship, etdSel, airDate, shipDate, settings, attached, friday = false, reqN = 1) {
   const hasShip = ship.length > 0, hasAir = air.length > 0;
   // 호칭(과장님·계장님 등)은 메일에 넣지 않음 (사용자 요청). 업체 시트의 '호칭' 칸은 무시
   const greet = (clean(settings["출하요청인사"]) || "안녕하세요.") + " " + (settings["발신자소개"] || "대아홀딩스 남효주 입니다.");
@@ -85,7 +85,7 @@ function buildShipBody(v, air, ship, etdSel, airDate, shipDate, settings, attach
   let shipBlk = "", airBlk = "";
   if (hasShip) {
     shipBlk = blockLine(settings, "선박제목줄", shipDate) + (attached ? blockLine(settings, "선박첨부안내")
-      : htmlTable(["Fac", "ITEM CD", "MAKER", "ITEM NM", ...etdSel], ship.map((r) => [r.Fac, r["ITEM CD"], r.MAKER, r["ITEM NM"], ...etdSel.map((c) => fmtNum(r[c]))]), [etdSel[0]]));
+      : htmlTable(["Fac", "ITEM CD", "MAKER", "ITEM NM", ...etdSel], ship.map((r) => [r.Fac, r["ITEM CD"], r.MAKER, r["ITEM NM"], ...etdSel.map((c) => fmtNum(r[c]))]), etdSel.slice(0, reqN)));
   }
   if (hasAir) {
     const qtyLabel = air[0]._qtyCol || "Purchase request", hasShort = air.some((r) => clean(r["Short Del."]));
@@ -125,7 +125,7 @@ function styleSheet(ws, nrows, ncols, hiCol) {
   for (let r = 0; r < nrows; r++) for (let c = 0; c < ncols; c++) {
     const addr = XLSX.utils.encode_cell({ r, c });
     if (!ws[addr]) ws[addr] = { t: "s", v: "" };
-    const cell = ws[addr], hi = hiCol != null && c === hiCol;
+    const cell = ws[addr], hi = hiCol != null && (Array.isArray(hiCol) ? hiCol.includes(c) : c === hiCol);
     const border = { top: ln(hi && r === 0 ? "medium" : "thin"), bottom: ln("thin"), left: ln(hi ? "medium" : "thin"), right: ln("thin") };
     const st = { font: { ...font }, border, alignment: { vertical: "center" } };
     if (r === 0) { st.font.bold = true; st.alignment.horizontal = "center"; st.fill = fill(hi ? YELLOW : "FFFFFF"); }
@@ -139,12 +139,14 @@ function styleSheet(ws, nrows, ncols, hiCol) {
   }
   ws["!cols"] = widths.map((w) => ({ wch: Math.min(Math.max(8, w * 1.2 + 2), 60) }));
 }
-function vendorXlsx(ship, air, etdSel) {
+function vendorXlsx(ship, air, etdSel, reqN = 1) {
   const wb = XLSX.utils.book_new();
   if (ship.length) {
-    const hdr = ["Fac", "ITEM CD", "MAKER", "ITEM NM", etdSel[0], "입고수량", ...etdSel.slice(1)];
-    const aoa = [hdr, ...ship.map((r) => [r.Fac, r["ITEM CD"], r.MAKER, r["ITEM NM"], toNum(r[etdSel[0]]) || 0, null, ...etdSel.slice(1).map((c) => toNum(r[c]) || 0)])];
-    const ws = XLSX.utils.aoa_to_sheet(aoa); styleSheet(ws, aoa.length, hdr.length, 4);
+    // 요청 열(노란색)은 이번 주, 다음 주 수량까지 요청하는 업체는 다음 주 열도. 그 뒤에 입고수량 칸
+    const req = etdSel.slice(0, reqN), rest = etdSel.slice(reqN);
+    const hdr = ["Fac", "ITEM CD", "MAKER", "ITEM NM", ...req, "입고수량", ...rest];
+    const aoa = [hdr, ...ship.map((r) => [r.Fac, r["ITEM CD"], r.MAKER, r["ITEM NM"], ...req.map((c) => toNum(r[c]) || 0), null, ...rest.map((c) => toNum(r[c]) || 0)])];
+    const ws = XLSX.utils.aoa_to_sheet(aoa); styleSheet(ws, aoa.length, hdr.length, reqN > 1 ? req.map((_, i) => 4 + i) : 4);
     XLSX.utils.book_append_sheet(wb, ws, "선박");
   }
   if (air.length) {
