@@ -133,7 +133,7 @@ async function runShip(fromPaste = false) {
     const typed = splitList($("only").value), mine = $("mineOnly").checked ? myVendors() : null;
     const only = typed.length ? typed : (mine || []);   // "특정 업체만" 칸이 우선, 비어 있으면 "내 업체만"
     if (!typed.length && mine) log(`[내 업체만] ${mine.length}곳만 만듭니다. 전체를 만들려면 "내 업체만" 체크를 끄세요.`, "warn");
-    const commonCc = splitList(S["공통참조"]);
+    const commonCc = splitList(S["공통참조"]), airAttach = splitList(S["에어첨부업체"]).map(matchAlias);
     const badNext = nextWk.filter((x) => !CONFIG.vendors[x]);
     if (badNext.length) log(`[다음 주 수량] 설정에 없는 업체 이름: ${badNext.join(", ")} → 업체 이름을 확인하세요`, "warn");
     if (nextWk.length) log(`[다음 주 수량까지] ${nextWk.filter((x) => CONFIG.vendors[x]).join(", ")}`, "head");
@@ -170,6 +170,8 @@ async function runShip(fromPaste = false) {
       const reqN = nextWk.includes(n) && etdSel.length > 1 ? 2 : 1;   // 요청하는 ETD 열 수 (다음 주 수량까지면 2)
       if (reqN > 1) log(`   [다음 주 수량까지] ${etdSel[0]} + ${etdSel[1]} 두 주를 노란색으로 요청합니다. 입고 파일 요청 수량은 두 주 합입니다.`, "warn");
       const attachments = attached ? [{ name: safeName(`${subjectBase}_${v.name}.xlsx`), data: vendorXlsx(s, a, etdSel, reqN) }] : [];
+      // 설정 "에어첨부업체": 에어 품목을 엑셀로도 붙인다 (본문 에어 표는 그대로). 선박 첨부 업체는 위 엑셀에 이미 에어 시트가 있음
+      if (!attached && a.length && airAttach.includes(n)) { attachments.push({ name: safeName(`${subjectBase}_${v.name}_에어.xlsx`), data: vendorXlsx([], a, etdSel) }); log(`   [에어 첨부] 에어 ${a.length}건을 엑셀로도 첨부합니다.`); }
       // 입고 파일(전산에 올리는 엑셀). 선박: 업체에 보낸 줄 전부(이번 주 요청 0인 줄도, 업체가 0도 적어 보냄). 에어: 따로 "MMDD 업체 AIR.xlsx"(머리줄 "AIR 02-DEC-26")
       // Fac → 1010/1060/1150, 업체코드 넣기
       const inbounds = [], vcode = v.code || store.get("mailmaker_vendor_codes", {})[n] || "";
