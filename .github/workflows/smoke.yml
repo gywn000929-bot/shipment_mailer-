@@ -41,6 +41,10 @@ jobs:
         env:
           LC_ALL: C.UTF-8
         run: node tests/my_dash_e2e.js
+      - name: 연호 거래명세서 → 재고리스트 · 입고 파일 확인
+        env:
+          LC_ALL: C.UTF-8
+        run: node tests/yeonho_stmt_e2e.js
       - name: 계장님 대시보드 확인 (요일별 오늘 · 이번 주 다섯 칸 · 에어 컨펌 체크 공유)
         env:
           LC_ALL: C.UTF-8

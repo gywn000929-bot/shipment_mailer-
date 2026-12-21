@@ -114,7 +114,7 @@ async function waitMails(page) { await page.waitForFunction(() => typeof RESULT 
     await h.goto(BASE + "gj/index.html?who=nam");
     must(/했음/.test(await h.textContent("#f_yh .st")), "남효주 홈: 연호 버튼에 했음 표시");
     const flowsN = await h.$$eval(".flow", (x) => x.map((f) => f.id));
-    must(flowsN.length === 9 && ["f_list", "f_wed", "f_ket", "f_yh"].every((k) => flowsN.includes(k)), "남효주 홈: 하는 일 버튼 9개(리스트 만들기·수요일 에어 메일·KET 대기건·연호 포함) = " + flowsN.join(","));
+    must(flowsN.length === 10 && ["f_list", "f_wed", "f_ket", "f_yh", "f_inb"].every((k) => flowsN.includes(k)), "남효주 홈: 하는 일 버튼 10개(리스트 만들기·수요일 에어 메일·KET 대기건·연호·입고 파일 포함) = " + flowsN.join(","));
     const hrefN = await h.$$eval(".flow a", (x) => x.map((a) => a.getAttribute("href")));
     must(["list.html", "gyejang.html", "yeonho.html", "stock.html", "ket.html", "inbound.html", "check.html", "match.html"].every((f) => hrefN.some((t) => t.includes(f))), "남효주 홈: 이어지는 화면이 버튼 아래에 있음");
     for (const id of ["#progCard", "#toolsCard", "#pagesCard", "#wkCard"]) must(!(await h.isVisible(id)), "남효주 홈: " + id + " 접힘");
