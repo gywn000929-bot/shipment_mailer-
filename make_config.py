@@ -48,7 +48,7 @@ VENDORS = [
  ["텔콤씨앤에스", "cslim@telcom.kr", "chlee@telcom.kr, seunghwan.lee@telcom.kr, kslee@telcom.kr", "", "", "AMPHENOL", "N", "임충신 담당(미납잔량 메일 기준). 더콘과 같은 회사인지 확인 필요", "Y", "텔콤, 텔콤씨앤에스", "Y", "텔콤", "", "Y", "4690"],
  ["태진아이엔티", "taejin@taejin2.com", "", "", "", "TAEJIN", "N", "", "Y", "태진아이엔티, 태진, 태진코아", "Y", "태진", "", "Y", "4400"],
  ["삼화전자공업", "cbc2728@samwha.com, hms@samwha.com", "", "", "", "SAMWHA", "N", "", "Y", "삼화전자공업, 삼화", "Y", "삼화", "", "Y", "4190"],
- ["런너테크", "runnertec@runnertec.com", "", "수신: 최성호 팀장님", "팀장님", "HAENGSUNG", "N", "런너테크 경유 (행성사 리드타임 5~6주)", "Y", "행성사, 런너테크", "Y", "행성사", "", "Y", "5420"],
+ ["런너테크", "runnertec@runnertec.com", "", "수신: 최성호 팀장님", "팀장님", "HAENGSUNG", "N", "런너테크 경유 (행성사 리드타임 5~6주)", "Y", "행성사, 런너테크", "Y", "런너테크", "", "Y", "5420"],
  ["이테크전자", "etech67@korea.com", "", "", "", "ETECH, E-TECH", "N", "", "Y", "이테크전자, 이테크", "Y", "이테크", "", "Y", "2370"],
  ["기성전선", "ygje@kiseong.co.kr", "", "", "", "KISEONG", "N", "", "Y", "기성전선, 기성", "Y", "기성", "", "Y", ""],
  ["명보케이블", "pkk@mbcable.co.kr, kch@mbcable.co.kr", "", "", "", "MYUNGBO", "N", "", "Y", "명보케이블, 명보", "Y", "명보", "", "Y", ""],
