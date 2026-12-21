@@ -8,6 +8,7 @@
 <script src="js/yeonho_calc.js?v=4" defer></script>
 <script src="js/yeonho.js?v=6" defer></script>
 <script src="js/weekfile.js?v=4" defer></script>
+<script src="js/yeonho_stmt.js?v=1" defer></script>
 <style>
 :root{--navy:#1B3A6B;--navy2:#2E5C8A;--navy3:#4A7AAD;--bg:#f5f7fa;--card:#fff;--line:#D0DFF0;--txt:#141414;--mut:#5b5b62;--ok:#2E7D32;--red:#C62828;--or:#FFA500;
  --font:'Aptos','Pretendard Variable',Pretendard,-apple-system,system-ui,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif}
@@ -53,11 +54,16 @@ table.grid{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums
 select{font:inherit;font-size:14px;padding:3px 6px}
 details{margin-top:8px}summary{cursor:pointer;color:var(--navy);font-weight:700}
 details ol{margin:6px 0;padding-left:22px;font-size:14px}
+.sdrop{position:relative;display:block;border:2px dashed var(--navy3);border-radius:12px;padding:14px;background:#fafcff;cursor:pointer;margin-top:10px}
+.sdrop:hover,.sdrop.over{background:#EEF3FA}.sdrop.ok{border-style:solid;border-color:var(--ok);background:#F1F8F1}.sdrop.err{border-style:solid;border-color:var(--red);background:#FFF5F5}
+.sdrop input{position:absolute;inset:0;opacity:0;cursor:pointer}.sdrop b.t{display:block;color:var(--navy);font-size:16px}.sdrop .d{font-size:13px;color:var(--mut)}.sdrop .st{margin-top:6px;font-size:13px}
+.ysum{font-size:15px;margin:10px 0 4px}.ywarn{background:#FFF8E1;border-left:3px solid #F9A825;padding:6px 10px;font-size:14px;margin:6px 0}
+table.ytb{border-collapse:collapse;font-size:13px;margin-top:6px}.ytb th,.ytb td{border:1px solid #E4EAF2;padding:3px 8px}.ytb th{background:#2B3746;color:#fff}.ytb td.r{text-align:right}.ytb tr.miss td{background:#FFEBEE}
 </style><link rel="stylesheet" href="css/plain.css?v=5">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="css/font.css?v=1"><script src="js/homelink.js?v=1" defer></script>
 </head>
 <body>
-<header><h1>🔩 연호 발주 · 점검</h1><p>엑셀 매크로 없이 — 파일만 넣으면 <b>최종발주</b>와 <b>입고 점검</b>이 나옵니다. 파일은 이 PC 밖으로 나가지 않습니다. <a href="kim.html">← 계장님 할 일</a></p></header>
+<header><h1>🔩 연호 발주 · 점검</h1><p>엑셀 매크로 없이 — 파일만 넣으면 <b>최종발주</b>와 <b>입고 점검</b>이 나옵니다. 파일은 이 PC 밖으로 나가지 않습니다. <a href="#stmt" style="font-weight:700">🧾 거래명세서 → 반장님 재고리스트 · 입고 파일 ↓</a> · <a href="kim.html">← 계장님 할 일</a></p></header>
 <main>
 <section>
  <h2><span class="n">1</span>파일 넣기 <span class="muted">— 칸을 누르거나 파일을 끌어다 놓으세요</span></h2>
@@ -100,6 +106,12 @@ details ol{margin:6px 0;padding-left:22px;font-size:14px}
  <h2><span class="n">3</span>입고 점검 <span class="muted">— 연호 ERP에 넣은 수량 ↔ 최종발주</span></h2>
  <div class="bar"><label class="opt">비교할 연호 발주: <select id="adate"></select></label><span style="flex:1"></span><button id="dlc" class="pri">📥 점검 결과 엑셀 받기</button></div>
  <div id="check"></div>
+</section>
+
+<section id="stmt">
+ <h2><span class="n">4</span>거래명세서 → 반장님 재고리스트 · 입고 파일 <span class="muted">— 위 발주와 따로 씁니다</span></h2>
+ <label class="sdrop" id="ysDrop"><input type="file" accept=".xls,.xlsx"><b class="t">🧾 연호 거래명세서</b><span class="d">연호에서 받은 거래명세서 엑셀 그대로(양식 파일에 붙여 넣은 것도 됩니다). 같은 품목은 합치고, 비고의 F2·F5로 공장을 나눕니다.</span><div class="st"></div></label>
+ <div id="ysOut"></div>
 </section>
 </main>
 </body></html>
