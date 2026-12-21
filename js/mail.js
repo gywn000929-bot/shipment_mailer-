@@ -31,7 +31,7 @@ function htmlTable(headers, rows, highlight = [], redRows = []) {
 const P = (s) => `<p style="margin:0">${s}</p>`;
 const BR = '<p style="margin:0">&nbsp;</p>';
 function bodyWrap(settings, inner) {   // 설정: 본문크기(pt), 본문굵게(Y/N)
-  const size = parseInt(settings["본문크기"]) || 10, bold = /^(Y|YES|O|1)$/i.test(clean(settings["본문굵게"]));
+  const size = parseFloat(settings["본문크기"]) || 10, bold = /^(Y|YES|O|1)$/i.test(clean(settings["본문굵게"]));
   return `<div style="font-family:${mailFont(settings).replace(/'/g, "")};font-size:${size}pt;color:#000000${bold ? ";font-weight:bold" : ""}">${inner}</div>`;
 }
 // 서명: 설정 시트의 "서명". Outlook이 서명을 자동으로 넣는 PC에서는 화면의 "본문 끝에 서명 넣기"를 끈다(이 PC에 기억).
@@ -43,9 +43,11 @@ function sigLine(l) {
   const b = t.match(/^\*\*(.+)\*\*$/);
   return P(b ? `<b>${esc(b[1])}</b>` : esc(l));
 }
+// 서명 글자 크기: 설정 "서명크기"(pt). 비우면 본문크기와 같음 (남효주: 본문 9, 서명 10)
+const sigSize = (settings) => parseFloat(settings["서명크기"]) || parseFloat(settings["본문크기"]) || 10;
 function sigHtml(settings) {
   const sig = settings["서명"] || "";
-  return sig && sigOn() ? [BR, ...sig.split("\n").map(sigLine)].join("") : "";
+  return sig && sigOn() ? BR + `<div style="font-size:${sigSize(settings)}pt">${sig.split("\n").map(sigLine).join("")}</div>` : "";
 }
 // 메일 한 통의 최종 본문 (본문 + 서명). 미리보기·.eml·복사에서 모두 이것을 쓴다.
 // m.customHtml: 결과 화면의 "✏ 고치기"로 이 메일만 고친 본문(서명 포함 전체)

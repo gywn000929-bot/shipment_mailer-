@@ -177,7 +177,7 @@ async function saveToOutlook() {
       to: m.to, cc: m.cc, subject: m.subject,
       html: m.customHtml != null ? m.customHtml : bodyWrap(CONFIG.settings, m.body),
       html_has_sig: m.customHtml != null,   // 고친 메일은 서명까지 들어 있음. 아니면 Outlook 기본 서명(없으면 설정 서명)을 붙인다
-      sig_text: CONFIG.settings["서명"] || "",
+      sig_text: CONFIG.settings["서명"] || "", sig_size: sigSize(CONFIG.settings),
       attachments: (m.attachments || []).map((a) => ({ name: a.name, b64: b64(a.data) })),
     }));
     const r = await fetch(base + "/api/outlook_drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mails }), ...LOOPBACK });

@@ -392,7 +392,8 @@ def build_body(vendor, air_df, ship_df, etd_sel, month, week, air_date, ship_dat
     if with_sig:
         sig = settings.get("서명", "")
         if sig:
-            out += [br] + [sig_line_html(line, html.escape) for line in sig.split("\n")]
+            sig_size = clean(settings.get("서명크기")) or clean(settings.get("본문크기")) or "10"
+            out += [br, f'<div style="font-size:{sig_size}pt">' + "".join(sig_line_html(line, html.escape) for line in sig.split("\n")) + "</div>"]
     size = clean(settings.get("본문크기")) or "10"
     bold = clean(settings.get("본문굵게")).upper() in ("Y", "YES", "O", "1")
     return (f'<div style="font-family:맑은 고딕,Malgun Gothic,sans-serif;font-size:{size}pt{";font-weight:bold" if bold else ""}">'
