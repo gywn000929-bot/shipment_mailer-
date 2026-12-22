@@ -465,7 +465,7 @@ def write_unmapped(path, ship_df, air_df, etd_sel):
                    " / ".join(f"{c}: {fmt_num(r[c])}" for c in etd_sel if to_num(r[c]) > 0),
                    "config.xlsx 업체 시트의 MAKER 또는 품목지정 시트에 추가하세요"])
     for _, r in air_df.iterrows():
-        ws.append(["에어", r["FAC"], r["Item cd"], r["Maker"], r["Part Name"], fmt_num(r["Purchase request"]), ""])
+        ws.append(["에어", r["FAC"], r["Item cd"], r["Maker"], r["Part Name"], fmt_num(r["Purchase request"]), None])   # 빈칸은 진짜 빈칸으로 (js/xlsblank.js 와 같게)
     _style_ws(ws)
     wb.save(path)
 
