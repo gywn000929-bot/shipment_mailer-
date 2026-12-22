@@ -143,13 +143,35 @@ async function waitMails(page) { await page.waitForFunction(() => typeof RESULT 
     console.log("수요일 · 다음 주");
     const c2 = await ctxAt(browser, WED), h2 = await c2.newPage();
     await h2.goto(BASE + "gj/index.html?who=kim");
-    const t2 = await h2.$$eval("#cardsToday .flow", (x) => x.map((t) => t.id));
+    const t2 = await h2.$$eval(".flow", (x) => x.map((t) => t.id));
     must(!t2.includes("f_wed") && !t2.includes("f_ket") && t2.length === 5 && (await h2.$$eval("#cardsToday .tag", (x) => x.length)) === 0, "수요일 계장님 홈: 버튼 5개, 「오늘」 표시 없음 = " + t2.join(","));
     must(!/쉬는 날/.test(await h2.textContent("#cardsH")), "수요일 계장님 홈: 쉬는 날 안내가 나오지 않음");
+    must((await h2.$$("#todayCard .flow")).length === 0 && (await h2.textContent("#sumTodo b")) === "0/2", "수요일 계장님 홈: 오늘 버튼 없음, 요약 0/2");
     await h2.goto(BASE + "gj/index.html?who=nam");
     const t3 = await h2.$$eval("#cardsToday .flow", (x) => x.map((t) => t.id));
     must(t3[0] === "f_wed" && t3.includes("f_ket") && !t3.includes("f_mon"), "수요일 남효주 홈: 오늘 버튼 = " + t3.join(","));
     await c2.close();
+
+    // ── 화요일 계장님 홈: 요약·바로가기·글씨, 처음 쓰는 PC에서 계장님 화면 기억
+    console.log("계장님 홈 · 기억하기");
+    const c3 = await ctxAt(browser, new Date(MON.getTime() + 864e5)), k = await c3.newPage();
+    const who = () => k.$$eval("nav a", (x) => x.some((a) => a.getAttribute("href") === "kdash.html") ? "kim" : "nam"), cfg = () => k.evaluate(() => localStorage.getItem("mailmaker_cfg"));
+    await k.goto(BASE + "gj/index.html?who=kim");
+    must((await k.textContent("#sumTodo b")) === "0/3" && !!(await k.$("#todayCard #f_rep")) && (await k.$$(".flow")).length === 5, "화요일 계장님 홈: 요약 0/3, 회신 확인 버튼이 할 일 바로 아래, 버튼 5개");
+    must((await k.$$eval("#tdList li a", (x) => x.map((a) => a.getAttribute("href")).join())) === "replies.html,../invoice.html?who=kim", "화요일 계장님 홈: 회신 확인 · 인보이스에 열기 링크");
+    await k.check("#tdList input[data-k='2-0']");
+    must((await k.textContent("#sumTodo b")) === "1/3" && /1\/3/.test(await k.textContent("#tdCnt")) && (await k.isChecked("#tdList input[data-k='2-0']")), "계장님 홈: 체크하면 요약이 바로 바뀜");
+    must(/파일 필요 없음/.test(await k.textContent("#c_rep .need")), "계장님 홈: 파일 필요 없음 문구");
+    must((await k.$$eval(".tile.dark .pill", (x) => x.every((e) => getComputedStyle(e).color === "rgb(31, 68, 112)"))), "계장님 홈: 파란 카드의 아직 글씨가 보임");
+    await k.goto(BASE + "gj/replies.html"); must((await who()) === "kim", "계장님 주소로 한 번 들어오면 다른 화면도 계장님 메뉴");
+    await k.goto(BASE + "index.html"); await k.waitForFunction(() => typeof CONFIG !== "undefined" && !!CONFIG);
+    must((await cfg()) === "config_kim.xlsx", "처음 쓰는 PC: 메일 작성기도 계장님 설정으로 열림");
+    await k.goto(BASE + "gj/index.html"); must((await who()) === "kim", "메일 작성기를 거쳐 홈으로 와도 계장님 홈");
+    await k.evaluate(() => localStorage.setItem("mailmaker_cfg", "config.xlsx"));
+    await k.goto(BASE + "gj/index.html"); must((await who()) === "nam", "메일 작성기에서 설정을 바꾸면 그쪽을 따름");
+    await k.goto(BASE + "gj/index.html?who=kim"); must((await cfg()) === "config.xlsx", "남효주 PC에서 계장님 홈을 봐도 메일 작성기 설정은 그대로");
+    await k.goto(BASE + "gj/index.html?who=nam"); await k.goto(BASE + "gj/replies.html"); must((await who()) === "nam", "남효주 주소로 다시 들어오면 남효주 화면");
+    await c3.close();
   } finally { await browser.close(); srv.kill(); }
   if (errs.length) throw new Error("페이지 오류: " + errs.join(" / "));
   console.log("OK");

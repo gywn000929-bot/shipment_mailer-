@@ -7,7 +7,21 @@ const GJ_PAGES = [
   ["report.html", "📊 주간 보고"], ["away.html", "🏖 부재 인수인계"], ["help.html", "🆘 막힐 때"], ["print.html", "🖨 한 장 요약"],
 ];
 /* 누구 PC인지(주소 ?who=kim|nam → 아니면 메일 작성기에서 고른 설정 파일). 계장님 PC는 위쪽 메뉴를 자주 쓰는 것만(홈 · 내 대시보드 · 오늘 할 일 · 회신 · 업체 · 막힐 때) */
-const GJ_WHO = (() => { const q = new URLSearchParams(location.search).get("who"); if (q === "kim" || q === "nam") return q; try { return localStorage.getItem("mailmaker_cfg") === "config_kim.xlsx" ? "kim" : "nam"; } catch (e) { return "nam"; } })();
+/* 주소로 한 번 들어오면(?who=) 기억해서 who 없는 화면으로 넘어가도 그대로(gj_who_v1). 처음 쓰는 PC면 메일 작성기 설정도 같은 사람으로 맞춤.
+   이미 고른 메일 작성기 설정은 바꾸지 않고, 나중에 메일 작성기에서 설정을 바꾸면 그쪽을 따른다 */
+const GJ_WHO = (() => {
+  const q = new URLSearchParams(location.search).get("who"), CFG = { kim: "config_kim.xlsx", nam: "config.xlsx" };
+  try {
+    let cfg = localStorage.getItem("mailmaker_cfg");
+    if (CFG[q]) {
+      if (!cfg) { cfg = CFG[q]; localStorage.setItem("mailmaker_cfg", cfg); }
+      localStorage.setItem("gj_who_v1", JSON.stringify({ who: q, cfg })); return q;
+    }
+    const m = JSON.parse(localStorage.getItem("gj_who_v1") || "null");
+    if (m && CFG[m.who] && m.cfg === cfg) return m.who;
+    return cfg === CFG.kim ? "kim" : "nam";
+  } catch (e) { return CFG[q] ? q : "nam"; }
+})();
 const GJ_NAV_KIM = ["index.html", "kdash.html", "today.html", "replies.html", "vendors.html", "help.html"];
 /* 남효주 PC 위쪽 메뉴: 홈 · 내 대시보드 · 자주 여는 화면만(나머지는 홈의 「더 보기」) */
 const GJ_NAV_NAM = ["index.html", "dash.html", "sent.html", "replies.html", "vendors.html", "help.html"];

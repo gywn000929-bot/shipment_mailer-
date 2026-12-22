@@ -1,6 +1,6 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><title>사용법</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="gj.css?v=4"><script src="gj.js?v=12"></script>
+<link rel="stylesheet" href="gj.css?v=4"><script src="gj.js?v=13"></script>
 <style>
 .tabg{border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:8px 0;background:#fff}
 .tabg h3{margin:0 0 4px;font-size:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -61,7 +61,7 @@ const G = [
 const NAME = Object.fromEntries(GJ_PAGES);
 $g("tabs").innerHTML = G.filter(([h]) => NAME[h]).map(([h, what, when, steps]) =>
   `<div class="tabg"><h3>${NAME[h]}${h === "usage.html" ? "" : ` <a href="${h}">열기 →</a>`}</h3><p>${escG(what)}</p><p class="when">언제: ${escG(when)}</p>${steps.length ? `<ol>${steps.map((s) => `<li>${escG(s)}</li>`).join("")}</ol>` : ""}</div>`).join("");
-const WHO = (() => { const q = new URLSearchParams(location.search).get("who"); if (q === "kim" || q === "nam") return q; try { return localStorage.getItem("mailmaker_cfg") === "config_kim.xlsx" ? "kim" : "nam"; } catch (e) { return "nam"; } })();
+const WHO = GJ_WHO;
 const T = [
   ["index.html", "📮 메일 작성기", "주간 리스트 엑셀이나 주문서 PDF를 끌어다 놓으면 업체별 출하 요청·금요일 에어·주문서 메일(.eml)을 만듭니다. 메일은 초안까지만 만들고 보내는 것은 Outlook에서 직접 합니다.", "월요일 출하 요청, 수요일 REMAIN, 주문서가 나왔을 때"],
   ["list.html", "📋 주간 리스트 만들기", "받은 요청 파일(F1·F2·F5)과 전산 Balance를 넣으면 「선박 및 에어리스트」 엑셀을 만듭니다. 다 만든 뒤 「이 리스트로 메일 만들기」를 누르면 메일 작성기로 넘어갑니다.", "주간 요청 파일을 받았을 때"],

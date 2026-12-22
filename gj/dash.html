@@ -4,7 +4,7 @@
      오늘 할 일 체크는 📅 이번 주 할 일(my.html)과 같은 저장 칸(mailmaker_mytodo)·같은 번호를 쓴다 -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script><script src="../js/xlsblank.js?v=1"></script>
 <script src="../js/xlsfix.js?v=1"></script>
-<link rel="stylesheet" href="gj.css?v=4"><script src="gj.js?v=12"></script><script src="../js/weekfile.js?v=4"></script>
+<link rel="stylesheet" href="gj.css?v=4"><script src="gj.js?v=13"></script><script src="../js/weekfile.js?v=4"></script>
 <style>
 .wdrop{border:2px dashed #b9c7dc;border-radius:12px;padding:14px 16px;background:#f8fafd;cursor:pointer;color:var(--mut)}
 .wdrop.over{background:var(--sky);border-color:var(--navy2)}.wdrop.has{border-style:solid;border-color:var(--ok);background:var(--okbg);color:var(--txt)}
@@ -112,11 +112,11 @@ const CARDS = [
   { k: "list", t: "📋 주간 리스트 만들기", d: "F1·F2·F5 요청 파일 → 선박 및 에어리스트", need: "F1·F2·F5 요청 파일 · 에어 리포트 · 전산 Balance(공장별, JST 따로)", h: "list.html", days: [1], dark: true },
   { k: "ship", t: "📅 내 업체 출하 요청 메일", d: "리스트 → 내 업체 10곳 메일", need: "이번 주 선박 및 에어리스트 (위 칸에 넣어 두면 자동) · 대아산업은 주문서 PDF도", h: "index.html?mode=mon&mine=1", wf: true, days: [1], dark: true },
   { k: "yh", t: "🔩 연호 발주 · 점검", d: "연호 미납조회 + 리스트 → 최종발주", need: "연호 미납조회 + 선박 및 에어리스트(필수)", h: "yeonho.html", wf: true, days: [1, 3] },
-  { k: "rep", t: "💬 회신 확인", d: "출하 요청 메일에 회신이 없는 업체", need: "파일 없음 · 업체 회신을 보고 표시", h: "replies.html", gj: true, days: [2, 4] },
+  { k: "rep", t: "💬 회신 확인", d: "출하 요청 메일에 회신이 없는 업체", need: "파일 필요 없음 · 업체 회신을 보고 표시", h: "replies.html", gj: true, days: [2, 4] },
   { k: "inv", t: "🧾 에어 인보이스 대조", d: "인보이스 ↔ 실제 입고 수량", need: "에어 인보이스 + 실제 입고 내역", h: "invoice.html", days: [2] },
   { k: "ket", t: "📦 KET 대기건 · 파렛트", d: "대기 목록 → 파렛트별 수량·차이", need: "KET 대기 목록 · 전산 출고 내역 엑셀 (출하내역 메일 첨부도 가능)", h: "ket.html", days: [2, 3, 4] },
   { k: "inb", t: "📥 입고 파일 만들기", d: "업체 회신 엑셀 · 리스트 → 전산 입고용 엑셀", need: "업체가 회신한 엑셀, 본문 표 업체·연호·KET은 이번 주 리스트(화면의 「↺ 이번 주 리스트 넣기」)", h: "inbound.html", days: [3], dark: true },
-  { k: "wed", t: "✈ 수요일 에어 메일", d: "REMAIN 표 → 금요일 에어 메일", need: "파일 없음 · REMAIN 리스트 표를 맨 윗줄부터 복사해 붙여넣기", h: "index.html?mode=wed", days: [3] },
+  { k: "wed", t: "✈ 수요일 에어 메일", d: "REMAIN 표 → 금요일 에어 메일", need: "파일 필요 없음 · REMAIN 리스트 표를 맨 윗줄부터 복사해 붙여넣기", h: "index.html?mode=wed", days: [3] },
   { k: "trk", t: "🧾 요청·입고 대조", d: "요청 수량 ↔ 업체 회신 입고 수량, 빠진 품목", need: "이번 주 리스트 + 업체 회신 엑셀", h: "track.html", gj: true, days: [4] },
   { k: "po", t: "📄 주문서 메일", d: "주문서 PDF → 업체별 「업체-PO」 메일", need: "주문서 PDF (여러 개를 한 번에)", h: "index.html?mode=po", days: [4], dark: true },
   { k: "air", t: "✈ 에어 컨펌 도우미", d: "금요일 에어 컨펌", need: "에어 컨펌 도우미 화면에서 안내대로", ext: "https://gywn000929-bot.github.io/air-confirm/", days: [5], dark: true },
