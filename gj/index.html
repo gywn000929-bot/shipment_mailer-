@@ -23,20 +23,31 @@
 #tdList{list-style:none;padding:0;margin:10px 0 0}#tdList li{padding:5px 0;font-size:15px}#tdList li.done span{text-decoration:line-through;color:var(--mut)}
 #tdList input{width:18px;height:18px;vertical-align:-3px;margin-right:8px}
 details#more summary{cursor:pointer;font-size:16px;padding:4px 0}details#more[open] summary{margin-bottom:10px}
+/* 남효주 PC 홈만(body.nam): 요약 3칸 → 오늘 할 일(체크 + 바로 가기) → 이번 주 리스트 → 다른 일 */
+body.nam .tile.dark .pill{color:#1F4470}body.nam .tile .pill.ok{color:#0f5f2c}body.nam .tile .pill.warn{color:#8a4006}
+.sumr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.sumr a{display:block;text-decoration:none;color:#000;border:1px solid var(--line);padding:10px 14px;background:#fff}
+.sumr a:hover{background:var(--sky);border-color:var(--navy2)}
+.sumr span{display:block;font-size:13.5px;color:var(--mut)}.sumr b{font-size:21px;line-height:1.35}
+.sumr .done b{color:var(--ok)}.sumr .wait b{color:var(--warn)}
+.bar{height:8px;background:#fff;border:1px solid var(--line);margin-top:8px}.bar i{display:block;height:100%;background:var(--ok)}
+body.nam #cardsToday{margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+body.nam .hint{font-size:14px}body.nam .tile .need,body.nam .flow .steps{font-size:14px}body.nam .tile .st small{font-size:13.5px}
+@media(max-width:480px){.sumr{gap:6px}.sumr a{padding:8px}.sumr b{font-size:17px}.sumr span{font-size:12.5px}}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="../css/font.css?v=1"></head><body>
 <main>
-<section class="card">
+<section class="card" id="todayCard">
  <h2 id="hello">안녕하세요</h2>
  <p class="lead" id="todayLine"></p>
  <div class="box" id="todayBox"></div>
 </section>
-<section class="card"><h2>이번 주 리스트 <small>한 번만 넣어 두면 다른 카드에서 다시 씁니다</small></h2>
+<section class="card" id="wfCard"><h2>이번 주 리스트 <small>한 번만 넣어 두면 다른 카드에서 다시 씁니다</small></h2>
  <div class="wdrop" id="wDrop"></div>
  <input type="file" id="wFile" accept=".xlsx,.xls" hidden>
- <div class="hint">넣은 파일은 이 PC 브라우저 안에만 보관되고 밖으로 나가지 않습니다. 다음 주 월요일이 되면 지난 주 파일은 쓰지 않습니다.</div>
+ <div class="hint" id="wHint">넣은 파일은 이 PC 브라우저 안에만 보관되고 밖으로 나가지 않습니다. 다음 주 월요일이 되면 지난 주 파일은 쓰지 않습니다.</div>
 </section>
-<section class="card"><h2 id="cardsH">바로 만들기</h2>
+<section class="card" id="cardsCard"><h2 id="cardsH">바로 만들기</h2>
  <div class="grid3" id="cardsToday"></div>
  <div class="subh" id="cardsRestH">다른 카드</div>
  <div class="grid3" id="cardsRest"></div>
@@ -59,8 +70,17 @@ details#more summary{cursor:pointer;font-size:16px;padding:4px 0}details#more[op
 </main>
 <script>
 gjHeader("홈", "오늘 할 일 · 바로 만들기 · 모든 도구");
+const SHARE_NOTE = "여기에 넣은 파일은 이 PC 브라우저에만 보관됩니다. 다만 주간 리스트 만들기에서 「☁ 계장님 PC에도 올리기」를 누르면 <b>누구나 볼 수 있는 공개 저장소</b>에 올라갑니다. 다음 주 월요일이 되면 지난 주 파일은 쓰지 않습니다.";
 /* 누구의 PC인지: 주소 ?who=kim|nam → 아니면 메일 작성기에서 마지막으로 고른 설정 파일 */
 const WHO = (() => { const q = new URLSearchParams(location.search).get("who"); if (q === "kim" || q === "nam") return q; try { return localStorage.getItem("mailmaker_cfg") === "config_kim.xlsx" ? "kim" : "nam"; } catch (e) { return "nam"; } })();
+/* 남효주 PC: 「홈」은 위쪽 메뉴에 하나만. 오늘 버튼은 체크 목록 바로 아래로 옮기고, 요약 3칸을 맨 위에 둠. 계장님 홈은 그대로 */
+if (WHO !== "kim") {
+  document.body.classList.add("nam");
+  document.querySelector(".top h1").textContent = "출하 업무"; document.querySelector(".top a.home").remove();
+  $g("todayBox").insertAdjacentHTML("beforebegin", '<div class="sumr" id="sumr"></div>');
+  $g("todayCard").appendChild($g("cardsToday"));
+  $g("wHint").innerHTML = SHARE_NOTE;
+}
 const W_Q = (h) => h + (WHO === "kim" ? (h.includes("?") ? "&" : "?") + "who=kim" : "");
 const ALL_TOOLS = [
   ["index.html", "📮 메일 작성기", WHO === "kim" ? "월요일 메일 · 주문서 메일" : "월요일 메일 · 수요일 REMAIN · 주문서 메일"], ["list.html", "📋 주간 리스트 만들기", "F1·F2·F5 요청 파일 → 선박 및 에어리스트"],
@@ -198,7 +218,12 @@ function renderNamToday() {
   let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {} if (s.week !== wk) s = { week: wk, done: {} };
   const href = (h) => /^https?:/.test(h) ? h : h.startsWith("gj:") ? h.slice(3) : TOOL(h);
   const day = R[d], items = day ? day[1] : [], done = items.filter((_, i) => s.done[`${d}-${i}`]).length;
-  $g("todayBox").innerHTML = (day ? `<b>${KO_DAY[d]}요일 · ${escG(day[0])}</b> <small class="hint">${done}/${items.length} 했음</small><ul id="tdList">${items.map(([t, h], i) => { const k = `${d}-${i}`;
+  const R0 = (lsG.get("gj_replies_v1", {})[WK] || { rows: [] }).rows, wait = R0.filter((r) => r.s === 0).length, wf = window.WeekFile && WeekFile.info();
+  const all = items.length && done === items.length;
+  $g("sumr").innerHTML = `<a href="#todayBox" id="sumTodo" class="${all ? "done" : ""}"><span>오늘 할 일</span><b>${items.length ? `${done}/${items.length}` : "쉬는 날"}</b></a>`
+    + `<a href="replies.html" id="sumWait" class="${!R0.length ? "" : wait ? "wait" : "done"}"><span>회신 대기 업체</span><b>${R0.length ? `${wait}곳` : "기록 없음"}</b></a>`
+    + `<a href="#wfCard" id="sumList" class="${wf ? "done" : "wait"}"><span>이번 주 리스트</span><b>${wf ? "넣음" : "아직"}</b></a>`;
+  $g("todayBox").innerHTML = (day ? `<b>오늘 할 일 · ${KO_DAY[d]}요일 ${escG(day[0])}</b> <small class="hint">${done}/${items.length} 했음</small><div class="bar"><i style="width:${Math.round(done / items.length * 100)}%"></i></div><ul id="tdList">${items.map(([t, h], i) => { const k = `${d}-${i}`;
       return `<li class="${s.done[k] ? "done" : ""}"><label><input type="checkbox" data-k="${k}" ${s.done[k] ? "checked" : ""}><span>${escG(t)}</span></label>${h ? ` <a href="${href(h)}"${/^https?:/.test(h) ? ' target="_blank" rel="noopener"' : ""}>열기 →</a>` : ""}</li>`; }).join("")}</ul>` : `<b>쉬는 날</b><br>월요일에 주간 리스트부터 만듭니다.`)
     + `<div class="hint" style="margin-top:6px"><a id="lnkDash" href="dash.html">📊 내 대시보드</a> · <a href="${TOOL("my.html")}">📅 요일별 할 일 · 담당 업체 12곳</a> · <a href="${TOOL("yeonho.html")}#stmt">🧾 연호 거래명세서 → 재고리스트 · 입고</a></div>`;
   $g("todayBox").onchange = (e) => { const k = e.target.dataset.k; if (!k) return; try { s = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (x) { s = {}; } if (s.week !== wk) s = { week: wk, done: {} };
@@ -241,10 +266,16 @@ function renderFlowHome() {
     return `<div class="tile flow ${c.dark ? "dark" : ""} ${t ? "today" : ""}" id="f_${c.k}"><a class="go" id="c_${c.k}" href="${cardHref(c)}"${c.ext ? ' target="_blank" rel="noopener"' : ""}><b>${c.t}${t ? '<span class="tag">오늘</span>' : ""}</b><span>${escG(f.d || c.d)}</span>`
       + `<span class="need">📎 ${escG(c.need)}${wf ? " · ↺ 이번 주 리스트가 자동으로 들어갑니다" : ""}</span><span class="st">${pill(st)} <small>${escG(txt)}</small></span></a>`
       + (f.steps.length ? `<div class="steps">이어서: ${f.steps.map(([x, lbl]) => `<a id="c_${stepId(x)}" href="${stepHref(x)}">${lbl}</a>`).join("")}</div>` : "") + `</div>`; };
+  if (WHO !== "kim") {   // 남효주 PC: 오늘 버튼은 맨 위 「오늘 할 일」 안에, 여기는 나머지만
+    $g("cardsH").textContent = T.length ? "다른 일" : "하는 일"; $g("cardsRestH").style.display = "none";
+    $g("cardsToday").innerHTML = T.map(flow).join(""); $g("cardsToday").style.display = T.length ? "" : "none"; $g("cardsRest").innerHTML = R.map(flow).join("");
+    renderNamToday();
+  } else {
   $g("cardsH").innerHTML = T.length ? `오늘 할 일 <small>${KO_DAY[d]}요일 · 누르면 그 화면이 맞춰진 채 열립니다</small>` : `하는 일 <small>${d === 0 || d === 6 ? "오늘은 쉬는 날" : "오늘 정해진 메일은 없어요"}</small>`;
   $g("cardsToday").innerHTML = (T.length ? T : R).map(flow).join("");
   $g("cardsRest").innerHTML = T.length ? R.map(flow).join("") : ""; $g("cardsRestH").textContent = "다른 일"; $g("cardsRestH").style.display = T.length ? "" : "none";
-  /* 오늘 할 일 체크(오늘 할 일 화면과 같은 기록). 남효주 PC는 내 대시보드에 체크가 있어 홈 위쪽은 대시보드 안내 그대로 */
+  }
+  /* 오늘 할 일 체크(오늘 할 일 화면과 같은 기록). 남효주 PC는 renderNamToday */
   if (WHO === "kim") {
   const KEY = "gj_today_v1", items = (GJ_ROUTINE[d] || [null, []])[1], RT = { mon: cardHref(CARD.mon), diff: cardHref(CARD.diff), pal: cardHref(CARD.pal), po: cardHref(CARD.po), air: CARD.air.ext };
   let s = lsG.get(KEY, {}); if (s.week !== WK) s = { week: WK, done: {} };
