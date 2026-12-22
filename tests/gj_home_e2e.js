@@ -121,6 +121,15 @@ async function waitMails(page) { await page.waitForFunction(() => typeof RESULT 
     must((await h.isVisible("#moreCard")) && !(await h.isVisible("#moreTools")), "남효주 홈: 더 보기는 접힌 채");
     const navN = await h.$$eval("nav a", (x) => x.map((a) => a.getAttribute("href")));
     must(navN.length <= 7 && navN.includes("dash.html"), "남효주 위쪽 메뉴: 줄이고 내 대시보드 포함 = " + navN.join(","));
+    must((await h.$$eval("a", (x) => x.filter((a) => /홈/.test(a.textContent)).length)) === 1 && !/홈/.test(await h.textContent(".top")), "남효주 홈: 「홈」은 위쪽 메뉴에 한 번만");
+    must((await h.textContent("#sumTodo b")) === "0/7" && (await h.textContent("#sumList b")) === "넣음" && (await h.textContent("#sumWait b")) === "기록 없음", "남효주 홈: 요약 3칸 (할 일 · 회신 대기 · 리스트)");
+    must(!!(await h.$("#todayCard #cardsToday #f_mon")) && !!(await h.$("#todayCard #tdList")), "남효주 홈: 체크와 오늘 버튼이 한 칸에");
+    await h.check("#tdList input[data-k='1-0']");
+    must((await h.textContent("#sumTodo b")) === "1/7" && (await h.$eval(".bar i", (e) => e.style.width)) === "14%", "남효주 홈: 체크하면 요약·진행률이 바로 바뀜");
+    must(/공개 저장소/.test(await h.textContent("#wHint")), "남효주 홈: 올리기를 누르면 공개된다는 안내");
+    const lowPill = await h.$$eval(".tile .pill", (x) => { const L = (c) => { const v = c.match(/[\d.]+/g).slice(0, 3).map((n) => { n /= 255; return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      return x.filter((e) => { const s = getComputedStyle(e), a = L(s.color), b = L(s.backgroundColor); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5; }).map((e) => e.closest(".tile").id); });
+    must(!lowPill.length, "남효주 홈: 모든 카드의 했음·아직 글씨가 잘 보임 " + lowPill.join(","));
     // 계장님 이번 주 할 일 화면들
     for (const u of ["gj/today.html", "gj/away.html", "gj/print.html", "kim.html", "kim-print.html"]) {
       await h.goto(BASE + u); await h.waitForTimeout(300);
