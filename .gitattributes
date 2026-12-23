@@ -1,0 +1,2 @@
+# 윈도 bat 파일은 CRLF 줄바꿈이어야 한글 줄이 깨지지 않는다 (LF면 1_install.bat 설치가 실패)
+*.bat -text
