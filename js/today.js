@@ -5,8 +5,8 @@
 "use strict";
 const TD = { data: null, filter: "", busy: false };
 const TD_DRAFT_KEY = "today_make_drafts";
-const TD_PAGE_LABEL = { "ket-check.html": "🔍 KET 출하↔입고 대조", "invoice.html": "🧾 인보이스 대조", "check.html": "📝 수주 등록 확인", "inbound.html": "📦 입고 파일" };
-const TD_PAGE_EXT = { "inbound.html": /\.xlsx?$/i };   // 이 화면에는 엑셀만 넣는다 (업체 회신 메일의 PDF 등은 링크 없음)
+const TD_PAGE_LABEL = { "ket-check.html": "🔍 KET 출하↔입고 대조", "invoice.html": "🧾 인보이스 대조", "check.html": "📝 수주 등록 확인", "inbound.html": "📦 입고 파일", "request-check.html": "📨 태국 Request 검증", "stmt-check.html": "🧮 거래명세서 대조" };
+const TD_PAGE_EXT = { "inbound.html": /\.xlsx?$/i, "request-check.html": /\.xlsx?$/i };   // 이 화면에는 엑셀만 넣는다 (업체 회신 메일의 PDF 등은 링크 없음)
 
 function tdStatus(msg, warn) { const s = $("tdStatus"); s.textContent = msg; s.className = warn ? "warn" : "mut"; }
 async function tdLoad() {
@@ -60,6 +60,9 @@ function tdRender() {
     const items = ms.map((m) => (m.files.length ? m.files.map((f) => `${esc(f.name)} ${tdGoLink(m, f)}`).join("<br>") : `${esc(m.subject)} ${tdGoLink(m, { id: "" })}`)).join("<br>");
     todo.push(`<li><b>${esc(tdLabel(k))} ${ms.length}건</b><div style="margin:4px 0 8px">${items}</div></li>`);
   }
+  const th = d.mails.filter((m) => m.type === "new_po" || m.type === "th_request");   // 선적 가능일 회신 (ship-reply.html)
+  if (th.length) todo.push(`<li><b>✈ 태국 PO·REQUEST 선적 가능일 회신 ${th.length}건</b><div style="margin:4px 0 8px">` +
+    th.map((m) => `${esc(m.subject)} <a class="btn sm" href="ship-reply.html?mail=${encodeURIComponent(m.id)}" target="_blank" rel="noopener">✈ 선적 가능일 회신 ↗</a>`).join("<br>") + `</div></li>`);
   const miss = d.statements.missing, sw = d.statements.word || "금일";
   if (miss.length) todo.push(`<li><b>📄 ${sw} 거래명세서 아직 안 온 업체</b>: ${miss.map((v) => esc(v.name) + (v.last ? ` <span class="mut">(마지막 ${esc(v.last)})</span>` : "")).join(", ")}` +
     (d.drafts.some((x) => x.kind === "거래명세서 요청") ? ` <span class="chip on">요청 초안 만듦</span>` : ` <span class="mut">— [정형 회신 초안도 만들기]를 켜고 정리하면 요청 초안이 생깁니다</span>`) + `</li>`);

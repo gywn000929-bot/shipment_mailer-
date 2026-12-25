@@ -344,6 +344,19 @@ code{background:#EEF3FA;color:var(--navy);border-radius:4px;padding:1px 7px;font
  결과가 이상하면 <b>python inbox_router.py --days 3 --dry-run</b>으로 저장 없이 분류 결과 CSV만 뽑아 확인할 수 있습니다.</p>
 </section>
 
+<section id="shipreply"><h2>✈ 태국 PO·REQUEST 선적 가능일 회신</h2>
+ <p class="lead">태국 NEW PO·REQUEST 메일에 "Received. Thanks. It can be shipped by air ETD 18-Dec." 같은 회신을 품목별 날짜까지 채워 초안으로 만듭니다. <a href="ship-reply.html">ship-reply.html</a></p>
+ <ol class="steps">
+  <li>태국 주문서 엑셀(Order No·Item cd·Qty·Delivery date)이나 REQUEST AIR/SEA 파일을 넣습니다. 표를 복사해 붙여넣어도 됩니다.
+   아침 메일 정리를 했다면 <span class="btn">📧 아침 메일 정리에서 태국 메일 고르기</span> 또는 오늘 메일 정리 화면의 "✈ 선적 가능일 회신" 링크로 첨부가 바로 들어갑니다.</li>
+  <li>이번 주 <b>주간 리스트</b>(선박 및 에어리스트 엑셀)를 넣으면 STOCK이 있는 품목은 다음 에어/선박으로, 없으면 준비 기간(기본 7일, Maker별로 바꿀 수 있음) 뒤로 계산합니다. BALANCE 1도 모자라면 추가 발주 기간(기본 21일)으로 봅니다. 선박 ETD는 주간 리스트의 ETD 칸 날짜를 씁니다.</li>
+  <li>에어는 air-confirm과 같은 규칙: <b>화요일 에어</b>는 월요일 리스트까지, <b>금요일 에어</b>는 수요일 REMAIN까지 준비된 품목. 에어 요청은 에어, 선박 요청은 선박, PO는 선박으로 납기 안에 닿으면 선박·아니면 에어(바꿀 수 있음).</li>
+  <li>빨간 줄(납기보다 늦음·날짜 없음)은 방법을 바꾸거나 준비일을 직접 넣습니다. 재고가 일부만 있으면 나눠서 회신합니다.</li>
+  <li><span class="btn ok">📨 Outlook 회신 초안에 넣기</span>: 아침에 만든 "Received. Thanks." 초안이 있으면 그 초안을 이 글로 바꾸고(초안이 두 통 생기지 않음), 없으면 원 메일 전체 회신 초안을 만듭니다. 메일 작성기 프로그램이 없으면 <span class="btn ok">📧 .eml 초안 받기</span>.</li>
+ </ol>
+ <p class="lead">메일은 보내지 않습니다. 날짜는 계산 기준에 따른 예상이니 보내기 전에 꼭 확인하세요.</p>
+</section>
+
 <section id="ketcheck"><h2>🔍 KET 출하내역 ↔ 입고 대조</h2>
  <p class="lead">KET 출하내역 메일 첨부와 전산 입고 엑셀을 같이 넣어 입고가 안 맞는 품번을 찾습니다. <a href="ket-check.html">ket-check.html</a></p>
  <ol class="steps">
@@ -377,6 +390,28 @@ code{background:#EEF3FA;color:var(--navy);border-radius:4px;padding:1px 7px;font
   <li>경신전선은 단가표가 없어 같은 마감월(26일~다음 달 25일) 다른 입고 단가나 지난 마감월 단가를 <b>참고값</b>으로 보여 줍니다. 동가 변동이 반영되지 않으니 거래명세서와 확인하세요.</li>
    <li><b>5번 칸 LS 출고단가(태국 USD)</b>: 매월 1일 3번 칸에 그달 LS(비아이티) 단가표를 넣고(내수동가가 비어 있으면 표의 값으로 채움) 공지 환율(예: 1,340)을 넣습니다. 비아이티 입고 파일이나 태국 출고 파일을 넣으면 품목마다 출고단가 = 당월 원화 단가 × 1.06 ÷ 환율(소수 5자리 반올림)을 보여 주고, 출고 파일이면 전산 출고단가가 계산과 같은지 확인합니다. 환율은 달마다 기억합니다.</li>
 </ol>
+</section>
+
+<section id="requestcheck"><h2>📨 태국 Request · Forecast 검증</h2>
+ <p class="lead">태국이 보내는 선박 Request(F1·F2)와 FORECAST DAE-A HOLDINGS(F1·F2)를 같이 넣으면 요청이 이상한 품목을 찾고, Ms. Nit 앞 영문 질의 메일 초안까지 만듭니다. <a href="request-check.html">request-check.html</a></p>
+ <ol class="steps">
+  <li>파일 네 개를 한꺼번에 넣습니다(🌅 오늘 메일 정리에서 "태국 REQUEST" 메일 첨부를 바로 넣어도 됩니다). 파일 이름의 F1·F2로 공장을 나눕니다.</li>
+  <li>기준일(보통 오늘)부터 <b>가까운 선박 3척 중 마지막 ETD + 10일</b>(태국 도착)까지 쓸 양을 월 FC로 날짜 비율 계산하고, 현지재고(Stock+Over Out)를 빼서 순부족을 냅니다. 각 ETD 시트의 <b>마지막 차수</b>를 지금 요청으로 봅니다.</li>
+  <li>요청누락(순부족 1,000개·1팩 이상인데 요청 0) · 요청과소(순부족 5,000 이상인데 가까운 선박 요청이 절반 미만) · 과다요청(재고로 다다음 달 말까지 충분한데 요청) · FC미등록 · SUMMARY 중복 행 · 팩 단위 배수 · 재고기준차이(PRICE 재고 &gt; FC 재고)를 보여 줍니다. 기준 숫자는 화면에서 바꿀 수 있습니다.</li>
+  <li><span class="btn ok">📥 검증 결과 엑셀 받기</span> → 요약 + 항목별 시트. <span class="btn">✉ 메일 초안 받기</span> → 결과 엑셀을 첨부한 .eml(보내지 않음).</li>
+ </ol>
+ <p class="lead">2026-12-10 손으로 만든 검증(누락 92 · 과소 112 · 과다 10 · FC미등록 22 · 중복 15 · 팩 2)과 같은 입력에서 같은 건수가 나옵니다.</p>
+</section>
+
+<section id="stmtcheck"><h2>🧮 거래명세서 수량·단가 대조</h2>
+ <p class="lead">업체 거래명세서를 전산 입고 엑셀·단가표와 맞춰 수량이나 단가가 다른 품목만 빨갛게 보여 줍니다. <a href="stmt-check.html">stmt-check.html</a></p>
+ <ol class="steps">
+  <li><b>거래명세서</b>를 넣습니다. 글자 있는 PDF(필룩스)·엑셀(연호)은 바로 읽고, 스캔본(SKM_…pdf)·사진은 이 브라우저 안에서 글자를 읽습니다. 아침 메일 정리를 쓰면 "📧 메일에서 받은 파일 넣기"로 바로 넣을 수 있습니다.</li>
+  <li><b>전산 입고 엑셀</b>(ERP 입고 조회 엑셀)을 넣습니다. 같은 업체·명세서 날짜부터 3일 뒤까지 입고를 품목별로 더해 비교합니다.</li>
+  <li><b>단가표</b>(선택)를 넣으면 이 PC에 기억해 두고 단가표 단가와도 비교합니다. 명보 연동단가표처럼 동가 구간표는 이번 달 동가를 넣으면 그 구간 단가로 봅니다.</li>
+  <li>빨간 줄(단가 다름·수량 다름)을 확인하고, <b>엑셀 받기</b> 또는 <b>업체 확인 메일 초안</b>(.eml, 자동 발송 없음)을 받습니다.</li>
+ </ol>
+ <p class="hint">품목은 명세서 품목코드 → 전산 거래처 품목코드, 없으면 품명 낱말(X·*, 띄어쓰기, 색상 약어 무시)로 맞춥니다. 잘못 맞은 줄은 "전산 품목" 칸에서 고르면 다음부터 그대로 씁니다. 스캔본 글자 읽기는 숫자가 틀릴 수 있어 "명세서 읽은 줄" 시트로 한 번 확인하세요.</p>
 </section>
 
 <section id="pallet"><h2>🧱 주간 파렛트 수량 취합</h2>
