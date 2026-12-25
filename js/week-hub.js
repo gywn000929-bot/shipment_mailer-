@@ -110,8 +110,18 @@ function whPick(role) {
 }
 async function whAdd(role, files) {
   if (!files.length) return;
-  try { for (const f of files) await wkPut(wkCur(), role, f, "week.html"); toast(`${WK_ROLES[role].label}에 ${files.length}개를 넣었습니다`); } catch (e) { toast(String(e.message || e)); }
+  try { for (const f of files) await wkPut(wkCur(), role, f, "week.html"); if (role === "list" && wkCur() === wkKey()) await whToWeekFile(files[files.length - 1]); toast(`${WK_ROLES[role].label}에 ${files.length}개를 넣었습니다`); } catch (e) { toast(String(e.message || e)); }
   whRender();
+}
+/* 「이번 주 리스트」(weekfile.js: 홈·메일 작성기 등이 같이 쓰는 보관함)와 맞추기 */
+async function whToWeekFile(f) {   // 여기에 넣은 이번 주 리스트 → 다른 화면의 「↺ 이번 주 리스트」에서도 쓰게
+  if (!window.WeekFile) return;
+  try { if ((await WeekFile.check(f)).ok) await WeekFile.save(f, "week"); } catch (e) { console.error(e); }
+}
+const WH_WF_LS = "week_list_sync_v1";   // 마지막으로 가져온 이번 주 리스트의 넣은 시각. 여기서 뺀 파일이 다시 생기지 않게
+async function whFromWeekFile() {   // 홈 등에 넣어 둔 이번 주 리스트 → 이 화면의 주간 리스트 칸
+  const m = window.WeekFile && WeekFile.info(); if (!m || store.get(WH_WF_LS, "") === m.at) return;
+  try { const f = await WeekFile.load(); if (!f) return; await wkPut(wkKey(), "list", f, "이번 주 리스트"); store.set(WH_WF_LS, m.at); whRender(); } catch (e) { console.error(e); }
 }
 function initWeekHub() {
   const ph = $("whPhases");
@@ -140,6 +150,7 @@ function initWeekHub() {
     for (const r of WH_RECS) await wkDel(r.id); whRender();
   };
   document.addEventListener("wk:cur", whRender);
-  whRender();
+  window.addEventListener("weekfile", whFromWeekFile);   // 올려 둔 리스트를 받아 왔을 때
+  whRender(); whFromWeekFile();
 }
 window.addEventListener("DOMContentLoaded", initWeekHub);

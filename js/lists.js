@@ -179,12 +179,14 @@ function parseAir(wb, { friday = false, extraWbs = [] } = {}) {
       if (!cNeed || isUrgent(r["NEED ETD"])) return ++why.urg;
       return false;
     });
+    rows.tueSkipped = before - rows.length;
     log(`[화요일 에어] ${before}건 중 ${rows.length}건 요청: ${allVend.join("·")} 전체 ${why.all}건 + 에어 장납 ${why.ll}건 + NEED ETD URGENT ${why.urg}건 (나머지 ${before - rows.length}건은 URGENT가 아니라 뺌)`);
     if (!cNeed) log("   [확인] NEED ETD 열이 없어 URGENT로 거를 수 없습니다. 전부 넣었습니다.", "warn");
     if (!ll.from) log("   [확인] '에어 장납' 시트를 못 찾았습니다(시트 이름에 '장납'이 들어가야 함). 장납 품목도 URGENT가 아니면 빠졌습니다.", "warn");
     else log(`   에어 장납 목록: ${ll.from}, ${ll.items.length}품목`, ll.old ? "warn" : "info");
   }
-  rows.mode = mode; rows.weekMonday = weekMonday;
+  const skipped = rows.tueSkipped || 0;
+  rows.mode = mode; rows.weekMonday = weekMonday; rows.tueSkipped = skipped;
   return rows;
 }
 

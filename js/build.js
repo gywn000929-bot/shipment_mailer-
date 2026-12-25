@@ -67,6 +67,28 @@ function readInputs(fileName, wb) {
       }
       if (byFac.size) continue;
     }
+    const hs = headerRowOf(rows, ["거래처품목코드", "출고수량"], 5);
+    if (hs >= 0) {   // 전산 출고(Stock) 원본: 한 파일에 F1·F2·F5가 같이 들어 있다. 공장은 고객주문번호/수주번호 앞 F1·F2·F5로 나누고,
+      // PALLET No가 A(…)인 줄은 이전 주에 나갔는데 처리가 안 된 것이라 실물 재고가 아니므로 뺀다.
+      const hd = rows[hs].map(nsp), cC = hd.indexOf("거래처품목코드"), cQ = hd.indexOf("출고수량"), cN = hd.findIndex((c) => /^품목명/.test(c)),
+        cP = hd.findIndex((c) => /^(PALLETNO|파렛트|팔레트)/.test(c)), cO = ["고객주문번호", "수주번호", "수주처"].map((k) => hd.indexOf(k)).filter((i) => i >= 0);
+      const facOf = (r) => { for (const i of cO) { const m = nsp(r[i]).match(/^F([125])/); if (m) return "F" + m[1]; } return (slotOf(sn, "") || slotOf(fileName.replace(/\.[^.]+$/, ""), "")).slice(0, 2); };
+      const byFac = new Map(); let palOut = 0, noFac = 0;
+      for (const r of rows.slice(hs + 1)) {
+        const cd = clean((r || [])[cC]); if (!isCode(cd)) continue;
+        if (cP >= 0 && /^A\s*\(/i.test(clean(r[cP]))) { palOut++; continue; }
+        const f = facOf(r); if (!/^F[125]$/.test(f)) { noFac++; continue; }
+        if (!byFac.has(f)) byFac.set(f, new Map());
+        const m = byFac.get(f), x = m.get(cd) || { nm: cN >= 0 ? clean(r[cN]) : "", q: 0 }; x.q += toNum(r[cQ]); m.set(cd, x);
+      }
+      const jst = /JST/i.test(sn + fileName);
+      for (const [f, m] of byFac) {
+        const slot = `${f} ${jst ? "JST " : ""}Sto`;
+        const prev = out.findIndex((x) => x.slot === slot); if (prev >= 0) out.splice(prev, 1);
+        out.push({ ...base, kind: "bal", slot, raw: true, stockRaw: true, palOut, noFac, rows: [["FAC", "거래처 품목코드", "품목명", "출고수량 합계"], ...[...m].map(([cd, x]) => [f, cd, x.nm, x.q])], codeCol: 1, valCol: 3 });
+      }
+      if (byFac.size) continue;
+    }
     const hf = headerRowOf(rows, ["FAC", "ITEMCD"], 5);
     if (hf >= 0) {   // 전산 Stock(출고수량 합계) 모양: FAC | ITEM CD | Part Name | Shipped Q'ty. 공장은 FAC 칸으로, Stock/Balance는 머리글·이름으로
       const hd = rows[hf].map(nsp), cF = hd.indexOf("FAC"), cC = hd.indexOf("ITEMCD");
@@ -79,7 +101,7 @@ function readInputs(fileName, wb) {
           const slot = `${f} ${jst ? "JST " : ""}${kind}`;
           const own = facs.length === 1;   // 공장 하나만 든 시트(F1·F2·F5)가 합계 시트보다 먼저
           const prev = out.findIndex((x) => x.slot === slot);
-          if (prev >= 0 && !own) continue;
+          if (prev >= 0 && (!own || out[prev].stockRaw)) continue;   // 출고 원본 시트(A(…) 팔레트를 뺀 것)가 있으면 그것을 쓴다
           if (prev >= 0) out.splice(prev, 1);
           out.push({ ...base, kind: "bal", slot, codeCol: cC, valCol: cV, rows: rows.filter((r, i) => i > hf && nsp((r || [])[cF]) === f) });
         }
@@ -106,10 +128,9 @@ async function addBuildFiles(files) {
 function addWorkbook(name, wb) {
   const got = readInputs(name, wb);
   if (!got.length) { toast(`${name}: 쓸 수 있는 표를 찾지 못했습니다`); return 0; }
-  for (const g of got) {   // 같은 종류·같은 자리는 새 파일로 바꾼다
-    BUILD.inputs = BUILD.inputs.filter((x) => !(x.kind === g.kind && (g.kind === "vendor" || (g.kind === "bal" && g.slot && x.slot === g.slot) || (x.file === g.file && x.sheet === g.sheet))));
-    BUILD.inputs.push(g);
-  }
+  // 같은 종류·같은 자리는 새 파일로 바꾼다. 한 시트에서 나온 여러 자리(Stock 하나에 F1·F2·F5)는 모두 남긴다.
+  const old = BUILD.inputs.filter((x) => !got.some((g) => x.kind === g.kind && (g.kind === "vendor" || (g.kind === "bal" && g.slot ? x.slot === g.slot : x.file === g.file && x.sheet === g.sheet))));
+  BUILD.inputs = [...old, ...got];
   return got.length;
 }
 // 메일 본문의 표를 복사해 붙여넣기: 아웃룩에서 복사하면 HTML 표가 같이 오므로 그것을 먼저 쓰고, 없으면 탭으로 나뉜 글자를 쓴다
@@ -457,7 +478,7 @@ function listFileName() {
 const KIND_KO = { sea: "선박 요청", air: "에어 리포트", bal: "전산 Balance/Stock", vendor: "거래처 표" };
 function renderBuild() {
   const I = BUILD.inputs, saved = currentVendorTable();
-  $("bdList").innerHTML = I.length ? "<tr><th>파일</th><th>시트</th><th>종류</th><th>자리</th></tr>" + I.map((x, i) => `<tr><td>${esc(x.file)}</td><td>${esc(x.sheet)}${x.raw ? " <small>(합계 전 원본 → 품목별로 더함)</small>" : ""}</td><td>${KIND_KO[x.kind]}</td><td>${x.kind === "bal"
+  $("bdList").innerHTML = I.length ? "<tr><th>파일</th><th>시트</th><th>종류</th><th>자리</th></tr>" + I.map((x, i) => `<tr><td>${esc(x.file)}</td><td>${esc(x.sheet)}${x.stockRaw ? ` <small>(출고 원본 → 공장·품목별로 더함${x.palOut ? `, PALLET No A(…) ${x.palOut}줄 뺌` : ""}${x.noFac ? `, 공장 모름 ${x.noFac}줄 뺌` : ""})</small>` : x.raw ? " <small>(합계 전 원본 → 품목별로 더함)</small>" : ""}</td><td>${KIND_KO[x.kind]}</td><td>${x.kind === "bal"
     ? `<select data-b="${i}"><option value="">(골라 주세요)</option>${SLOTS.map((s) => `<option ${s === x.slot ? "selected" : ""}>${s}</option>`).join("")}</select>`
     : x.kind === "sea" && x.noFac ? `<select data-f="${i}"><option value="">(공장을 골라 주세요)</option>${["F1", "F2", "F5"].map((f) => `<option ${f === x.fac ? "selected" : ""}>${f}</option>`).join("")}</select>`
     : x.kind === "sea" ? esc((x.facs || []).join(", ")) : ""}</td></tr>`).join("") : "";
@@ -488,6 +509,17 @@ function renderBuild() {
       + `<div class="hint">B-R이 음수(부족)인 품목: 선박 ${o.ship.filter((r) => r.br < 0).length}줄 / 에어 ${o.air.filter((r) => r.br < 0).length}줄 · BALANCE를 못 찾은 품목: 선박 ${o.ship.filter((r) => r.bal == null).length}줄</div>`;
   }
 }
+// 만든 리스트를 이 PC에 「이번 주 리스트」로 보관 → 메일 작성기·입고 파일·발주 점검·연호 등에서 「↺ 이번 주 리스트 넣기」로 다시 넣을 수 있다.
+// 보관에 실패해도 리스트 만들기·받기는 그대로 된다. 고쳐서 보낸 리스트를 메일 작성기에 넣으면 그 파일로 바뀐다.
+async function keepWeekList() {
+  const el = $("bdKept"); if (el) el.textContent = "";
+  if (!BUILD.out || !window.WeekFile) return;
+  try {
+    const name = listFileName();
+    await WeekFile.save(new File([await listBytes()], name, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), "list");
+    if (el) el.textContent = `📌 「${name}」을 이 PC에 이번 주 리스트로 보관했습니다. 메일 작성기·입고 파일 화면의 「↺ 이번 주 리스트 넣기」로 바로 넣을 수 있어요. (엑셀에서 고쳐서 보낸 리스트가 있으면, 그 파일을 메일 작성기에 넣을 때 그 파일로 바뀝니다)`;
+  } catch (e) { console.error(e); }
+}
 function bindBuild() {
   bindDrop("dropBuild", "bdFiles", "bdName");
   $("bdFiles").addEventListener("change", () => addBuildFiles([...$("bdFiles").files]));
@@ -502,7 +534,8 @@ function bindBuild() {
     if (t.dataset.b == null) return; BUILD.inputs[+t.dataset.b].slot = t.value; BUILD.out = null; renderBuild(); });
   $("btnBuildClear").onclick = () => { BUILD.inputs = []; BUILD.out = null; $("bdFiles").value = ""; $("bdName").textContent = "아직 없음"; $("dropBuild").classList.remove("has"); renderBuild(); };
   $("btnBuild").onclick = () => { try { buildLists(); } catch (e) { console.error(e); toast(String(e.message || e)); BUILD.out = null; } renderBuild();
-    if (BUILD.out && typeof recordShipLog === "function") { try { recordShipLog(BUILD.out); } catch (e) { console.error(e); } } };   // 차월 선박 요청 현황(monthly.html)용 기록. 실패해도 리스트 만들기에는 영향 없음
+    if (BUILD.out && typeof recordShipLog === "function") { try { recordShipLog(BUILD.out); } catch (e) { console.error(e); } }   // 차월 선박 요청 현황(monthly.html)용 기록. 실패해도 리스트 만들기에는 영향 없음
+    keepWeekList().then(shareState); };
   const toWeek = (bytes) => { if (typeof wkPut === "function") wkPut(wkCur(), "list", { name: listFileName(), bytes }, "list.html").catch((e) => console.error(e)); };   // 주차 데이터(week.js)에도 넣어 다른 화면에서 다시 올리지 않게
   $("btnBuildDl").onclick = async () => { const lb = await listBytes(); download(new Blob([lb]), listFileName()); toWeek(lb); if (typeof workLog === "function") workLog("list", listFileName(), `주간 리스트: ${listFileName().replace(/\.xlsx$/, "")}`); };
   $("btnBuildUse").onclick = async () => {   // 만든 리스트를 메일 작성기 화면으로 넘긴다 (이 PC의 브라우저 안에서만 전달)
@@ -512,5 +545,46 @@ function bindBuild() {
       location.href = "index.html" + location.search;
     } catch (e) { console.error(e); toast("바로 넘기지 못했습니다. '리스트 엑셀 받기'로 받은 뒤 메일 작성기에 넣어 주세요."); }
   };
+  bindShare();
   renderBuild();
+}
+// 이번 주 리스트를 계장님 PC에도: 이 PC에 보관한 리스트를 저장소 weeklist/ 에 올린다(js/weekfile.js). 계장님 화면(who=kim)에는 안 보인다
+async function shareState() {
+  const el = $("shareState"); if (!el || !window.WeekFile) return;
+  const m = WeekFile.info(), sh = await WeekFile.sharedInfo();
+  const mine = m ? `이 PC: <b>${esc(m.name)}</b> (${WeekFile.stamp(m.at)})` : "이 PC: 이번 주 리스트 없음 — 먼저 리스트를 만들어 주세요";
+  const up = sh && sh.wk === WeekFile.thisWk() ? `올라간 것: <b>${esc(sh.name)}</b> (${WeekFile.stamp(sh.at)})${m && sh.at === m.at ? " ✔ 같음" : m && m.at > sh.at ? " — 이 PC에 더 새 리스트가 있어요" : ""}`
+    : WeekFile.sharedAt() && m && WeekFile.sharedAt() === m.at ? "올라간 것: 방금 올림 (1~2분 뒤 반영)" : "올라간 것: 이번 주 리스트 없음";
+  el.innerHTML = `${mine}<br>${up}${WeekFile.token() ? "" : "<br><span class=\"warn\">GitHub 열쇠가 아직 없습니다. '열쇠 넣기'를 먼저 눌러 주세요.</span>"}`;
+}
+function askKey() {
+  const v = prompt("GitHub 열쇠(토큰)를 붙여 넣어 주세요. 이 PC 브라우저에만 저장됩니다.\n만드는 곳: github.com → Settings → Developer settings → Fine-grained tokens\n(저장소 shipment_mailer- 만, Contents: Read and write)", "");
+  if (v == null) return false; WeekFile.token(v.trim()); shareState(); return !!v.trim();
+}
+function bindShare() {
+  const box = $("shareBox"); if (!box || !window.WeekFile) return;
+  if (new URLSearchParams(location.search).get("who") === "kim") { box.style.display = "none"; return; }
+  $("btnShareKey").onclick = askKey;
+  $("btnShare").onclick = async () => {
+    if (!WeekFile.token() && !askKey()) return;
+    const b = $("btnShare"); b.disabled = true; b.textContent = "올리는 중…";
+    try { const m = await WeekFile.push(); toast(`「${m.name}」을 올렸습니다. 1~2분 뒤 계장님 PC에서 보입니다.`); }
+    catch (e) { console.error(e); toast(String(e.message || e)); }
+    finally { b.disabled = false; b.textContent = "☁ 계장님 PC에도 올리기"; shareState(); }
+  };
+  // 이미 만들어 둔 리스트 엑셀을 골라 이 PC의 이번 주 리스트로 보관하고 바로 올린다
+  $("btnShareFile").onclick = () => { if (!WeekFile.token() && !askKey()) return; $("shareFile").value = ""; $("shareFile").click(); };
+  $("shareFile").onchange = async (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    if (!/\.xls[xm]?$/i.test(f.name)) { toast("엑셀 파일(.xlsx)만 올릴 수 있습니다."); return; }
+    if (!confirm(`「${f.name}」을 이번 주 리스트로 올릴까요?\n계장님 PC에 올라가 있던 리스트는 이 파일로 바뀝니다.`)) return;
+    const b = $("btnShareFile"); b.disabled = true; b.textContent = "올리는 중…";
+    try {
+      await WeekFile.save(f, "list");
+      const m = await WeekFile.push(); toast(`「${m.name}」을 올렸습니다. 1~2분 뒤 계장님 PC에서 보입니다.`);
+    } catch (err) { console.error(err); toast(String(err.message || err)); }
+    finally { b.disabled = false; b.textContent = "📂 만들어 둔 리스트 파일로 올리기"; shareState(); }
+  };
+  window.addEventListener("weekfile", shareState);
+  shareState();
 }

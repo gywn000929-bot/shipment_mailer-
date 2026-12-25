@@ -20,15 +20,16 @@ const WK_ROLES = {
   invoice: { icon: "🧾", label: "인보이스", desc: "태국으로 보내는 인보이스 엑셀" },
   permit: { icon: "🛃", label: "수출필증", desc: "관세사가 보낸 필증·면장 PDF" },
 };
-// 화면별 파일 칸 → 역할. zone: 단추를 넣을 칸(없으면 칸 다음), multi: 여러 파일을 한꺼번에 받는 칸
+// 화면별 파일 칸 → 역할. zone: 단추를 넣을 칸(없으면 칸 다음), multi: 여러 파일을 한꺼번에 받는 칸,
+// wf: 「↺ 이번 주 리스트 다시 넣기」(weekfile.js)가 있는 칸 → 리스트 단추를 또 만들지 않는다(저장은 그대로)
 const WK_PAGES = {
   "index.html": [
-    { inp: "ship", zone: "dropShip", role: "list" }, { inp: "remainFile", zone: "dropRemain", role: "remain" },
-    { inp: "pdf", zone: "dropPdf", role: "order", multi: true }, { inp: "ordList", zone: "dropOrdList", role: "list" },
+    { inp: "ship", zone: "dropShip", role: "list", wf: true }, { inp: "remainFile", zone: "dropRemain", role: "remain" },
+    { inp: "pdf", zone: "dropPdf", role: "order", multi: true }, { inp: "ordList", zone: "dropOrdList", role: "list", wf: true },
     { inp: "intFile", zone: "dropInt", role: "list" },
   ],
   "list.html": [{ inp: "bdFiles", zone: "dropBuild", role: "request", multi: true }],
-  "inbound.html": [{ inp: "inFiles", zone: "dropIn", role: "reply", multi: true, listToo: true }, { inp: "jstWeekly", after: "btnJstWeekly", role: "list" }],
+  "inbound.html": [{ inp: "inFiles", zone: "dropIn", role: "reply", multi: true, listToo: true, wf: true }, { inp: "jstWeekly", after: "btnJstWeekly", role: "list", wf: true }],
   "ket.html": [{ inp: "rpaFiles", zone: "dropRpa", role: "ketShip", multi: true }],
   "ket-check.html": [{ inp: "cmpShipFiles", zone: "dropCmpShip", role: "ketShip", multi: true }, { inp: "cmpInFiles", zone: "dropCmpIn", role: "inbound", multi: true }],
   "invoice.html": [{ inp: "invFile", zone: "dropInv", role: "invoice" }, { inp: "rcvFile", zone: "dropRcv", role: "inbound" }],
@@ -157,7 +158,7 @@ async function wkChips() {
       chip.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); });   // 칸을 눌러 파일 고르기 창이 뜨지 않게
       if (sp.zone) anchor.appendChild(chip); else anchor.insertAdjacentElement("afterend", chip);
     }
-    const offers = [sp.role, ...(sp.listToo ? ["list"] : [])].map((role) => {
+    const offers = [sp.role, ...(sp.listToo ? ["list"] : [])].filter((role) => !(sp.wf && role === "list" && window.WeekFile)).map((role) => {
       const mine = rs.filter((r) => r.role === role); return { role, use: sp.multi ? mine : mine.slice(0, 1) };
     }).filter((o) => o.use.length);
     chip.hidden = !offers.length; chip.innerHTML = "";

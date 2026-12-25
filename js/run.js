@@ -41,6 +41,7 @@ const dupChkKey = (week, d) => `${week}|${d.vendor}|${norm(d.cd)}`;
 // 업체 메모에 "주문서 … 첨부"가 적힌 업체(대아산업)는 출하 요청 메일에 주문서 PDF가 같이 가야 한다.
 // 주간 리스트와 주문서 PDF를 함께 놓거나, 결과 목록의 "📎 주문서 PDF 붙이기"로 고르면 그 업체의 PO 쪽만 잘라 붙인다.
 // 붙인 PO 번호는 중복 기록(po|번호)에도 넣어, 나중에 주문서 메일을 만들 때 "이미 보낸 PO"로 알려 준다.
+const AIR_ALL_ASK = {};   // 이 화면에서 이미 물어본 답 (파일 이름|빠진 건수 → 모두 넣기 여부)
 let SHIP_PDFS = { forFile: "", files: [] };   // 리스트와 함께 놓은 주문서 PDF (그 리스트 파일 이름일 때만 씀)
 const needsPo = (v) => !!v && /주문서.*첨부/.test(v.memo || "");
 async function attachPoToShip(mails, files) {
@@ -79,7 +80,10 @@ async function runShip(fromPaste = false) {
   try {
     const S = CONFIG.settings;
     const includeZero = !["N", "NO", "X", "0"].includes(clean(S["수량없는행포함"] ?? "Y").toUpperCase());
-    const etdCount = parseInt($("etd").value) || parseInt(S["ETD열개수"]) || 2;
+    // 다음 주 수량까지 요청할 업체 (화면의 "다음 주 수량까지" 칸). 이 업체는 선박 ETD 첫 두 열(이번 주·다음 주)을 모두 노란색으로 요청
+    const nextWk = $("nextWk") ? splitList($("nextWk").value).map(matchAlias) : [];
+    let etdCount = parseInt($("etd").value) || parseInt(S["ETD열개수"]) || 2;
+    if (nextWk.length && etdCount < 2) { etdCount = 2; log("[다음 주 수량] 다음 주 열이 필요해 ETD 범위를 2주로 넓혔습니다.", "warn"); }
     let ship = [], etdSel = [], air = [], hasSum = false;
     const wbShip = fShip ? XLSX.read(await fShip.arrayBuffer(), { type: "array", cellDates: true }) : null;
     let wbAir = fAir ? (fAir === fShip ? wbShip : XLSX.read(await fAir.arrayBuffer(), { type: "array", cellDates: true })) : null;
@@ -95,6 +99,16 @@ async function runShip(fromPaste = false) {
     if (airWb) {
       try { air = parseAir(airWb, { friday, extraWbs: [wbShip, wbAir].filter((w) => w && w !== airWb) }); }
       catch (e) { if (wbAir || friday) throw shipErr && !wbAir ? new Error(shipErr.message + " / " + e.message) : e; log("에어리스트 없음 (선박 파일에 에어 표도 없음) → 선박만 진행"); }
+      // 월요일 리스트(화요일 에어): URGENT가 아니라 뺀 품목이 있으면 이번 주에 모두 넣을지 묻는다 (같은 파일은 한 번만 묻고 답을 기억)
+      if (!friday && air.tueSkipped > 0 && air.mode !== "remain") {
+        const key = `${(fShip || fAir).name}|${air.tueSkipped}`;
+        if (!(key in AIR_ALL_ASK)) AIR_ALL_ASK[key] = confirm(`에어리스트에 URGENT가 아닌 품목이 ${air.tueSkipped}건 있습니다.\n\nURGENT가 아닌 것도 모두 이번 에어에 넣을까요?\n\n[확인] 모두 넣기   [취소] 지금처럼 URGENT만`);
+        if (AIR_ALL_ASK[key]) {
+          const keep = $("tueRule").checked; $("tueRule").checked = false;
+          try { air = parseAir(airWb, { friday, extraWbs: [wbShip, wbAir].filter((w) => w && w !== airWb) }); } finally { $("tueRule").checked = keep; }
+          log(`[에어 전체] 이번 주는 URGENT가 아닌 품목도 모두 넣었습니다 (에어 ${air.length}건). URGENT만 넣으려면 화면을 새로 고친 뒤 다시 만들고 [취소]를 누르세요.`, "warn");
+        } else log(`[에어] URGENT만 넣었습니다. 모두 넣으려면 화면을 새로 고친 뒤 다시 만들고 [확인]을 누르세요.`);
+      }
       if (!wbAir && !friday && air.length) log(`[참고] 에어리스트를 따로 넣지 않아, 선박리스트 파일 안의 에어 표를 함께 사용합니다. (에어를 빼려면 고급 설정 → "같은 파일의 에어 표 자동 사용" 해제)`, "warn");
     }
     const fri = friday && air.mode === "remain";
@@ -120,6 +134,9 @@ async function runShip(fromPaste = false) {
     const only = typed.length ? typed : (mine || []);   // "특정 업체만" 칸이 우선, 비어 있으면 "내 업체만"
     if (!typed.length && mine) log(`[내 업체만] ${mine.length}곳만 만듭니다. 전체를 만들려면 "내 업체만" 체크를 끄세요.`, "warn");
     const commonCc = splitList(S["공통참조"]);
+    const badNext = nextWk.filter((x) => !CONFIG.vendors[x]);
+    if (badNext.length) log(`[다음 주 수량] 설정에 없는 업체 이름: ${badNext.join(", ")} → 업체 이름을 확인하세요`, "warn");
+    if (nextWk.length) log(`[다음 주 수량까지] ${nextWk.filter((x) => CONFIG.vendors[x]).join(", ")}`, "head");
 
     const shipAll = ship;
     if (ship.length && !includeZero) ship = ship.filter((r) => r._hasQty);
@@ -150,7 +167,9 @@ async function runShip(fromPaste = false) {
       if (dups.length) { RESULT.airShipDup.push(...dups); log(`   🚨 에어·선박 겹침 ${dups.length}품목: 이번 주 에어와 선박에 같은 품목이 있습니다 → 전산 일자(에어 ${koDate(airDate)})·실물 운송 구분 확인`, "warn"); dups.forEach((d) => log(`      ${d.cd}  ${d.name}  에어 ${fmtNum(d.air)} / 선박 ${fmtNum(d.ship)}`, "warn")); }
       log(`   받는 사람: ${v.to.join(", ")}`); if (v.cc.length) log(`   추가 참조: ${v.cc.join(", ")}`); if (v.memo) log(`   메모: ${v.memo}`, "warn");
       const attached = v.attach && s.length > 0;
-      const attachments = attached ? [{ name: safeName(`${subjectBase}_${v.name}.xlsx`), data: vendorXlsx(s, a, etdSel) }] : [];
+      const reqN = nextWk.includes(n) && etdSel.length > 1 ? 2 : 1;   // 요청하는 ETD 열 수 (다음 주 수량까지면 2)
+      if (reqN > 1) log(`   [다음 주 수량까지] ${etdSel[0]} + ${etdSel[1]} 두 주를 노란색으로 요청합니다. 입고 파일 요청 수량은 두 주 합입니다.`, "warn");
+      const attachments = attached ? [{ name: safeName(`${subjectBase}_${v.name}.xlsx`), data: vendorXlsx(s, a, etdSel, reqN) }] : [];
       // 입고 파일(전산에 올리는 엑셀). 선박: 업체에 보낸 줄 전부(이번 주 요청 0인 줄도, 업체가 0도 적어 보냄). 에어: 따로 "MMDD 업체 AIR.xlsx"(머리줄 "AIR 02-DEC-26")
       // Fac → 1010/1060/1150, 업체코드 넣기
       const inbounds = [], vcode = v.code || store.get("mailmaker_vendor_codes", {})[n] || "";
@@ -161,9 +180,9 @@ async function runShip(fromPaste = false) {
         inbounds.push(f); RESULT.extraFiles.push({ name: "입고파일/" + f.name, data: f.data, inbound: true });
         log(`   입고 파일: ${f.name} (${rows.length}줄)${vcode ? "" : "  [확인] 업체코드가 없어 빈칸입니다 → ⚙ 업체·설정 고치기에서 '전산 업체코드'를 넣어 주세요"}`, vcode ? "" : "warn");
       };
-      addInb(s.map((r) => ({ fac: r.Fac, cd: r["ITEM CD"], maker: r.MAKER, nm: r["ITEM NM"], req: toNum(r[etdSel[0]]), recv: null })), etdSel[0], shipDate, "");
+      addInb(s.map((r) => ({ fac: r.Fac, cd: r["ITEM CD"], maker: r.MAKER, nm: r["ITEM NM"], req: etdSel.slice(0, reqN).reduce((t, c) => t + toNum(r[c]), 0), recv: null })), etdSel[0], shipDate, "");
       addInb(a.filter((r) => toNum(r["Purchase request"]) > 0).map((r) => ({ fac: r.FAC, cd: r["Item cd"], maker: r.Maker, nm: r["Part Name"], req: toNum(r["Purchase request"]), recv: null })), "AIR " + fmtCellDate(airDate).toUpperCase(), airDate, " AIR");
-      RESULT.mails.push({ kind: "ship", vendor: n, subject, to: v.to, cc: uniq([...commonCc, ...v.cc]), body: buildShipBody(v, a, s, etdSel, airDate, shipDate, S, attached, fri), attachments, inbounds, note: [dups.length ? `🚨 에어·선박 겹침 ${dups.length}품목 (${dups.map((d) => d.cd).join(", ")}) — 에어 품목이 선박 입고 파일에도 들어 있습니다. 전산 일자와 실물 운송 구분을 확인하세요` : "", v.memo ? "메모: " + v.memo + (needsPo(v) && !fri ? " → 📎 주문서 PDF 붙이기를 누르거나, 리스트와 주문서 PDF를 함께 끌어다 놓으세요" : "") : ""].filter(Boolean).join(" / "), ship: s, air: a, noTo, include: !noTo, keys: [`${fri ? "airfri" : "ship"}|${RESULT.weekKey}|${n}`] });
+      RESULT.mails.push({ kind: "ship", vendor: n, subject, to: v.to, cc: uniq([...commonCc, ...v.cc]), body: buildShipBody(v, a, s, etdSel, airDate, shipDate, S, attached, fri, reqN), attachments, nextWk: reqN > 1, inbounds, note: [dups.length ? `🚨 에어·선박 겹침 ${dups.length}품목 (${dups.map((d) => d.cd).join(", ")}) — 에어 품목이 선박 입고 파일에도 들어 있습니다. 전산 일자와 실물 운송 구분을 확인하세요` : "", v.memo ? "메모: " + v.memo + (needsPo(v) && !fri ? " → 📎 주문서 PDF 붙이기를 누르거나, 리스트와 주문서 PDF를 함께 끌어다 놓으세요" : "") : ""].filter(Boolean).join(" / "), ship: s, air: a, noTo, include: !noTo, keys: [`${fri ? "airfri" : "ship"}|${RESULT.weekKey}|${n}`] });
       RESULT.etdSel = etdSel; RESULT.tag = `${month}월${week}주`;
     }
     // ---- 긴급 자재 메일 (설정 "긴급메일업체"에 적힌 업체. 에어리스트에 올라온 그 업체 품목을 표로)
