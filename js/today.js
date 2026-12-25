@@ -5,7 +5,7 @@
 "use strict";
 const TD = { data: null, filter: "", busy: false };
 const TD_DRAFT_KEY = "today_make_drafts";
-const TD_PAGE_LABEL = { "ket-check.html": "🔍 KET 출하↔입고 대조", "invoice.html": "🧾 인보이스 대조", "check.html": "📝 수주 등록 확인", "inbound.html": "📦 입고 파일", "request-check.html": "📨 태국 Request 검증" };
+const TD_PAGE_LABEL = { "ket-check.html": "🔍 KET 출하↔입고 대조", "invoice.html": "🧾 인보이스 대조", "check.html": "📝 수주 등록 확인", "inbound.html": "📦 입고 파일", "request-check.html": "📨 태국 Request 검증", "stmt-check.html": "🧮 거래명세서 대조" };
 const TD_PAGE_EXT = { "inbound.html": /\.xlsx?$/i, "request-check.html": /\.xlsx?$/i };   // 이 화면에는 엑셀만 넣는다 (업체 회신 메일의 PDF 등은 링크 없음)
 
 function tdStatus(msg, warn) { const s = $("tdStatus"); s.textContent = msg; s.className = warn ? "warn" : "mut"; }
