@@ -25,7 +25,7 @@ const LIST = path.join(__dirname, "fixtures", "etd_now.xlsx");
     ok(await p.evaluate(() => document.getElementById("cmpInFiles").files.length === 1 || /금주 입고/.test(document.body.innerText)), "단추를 누르면 그 칸에 들어감");
 
     // 메일 작성기: 리스트 칸 단추는 「↺ 이번 주 리스트」 하나만, 계장님 화면에는 📂 단추 없음
-    await go("index.html?me=1"); await p.setInputFiles("#ship", LIST); await p.waitForTimeout(1500); await go("index.html?me=1");
+    await go("index.html?me=1"); await p.setInputFiles("#ship", LIST); await p.waitForFunction(() => WeekFile.info()); await p.waitForTimeout(700); await go("index.html?me=1");
     ok(await p.locator("#dropShip .wfUse").count() === 1 && await chip("ship").count() === 0, "리스트 단추가 두 개 나오지 않음");
     await go("chulgo.html"); ok(/etd_now/.test(await chip("cgAir").innerText()), "출고 점검에는 📂 리스트 단추");
     await go("week.html"); ok(await p.locator('.role[data-role="list"] li').count() === 1, "주차 화면 리스트 칸 1개(겹치지 않음)");
@@ -43,17 +43,20 @@ const LIST = path.join(__dirname, "fixtures", "etd_now.xlsx");
     ok(await q.locator(".role li").count() === await p.locator(".role li").count(), "묶음을 새 PC에서 불러오면 파일 수가 같음");
 
     // 홈에 넣은 이번 주 리스트 → 주차 화면, 거꾸로 주차 화면에 넣은 리스트 → 메일 작성기
-    const c3 = await open(), h = await c3.newPage(); await h.goto(BASE + "gj/index.html?who=nam"); await h.setInputFiles("#wFile", LIST); await h.waitForTimeout(1200);
+    const c3 = await open(), h = await c3.newPage(); await h.goto(BASE + "gj/index.html?who=nam"); await h.setInputFiles("#wFile", LIST); await h.waitForFunction(() => WeekFile.info());
     ok(await h.locator('#moreTools a[href*="week.html"]').count() === 1, "남효주 홈 더 보기에 링크");
     await h.goto(BASE + "week.html"); await h.waitForTimeout(1000);
     ok(await h.locator('.role[data-role="list"] li').count() === 1, "홈에 넣은 이번 주 리스트가 주차 화면에도 나옴");
     h.on("dialog", (x) => x.accept()); await h.click('.role[data-role="list"] [data-del]'); await h.waitForTimeout(400); await h.reload(); await h.waitForTimeout(800);
     ok(await h.locator('.role[data-role="list"] li').count() === 0, "뺀 리스트가 다시 생기지 않음");
     const c4 = await open(), w = await c4.newPage(); await w.goto(BASE + "week.html"); await w.waitForTimeout(500);
-    const [fc] = await Promise.all([w.waitForEvent("filechooser"), w.click('[data-add="list"]')]); await fc.setFiles(LIST); await w.waitForTimeout(1000);
+    const [fc] = await Promise.all([w.waitForEvent("filechooser"), w.click('[data-add="list"]')]); await fc.setFiles(LIST); await w.waitForFunction(() => WeekFile.info());
     await w.goto(BASE + "index.html?me=0"); await w.waitForTimeout(1200);
     ok(await w.locator("#dropShip .wfUse").count() === 1, "주차 화면에 넣은 리스트를 메일 작성기에서 다시 씀");
     ok(await w.locator(".wk-chip:visible").count() === 0 && await w.locator("#wkBar").count() === 0, "계장님 화면에는 📂 단추·주차 띠 없음");
+    await w.goto(BASE + "index.html?me=0"); await w.setInputFiles("#remainFile", LIST); await w.waitForTimeout(500);
+    for (const u of ["index.html?who=kim&me=1", "invoice.html?who=kim", "inbound.html?who=kim", "chulgo.html?who=kim", "list.html?who=kim"]) { await w.goto(BASE + u); await w.waitForTimeout(500);
+      ok(await w.locator(".wk-chip:visible").count() === 0 && await w.locator("#wkBar").count() === 0, `${u}: 그대로`); }
     await w.goto(BASE + "gj/index.html?who=kim"); await w.waitForTimeout(500);
     ok(await w.locator('a[href*="week.html"]').count() === 0, "계장님 홈에는 링크 없음");
     ok(!errs.length, "페이지 오류 없음 " + errs.slice(0, 3).join(" / "));

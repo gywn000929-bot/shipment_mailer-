@@ -199,8 +199,15 @@ function wkStyle() {
 html.wk-index:not(.me) .wk-chip{display:none!important}`;
   document.head.appendChild(s);
 }
+/* 계장님 화면이면 아무것도 붙이지 않는다(띠·단추·저장 모두 없음). 누구인지는 gj/gj.js의 GJ_WHO와 같은 방법 */
+function wkIsKim() {
+  const q = new URLSearchParams(location.search).get("who"); if (q) return q === "kim";
+  let cfg = null; try { cfg = localStorage.getItem("mailmaker_cfg"); } catch (e) {}
+  const m = store.get("gj_who_v1", null); return m && m.cfg === cfg ? m.who === "kim" : cfg === "config_kim.xlsx";
+}
 function wkInit() {
   const page = wkPage(), specs = WK_PAGES[page];
+  if (wkIsKim() && page !== "week.html") return;
   wkStyle();
   if (page === "index.html") document.documentElement.classList.add("wk-index");   // 계장님 화면에서는 단추를 숨긴다
   else if (specs || page === "week.html") wkBar();
