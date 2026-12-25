@@ -279,15 +279,17 @@ function ckSaveMap(m) { try { localStorage.setItem(CK_MAP_KEY, JSON.stringify(m)
 function ckToast(msg) { const t = ck$("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2500); }
 
 async function ckAddFiles(fileList) {
-  const bad = [];
-  for (const file of fileList) {
-    if (!/\.xlsx?$/i.test(file.name)) { bad.push(`${file.name}: 엑셀 파일이 아님`); continue; }
+  const { files, bad } = await ppExpand(fileList); // ZIP은 풀어서 안의 엑셀·PDF로 (js/poprint.js)
+  for (const file of files) {
+    if (/\.pdf$/i.test(file.name)) { const msg = await ppAddPdf(file); if (msg) bad.push(msg); continue; }
+    if (!/\.xlsx?$/i.test(file.name)) { bad.push(`${file.name}: 엑셀·PDF·ZIP 파일이 아님`); continue; }
     const r = await ckReadFile(file);
     if (r.kind === "status") { ckState.status = r; if (!ckState.mail || ckState.mail.state === "err") setTimeout(ckCheckMail, 0); }
     else if (r.kind === "order") { ckState.orders = ckState.orders.filter((o) => o.name !== r.name); ckState.orders.push(r); }
     else bad.push(`${r.name}: ${r.msg}`);
   }
   ck$("badFiles").innerHTML = bad.map((b) => `<div class="warn">⚠ ${ckEsc(b)}</div>`).join("");
+  ppRender();
   ckRender();
 }
 

@@ -1,21 +1,23 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><title>대아홀딩스 메일 작성기</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-ver" content="2026-12-08.1">
-<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<meta name="app-ver" content="2026-12-25.1">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script><script src="js/xlsblank.js?v=1"></script>
 <script src="js/xlsfix.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="js/core.js?v=16" defer></script>
+<script src="js/week.js?v=1" defer></script>
 <script src="js/config.js?v=15" defer></script>
-<script src="js/vendor_table.js?v=6" defer></script>
-<script src="js/lists.js?v=18" defer></script>
-<script src="js/mail.js?v=24" defer></script>
-<script src="js/run.js?v=26" defer></script>
-<script src="js/mailtext.js?v=8" defer></script>
+<script src="js/vendor_table.js?v=7" defer></script>
+<script src="js/lists.js?v=19" defer></script>
+<script src="js/mail.js?v=29" defer></script>
+<script src="js/run.js?v=29" defer></script>
+<script src="js/mailtext.js?v=10" defer></script>
 <script src="js/internal.js?v=1" defer></script>
-<script src="js/order.js?v=5" defer></script>
-<script src="js/ui.js?v=35" defer></script>
+<script src="js/order.js?v=18" defer></script>
+<script src="js/ui.js?v=37" defer></script>
+<script src="js/weekfile.js?v=4" defer></script>
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--line:#e3e7ee;--txt:#1f2937;--mut:#6b7280;--pri:#2563eb;--pri2:#1d4ed8;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--chip:#eef2ff}
 *{box-sizing:border-box}body{margin:0;font-family:'Aptos','Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;text-rendering:optimizeLegibility;letter-spacing:-0.01em;background:var(--bg);color:var(--txt);font-size:14px}
@@ -35,12 +37,27 @@ main{max-width:1100px;margin:20px auto;padding:0 16px;display:grid;grid-template
 button{border:0;border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer;background:#e5e7eb;color:var(--txt)}
 button.pri{background:var(--pri);color:#fff}button.pri:hover{background:var(--pri2)}button.ok{background:var(--ok);color:#fff}button.sm{padding:6px 10px;font-size:13px}
 .full{grid-column:1/-1}
-.ordDrops{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}@media(max-width:800px){.ordDrops{grid-template-columns:1fr}}
+.ordDrops{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.ordTbl small.wq{color:#1d4ed8;font-weight:700}@media(max-width:1100px){.ordDrops{grid-template-columns:1fr 1fr}}@media(max-width:800px){.ordDrops{grid-template-columns:1fr}}
 .ordSum{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0 8px;font-size:14px}.ordSum span{background:#eef2ff;border-radius:8px;padding:6px 10px}.ordSum button{margin-left:auto}
 .ordWrap{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:8px}
 .ordTbl{margin:0;font-size:12.5px}.ordTbl th{position:sticky;top:0;background:#eef2f7;color:var(--txt);white-space:nowrap;text-align:center;padding:5px 6px}.ordTbl thead tr:nth-child(2) th{top:27px}
 .ordTbl td{padding:4px 6px;white-space:nowrap}.ordTbl td.n{text-align:right;font-variant-numeric:tabular-nums}.ordTbl td.nm{max-width:260px;overflow:hidden;text-overflow:ellipsis}.ordTbl .mut{color:var(--mut)}.ordTbl .neg{color:var(--err);font-weight:bold}
 .ordTbl tr.short td{background:#fef2f2}.ordTbl tr.via td{background:#fff7ed}.ordTbl td.pickNo{font-weight:bold;color:#1d4ed8;white-space:normal;min-width:70px}.ordVia{background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:8px 12px;margin:0 0 8px;font-size:13.5px}.ordTbl th.sg,.ordTbl td.sg{background:#fefce8}.ordTbl td.sg input{width:84px;text-align:right;border:1px solid #e5e7eb;border-radius:6px;padding:3px 5px;font-size:12.5px}
+.ordUntil{align-self:center;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px;font-weight:600}.ordUntil input{font-size:15px;padding:5px 8px;border:1px solid #94a3b8;border-radius:6px}.ordUntil small{font-weight:400;color:var(--mut);font-size:13px}
+.sooBox{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+.sooBox .sHead{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}.sooBox h3{margin:0 0 4px;font-size:17px}.sooBox .sHead p{margin:0;color:var(--mut);font-size:13.5px;max-width:62ch}
+.sFacts{display:flex;gap:22px;flex-wrap:wrap;margin:12px 0 10px;font-size:14px;color:var(--mut)}.sFacts b{font-size:20px;color:var(--txt);margin-right:3px;font-variant-numeric:tabular-nums}.sFacts .warnTxt,.sFacts .warnTxt b{color:#b91c1c}
+.sSum{border-collapse:collapse;font-size:13.5px;margin:0 0 20px;width:auto;min-width:min(100%,640px)}.sSum th{text-align:left;font-weight:600;font-size:12.5px;padding:6px 14px;white-space:nowrap}.sSum th.r{text-align:right}.sSum td{padding:6px 14px;border-bottom:1px solid #eef2f7}
+.sSum tr[data-go]{cursor:pointer}.sSum tr[data-go]:hover td,.sSum tr[data-go]:focus td{background:#f8fafc}.sSum tr[data-go]:focus{outline:2px solid var(--pri);outline-offset:-2px}.sSum .r{text-align:right;font-variant-numeric:tabular-nums}.sSum .big{font-size:17px;font-weight:700;color:#1d4ed8}.sSum .no{color:var(--mut);font-variant-numeric:tabular-nums}
+.sPill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap}.sPill.ok{background:#dcfce7;color:#166534}.sPill.over{background:#ffedd5;color:#9a3412}.sPill.bad{background:#fee2e2;color:#991b1b}
+.sBar{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:6px 0 8px;font-size:14px}.sBar label{margin-left:auto;font-size:13px;color:var(--mut)}
+.sWrap{max-height:70vh}.sooTbl{border-collapse:collapse;font-size:15px;width:100%}.sooTbl th{position:sticky;top:0;z-index:1;font-weight:700;font-size:14px;text-align:left;padding:7px 10px;white-space:nowrap}.sooTbl th.r{text-align:right}.sooTbl th.c{text-align:center}
+.sooTbl td{padding:7px 10px;border-bottom:1px solid #d1d5db;color:#111827;white-space:nowrap;font-variant-numeric:tabular-nums}.sooTbl .r{text-align:right}.sooTbl .c{text-align:center}.sooTbl .mut{color:var(--mut)}
+.sooTbl tr.off td{color:#374151}.sooTbl tr.sooOn td{background:#dbeafe;font-weight:700}.sooTbl tr.sooOn td:first-child{box-shadow:inset 4px 0 0 #1d4ed8}.sooTbl td.sooP{font-weight:700;color:#1d4ed8;font-size:16px}.sooTbl th.sooP{background:#1d4ed8}
+.sooTbl input[type=checkbox]{width:20px;height:20px;accent-color:#2563eb;cursor:pointer}.sooTbl td.memo{min-width:170px}
+.sooTbl tr.sGh td{background:#fff;border-top:1px solid #cbd5e1;border-bottom:1px solid var(--line);padding:12px 10px 6px;white-space:normal;color:var(--txt)}.sooTbl tr.sGh.zero td{padding-top:8px}.sooTbl tr.sGh.zero .gName{color:#4b5563;font-weight:600}
+.gName{font-weight:700;font-size:16px;margin-right:12px}.gCnt{font-weight:700;color:#1d4ed8;margin-right:8px}.gP{margin-left:12px;color:var(--mut);font-size:12.5px}.sooTbl tr.sGh.flash td{background:#eff6ff;transition:background .6s}
+@media(prefers-reduced-motion:reduce){.sooTbl tr.sGh.flash td{transition:none}}
 .edTabs{display:flex;gap:6px;margin:4px 0 12px;border-bottom:2px solid var(--line)}
 .edTab{background:transparent;border-radius:10px 10px 0 0;padding:10px 16px;font-weight:bold;color:var(--mut);margin-bottom:-2px;border-bottom:3px solid transparent}
 .edTab.on{color:var(--pri2);border-bottom-color:var(--pri)}
@@ -82,7 +99,7 @@ html:not(.me) .menuBox{grid-template-columns:minmax(260px,1fr)}
 .tabs a{padding:8px 14px;border-radius:8px;text-decoration:none;color:#1f2937;font-weight:600;font-size:14px;border:1px solid transparent}
 .tabs a:hover{background:#f1f5f9;border-color:#cbd5e1}
 .tabs a.on{background:#2E5C8A;color:#fff}
-html:not(.me) .tabs [data-me]{display:none}
+html:not(.me) .tabs [data-me],html:not(.me) #tabGuide [data-me]{display:none}
 header .btn.soloOnly{display:none}.menuCfg{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px}
 .modeRow{display:flex;gap:10px;flex-wrap:wrap}
 .dropAll{position:fixed;inset:0;z-index:50;background:rgba(37,99,235,.12);border:4px dashed var(--pri);display:none;align-items:center;justify-content:center;font-size:22px;font-weight:bold;color:var(--pri2);pointer-events:none}.dropAll.on{display:flex}
@@ -152,7 +169,8 @@ html:not(.me) .menuBox [data-me]{display:none}
 <script>/* ☰ 더보기 전체 메뉴를 기본으로 모두에게 보임(2026-12-14 요청). ?me=0 이면 이 PC에서 짧은 메뉴(주간 리스트·입고 파일·발주 점검·출고 점검만) */
 (function(){var q=new URLSearchParams(location.search).get("me"),k="mailmaker_me",on;try{if(q==="1")localStorage.setItem(k,"1");if(q==="0")localStorage.setItem(k,"0");on=localStorage.getItem(k)!=="0"}catch(e){on=q!=="0"}if(on)document.documentElement.classList.add("me")})();</script>
 <link rel="stylesheet" href="css/plain.css?v=5">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="css/font.css?v=1"></head><body>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="css/font.css?v=1"><script src="js/homelink.js?v=1" defer></script>
+</head><body>
 <header><h1 id="appTitle">📮 대아홀딩스 메일 작성기</h1><span class="badge" id="whoBadge">설정 불러오는 중…</span><span class="sp"></span>
 <a class="btn sm soloOnly" id="lnkMain" href="index.html">📮 메일 작성기로</a><button id="btnMailText" class="sm" title="메일 제목·본문·서명을 Outlook 새 메일 창처럼 고칩니다">✉ 메일 문구 고치기</button><button id="btnEdit" class="sm" title="업체 메일 주소를 고칩니다">🏢 업체 주소</button>
 <details class="menu"><summary class="btn sm">☰ 더보기</summary><div class="menuBox">
@@ -165,6 +183,7 @@ html:not(.me) .menuBox [data-me]{display:none}
    <a data-me class="btn sm" href="gyejang.html">📨 리스트 공유 메일</a>
    <a data-me class="btn sm" href="today.html">🌅 오늘 메일 정리</a>
    <a data-me class="btn sm" href="check.html">📝 수주 등록 확인</a>
+   <a data-me class="btn sm" href="ship-reply.html">✈ 선적 가능일 회신</a>
    <a class="btn sm" href="chulgo.html">🚢 출고 점검</a>
    <a data-me class="btn sm" id="lnkTodo" href="kim.html">📅 이번 주 할 일</a>
   </div>
@@ -179,10 +198,15 @@ html:not(.me) .menuBox [data-me]{display:none}
    <a data-me class="btn sm" href="yeonho.html">🔩 연호 발주 · 점검</a>
    <a data-me class="btn sm" href="ket.html">📦 KET 대기건 · 파렛트</a>
    <a data-me class="btn sm" href="ket-check.html" target="_blank" rel="noopener">🔍 KET 출하 ↔ 입고 대조 ↗</a>
+   <a data-me class="btn sm" href="request-check.html" target="_blank" rel="noopener">📨 태국 Request 검증 ↗</a>
    <a data-me class="btn sm" href="stmt-check.html" target="_blank" rel="noopener">🧮 거래명세서 수량·단가 대조 ↗</a>
    <a data-me class="btn sm" href="pallet.html">🧱 파렛트 수량 취합</a>
+   <a data-me class="btn sm" href="stock.html">📋 재고 리스트 만들기</a>
    <a data-me class="btn sm" href="match.html">🔎 업체 미납 대사</a>
    <a data-me class="btn sm" href="invoice.html">🧾 인보이스 수량 대조</a>
+   <a data-me class="btn sm" href="week.html">🗓 주차 출하 사이클</a>
+   <a data-me class="btn sm" href="wire-price.html">🧮 전선 연동단가 계산</a>
+   <a data-me class="btn sm" href="wire-price.html#lsout">💲 LS 출고단가 (USD)</a>
   </div>
   <div class="menuGrp" data-me><span class="menuSec">보조 도구</span>
    <a data-me class="btn sm" href="mailbox.html">✉ 메일 문구 보관함</a>
@@ -235,6 +259,7 @@ document.querySelectorAll("#tabs a").forEach(function(a){if(a.dataset.tab===t)a.
  <div class="row" style="margin-top:6px;display:none"><label>선박 시트</label><select id="shipSheet" style="display:none"></select></div>
  <div class="row"><label>기준 주 월요일</label><input type="date" id="monday"><label>ETD 범위</label><select id="etd" title="메일 표와 업체 첨부 엑셀에 넣을 ETD 주 수"><option value="1">이번 주만</option><option value="2">이번 주 + 1주 뒤까지</option><option value="3">이번 주 + 2주 뒤까지</option><option value="4">이번 주 + 3주 뒤까지</option><option value="5">이번 주 + 4주 뒤까지</option><option value="6">이번 주 + 5주 뒤까지</option></select><span class="row" id="mineRow" style="display:none;margin:0"><label style="color:var(--txt)"><input type="checkbox" id="mineOnly"> <b>내 업체만</b></label><span class="hint" id="mineInfo" style="margin:0"></span></span></div>
  <div class="hint warn" id="monHint" style="display:none">오늘은 월요일입니다. 지금은 <b>다음 주</b> 월요일로 잡혀 있습니다. 이번 주 것을 만들려면 → <button class="sm" id="btnThisWeek">이번 주(오늘)로 바꾸기</button></div>
+ <div class="row"><label>다음 주 수량까지</label><input type="text" id="nextWk" style="width:220px" placeholder="예: 대일CST,태양단자 (보통은 비워 둠)"><span class="hint">적은 업체는 선박 이번 주·다음 주 두 열을 모두 노란색으로 요청합니다. 적은 뒤 "메일 만들기"를 다시 누르세요</span></div>
  <div class="hint warn" id="onlyNote" style="display:none"></div>
  <div class="btns"><button class="pri big" id="btnShip">메일 만들기 ▶</button><button class="sm ghost" id="advToggle">▸ 고급 설정</button></div>
  <div id="adv" style="display:none" class="advBox">
@@ -259,9 +284,10 @@ document.querySelectorAll("#tabs a").forEach(function(a){if(a.dataset.tab===t)a.
   <div class="drop" id="dropOrdList"><b>① 주간 선박리스트</b> 엑셀<small id="ordListName">아직 없음</small></div>
   <div class="drop" id="dropOrdErp"><b>② ERP 발주 미납</b> 파일 (.xls 그대로, 여러 개 가능)<small id="ordErpName">아직 없음 — ERP 발주 미납 조회에서 업체를 골라 엑셀로 저장한 파일 (KET면 태양단자 것도 같이)</small></div>
   <div class="drop" id="dropOrdSoo"><b>③ ERP 수주현황</b> (선택)<small id="ordSooName">아직 없음 — 수주발주 처리의 건 .xls. 넣으면 체크할 수주 No를 골라 줌</small></div>
+  <div class="drop" id="dropOrdWait"><b>④ ERP 출고 대기</b> (선택)<small id="ordWaitName">아직 없음 — ket 대기 .xls (출고 등록된 다음 선적분). 넣으면 그만큼 이미 확보된 걸로 보고 덜 발주</small></div>
  </div>
- <input type="file" id="ordList" accept=".xlsx,.xls" hidden><input type="file" id="ordErp" accept=".xlsx,.xls" multiple hidden><input type="file" id="ordSoo" accept=".xlsx,.xls" hidden>
- <div class="btns"><button class="pri big" id="btnOrd">점검하기 ▶</button><label class="hint" style="align-self:center;margin:0"><input type="checkbox" id="ordOnlyShort" checked> 부족 품목만 보기</label></div>
+ <input type="file" id="ordList" accept=".xlsx,.xls" hidden><input type="file" id="ordErp" accept=".xlsx,.xls" multiple hidden><input type="file" id="ordSoo" accept=".xlsx,.xls" hidden><input type="file" id="ordWait" accept=".xlsx,.xls" hidden>
+ <div class="btns"><button class="pri big" id="btnOrd">점검하기 ▶</button><label class="hint" style="align-self:center;margin:0"><input type="checkbox" id="ordOnlyShort" checked> 부족 품목만 보기</label><label class="ordUntil">📅 발주 기준: 선박리스트 ETD <input type="date" id="ordUntil"> 까지 <small id="ordUntilInfo">리스트를 넣으면 마지막 ETD로 잡혀요</small></label></div>
  <div id="ordOut"></div>
  <div class="hint">두 파일을 넣으면 바로 점검합니다. 품목(공장+M코드)마다 달별 필요량(ETD 월) · 기발주(ERP 납기월 — 엑셀에 있는 납기 달이 모두 열로 나옵니다) · 재고를 맞춰 모자라는 달에 <b>추가 발주</b> 수량을 추천합니다. 결과 아래 메일 목록에 업체로 보낼 <b>발주 잔량 일정 확인 메일</b>도 만들어집니다. ERP가 없는 PC에서도 됩니다.</div>
 </section>
@@ -305,6 +331,16 @@ document.querySelectorAll("#tabs a").forEach(function(a){if(a.dataset.tab===t)a.
 <section class="card full slim"><details><summary><b>받은 메일 파일 기록</b> <span class="hint" id="histCount"></span> <span class="hint">— 같은 메일을 두 번 만들면 알려 주는 데 씁니다 (이 PC에만 저장)</span></summary>
  <table id="histTbl"></table><div class="btns"><button class="sm" id="btnHistClear">기록 모두 지우기</button></div></details></section>
 <section class="card full slim" id="helpCard"><details id="helpDetails"><summary><b>사용법</b></summary>
+ <p><b>위쪽 탭 안내</b> — 탭을 누르면 그 화면으로 바로 갑니다. 한 주 순서는 보통 <b>주간 리스트 → 메일 작성기</b>, 입고가 오면 <b>입고 파일</b>입니다.</p>
+ <ul id="tabGuide">
+  <li><b>🏠 홈</b>: 모든 도구를 한곳에 모아 둔 첫 화면입니다. 탭에 없는 도구(KET 대기건, 출고 점검 등)도 여기서 찾습니다.</li>
+  <li><b>📮 메일 작성기</b>(지금 이 화면): 주간 리스트 엑셀이나 주문서 PDF를 끌어다 놓으면 업체별 출하 요청·주문서 메일(.eml)을 만듭니다. 메일은 직접 보내지 않고 초안까지만 만듭니다.</li>
+  <li><b>📋 주간 리스트</b>: 받은 요청 파일(F1·F2·F5)과 전산 Balance를 넣으면 "선박 및 에어리스트" 엑셀을 만듭니다. 다 만든 뒤 "이 리스트로 메일 만들기"를 누르면 메일 작성기로 넘어옵니다.</li>
+  <li><b>📥 입고 파일</b>: 업체가 입고수량을 적어 보낸 엑셀을 전산에 올리는 엑셀로 바꿉니다. 입고수량 칸이 빈 품목은 안 들어온 것으로 봅니다.</li>
+  <li><b>🧮 발주 점검</b>: ERP 발주 미납 엑셀(KET·경신)과 주간 선박리스트를 함께 넣으면 품목별로 필요 · 기발주 · 추가 발주(추천)를 보여 주고, 점검표·발주 목록 엑셀과 업체 확인 메일을 만듭니다.</li>
+  <li data-me><b>📝 수주 등록 확인</b>: 그날 올린 주문서 원본과 수주현황 엑셀을 넣으면 전산 수주 등록이 주문서와 맞는지(수량·품명·품목코드·공장) 확인할 곳만 골라 줍니다.</li>
+ </ul>
+ <p><b>메일 작성기 쓰는 순서</b></p>
  <ol>
   <li><b>처음 한 번</b>: 위쪽 <b>🔰 처음 확인</b>을 눌러 시험 메일이 내 PC의 Outlook에서 "보내기" 가능한 새 메일 창으로 열리는지 확인합니다. 안 열리면 화면이 알려 주는 대로 따라 하세요.</li>
   <li><b>리스트부터 만들 때</b>: <a href="list.html">주간 리스트 만들기</a> 화면에서 받은 요청 파일과 전산 Balance를 넣어 "선박 및 에어리스트" 엑셀을 만듭니다. 거기서 "이 리스트로 메일 만들기"를 누르면 이 화면으로 넘어옵니다.</li>
@@ -317,6 +353,8 @@ document.querySelectorAll("#tabs a").forEach(function(a){if(a.dataset.tab===t)a.
   <li><b>제일 빠른 방법</b>: 엑셀이나 주문서 PDF를 화면 <b>아무 곳에나</b> 끌어다 놓으면 메일 종류를 알아서 고르고 바로 만듭니다(선박 표가 있으면 월요일, 출고수량·Remain 열만 있으면 수요일 REMAIN, PDF는 주문서). REMAIN 메일 본문의 표는 화면 아무 곳에서나 Ctrl+V 해도 됩니다. 기준 주는 리스트의 NEED ETD 날짜로 자동으로 잡힙니다.</li>
   <li><b>📨 리스트 공유 메일</b>은 따로 여는 링크입니다(<a href="gyejang.html">gyejang.html</a>, ☰ 더보기에도 있음). <b>🧮 발주 점검</b>도 <a href="balju.html">balju.html</a>로 따로 엽니다. 계장님께 화면에 주간 리스트 엑셀을 넣으면 ① 월요일 리스트 메일(엑셀 첨부) ② 월요일 오후 에어 업데이트 전체 리스트(본문 표) ③ 수요일 REMAIN 리스트(본문 표 + 엑셀 첨부)를 만듭니다. 출고수량 열이 있으면 자동으로 ③.</li>
   <li><b>화요일 에어</b>(월요일 주간 리스트): KET 품목과 "에어 장납" 시트(시트 이름에 '장납')에 있는 품목은 NEED ETD와 상관없이 모두, 나머지 업체는 NEED ETD가 <b>URGENT</b>인 품목만 넣습니다. 장납 시트가 없는 주에는 이 PC가 지난번에 읽은 장납 목록을 씁니다.</li>
+  <li><b>URGENT 아닌 에어도 보낼 때</b>: 월요일 메일을 만들 때 URGENT가 아니라 빠지는 품목이 있으면 "모두 넣을까요?"라고 묻습니다. [확인]이면 에어 품목을 전부, [취소]면 지금처럼 URGENT만 넣습니다. 같은 파일은 한 번만 묻고, 답을 바꾸려면 화면을 새로 고치세요.</li>
+  <li><b>다음 주 수량까지</b>: "다음 주 수량까지" 칸에 업체 이름을 적으면(쉼표로 여러 곳) 그 업체는 선박 이번 주·다음 주 두 열을 모두 노란색으로 요청합니다. 첨부 엑셀도 두 열 다음에 입고수량 칸이 오고, 입고 파일 요청 수량은 두 주 합입니다.</li>
   <li><b>금요일 에어</b>(수요일 REMAIN 리스트): 받은 엑셀을 그대로 위 칸에 끌어다 놓습니다. AIR 시트의 <b>Purchase request − 출고수량</b>이 남은 품목(Remain)만 업체별로 만들고, 제목 끝에 "(금요일 에어)"가 붙습니다. 기준 주는 이번 주로 자동으로 잡힙니다.</li>
   <li>선박리스트 파일 안에 Air 시트가 같이 있으면 선박 칸에만 넣어도 에어까지 자동으로 만듭니다. 에어 표가 여러 시트(Air, Air up)면 Remain 열이 있는 시트를 쓰고, 파일 아래 "에어 시트"에서 바꿀 수 있습니다.</li>
   <li><b>KET 긴급 자재 메일</b>: 에어리스트에 KET 품목이 있으면 "긴급 자재" 표시가 붙은 메일이 하나 더 만들어집니다. 표(NO·품목명·미납수량 합계·AIR 수량·부족일정)의 숫자와 붉은 칸을 보내기 전에 꼭 확인하세요.</li>

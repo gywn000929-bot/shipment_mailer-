@@ -1,11 +1,12 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><title>인보이스 수량 대조</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script><script src="js/xlsblank.js?v=1"></script>
 <script src="js/xlsfix.js?v=1"></script>
 <link rel="stylesheet" href="css/base.css?v=3">
 <script src="js/core.js?v=16" defer></script>
+<script src="js/week.js?v=1" defer></script>
 <script src="js/invoice.js?v=1" defer></script>
-<script src="js/inbox-pick.js?v=1" defer></script>
+<script src="js/inbox-pick.js?v=2" defer></script>
 <style>
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
 .pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;margin-top:8px;font-size:13px}.pick label{display:grid;gap:2px}.pick select{width:100%}
@@ -15,7 +16,8 @@ textarea.pz{width:100%;min-height:110px;font:inherit;padding:8px;margin-top:8px}
 .sum{display:flex;gap:24px;flex-wrap:wrap;margin:8px 0;font-size:15px}.sum b{font-size:20px}
 </style>
 <link rel="stylesheet" href="css/plain.css?v=5">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="css/font.css?v=1"></head><body>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="css/font.css?v=1"><script src="js/homelink.js?v=1" defer></script>
+</head><body>
 <header><h1>🧾 인보이스 수량 대조</h1><span class="hint">인보이스 수량 ↔ 실제 입고 수량 → Invoice Report 엑셀 · 영문 메일</span><span class="sp"></span>
 <a class="btn" data-nav href="gj/index.html">🏠 홈</a><a class="btn" data-nav href="index.html">📮 메일 작성기</a></header>
 <main>

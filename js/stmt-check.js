@@ -1,9 +1,9 @@
 /* 거래명세서 ↔ 전산 입고 · 단가표 대조 (stmt-check.html)
    - 거래명세서: 업체가 보낸 PDF(글자 있는 것), 엑셀, 스캔 PDF·사진(이 브라우저 안에서 글자 읽기), 붙여 넣은 글자
      업체마다 양식이 달라도 한 줄에서 "수량 × 단가 = 금액"이 맞는 숫자 세 개를 찾아 품목 줄로 읽는다.
-     예) 필룩스 "4 11402-00077-0 RING 18 C/T GRAY B-1000S EA 51,300 56 2,872,800 26/12/15"
-         한솔   "1 M4973190113BP IB LAM WIRE HARNESS PCS 20,000 0.8026 16,052.00"
-         연호(엑셀) "1 SMW200-H03G 800 48 38,400 3,840 F1(10/19)"
+     예) 필룩스 "4 11402-00077-0 RING 18 C/T GRAY B-1000S EA 30,000 50 1,500,000 26/12/15"  (예시 숫자는 모두 지어낸 값)
+         한솔   "1 M4973190113BP IB LAM WIRE HARNESS PCS 20,000 0.5125 10,250.00"
+         연호(엑셀) "1 SMW200-H03G 800 40 32,000 3,200 F1(10/19)"
    - 전산 입고 엑셀(ERP "입고.xls"): 품목코드 · 품목명 · 입고일자 · 입고수량 · 단가 · 거래처명 · 거래처 품목코드 …
    - 단가표(선택): 업체 단가표 엑셀. 동가 연동 구간표(명보 "연동단가표")는 이번 달 동가를 넣으면 그 구간 단가를 쓴다.
    - 품목 맞추기: 거래처 품목코드가 같으면 바로, 아니면 품명 낱말(X→*, 색상 약어, 띄어쓰기 무시)로 가장 비슷한 것.
@@ -19,7 +19,7 @@ const SC_ALIAS = [[/J\.?S\.?T|제이에스티/i, "제이에스티"], [/FEELUX|�
 const SC_UNITS = /^(EA|PCS|PC|M|MTR|SET|KG|ROLL|RL|BOX|BX|개)$/i;
 
 // ---------------------------------------------------------------- 글자 · 숫자
-const scNum = (t) => {   // "51,300" "0.8026" "16,052.00" → 숫자, 아니면 null (스캔 글자의 "20,000]" "|56" 같은 테두리 글자는 뗀다)
+const scNum = (t) => {   // "30,000" "0.5125" "10,250.00" → 숫자, 아니면 null (스캔 글자의 "20,000]" "|56" 같은 테두리 글자는 뗀다)
   const s = String(t).replace(/[원₩$]/g, "").replace(/^[|\[\](){}]+|[|\[\](){}]+$/g, "");
   if (!/^-?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(s)) return null;
   return Number(s.replace(/,/g, ""));
@@ -76,7 +76,7 @@ function scItemFromLine(line) {   // 한 줄에서 수량·단가·금액을 찾
     const q = nums[k].n, a = nums[k + 2].n, ok = (p) => Math.abs(q * p - a) <= Math.max(1.01, a * 0.002);
     let p = nums[k + 1].n;
     if (!(q > 0 && p > 0 && a > 0)) continue;
-    if (!ok(p) && Number.isInteger(p)) {   // 스캔 글자에서 소수점이 빠진 단가("0.8026" → "08026")
+    if (!ok(p) && Number.isInteger(p)) {   // 스캔 글자에서 소수점이 빠진 단가("0.5125" → "05125")
       for (let d = 1; d <= 6 && !ok(p); d++) if (ok(nums[k + 1].n / 10 ** d)) p = nums[k + 1].n / 10 ** d;
     }
     if (!ok(p)) continue;
@@ -546,6 +546,11 @@ function scMails() {
 }
 
 // ---------------------------------------------------------------- 시작
+// 전산 입고 칸을 주차 데이터(week.js)에 등록한다. week.js가 먼저 붙이기(wkInit)를 끝내므로 한 번 더 붙인다
+if (typeof WK_PAGES !== "undefined" && !WK_PAGES["stmt-check.html"]) {
+  WK_PAGES["stmt-check.html"] = [{ inp: "scErpFiles", zone: "dropScErp", role: "inbound", multi: true }];
+  if (typeof wkInit === "function") wkInit();
+}
 function initStmtCheck() {
   if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   SC.tables = store.get(SC_TBL_LS, []);

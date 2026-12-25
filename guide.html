@@ -41,7 +41,8 @@ code{background:#EEF3FA;color:var(--navy);border-radius:4px;padding:1px 7px;font
 .q{font-weight:700;color:var(--navy);margin-top:18px}.a{margin:3px 0 0 0;color:var(--mut)}
 .muted{color:var(--mut);font-size:14px}
 </style><link rel="stylesheet" href="css/plain.css?v=5">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="css/font.css?v=1"></head><body>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="css/font.css?v=1"><script src="js/homelink.js?v=1" defer></script>
+</head><body>
 <header><h1>사용 안내</h1><p>대아홀딩스 주간 리스트 · 메일 작성기 · 입고 파일 — 처음 쓰는 분도 이 순서대로 따라 하면 됩니다</p></header>
 <div class="wrap">
 <nav><b>차례</b>
@@ -56,6 +57,7 @@ code{background:#EEF3FA;color:var(--navy);border-radius:4px;padding:1px 7px;font
  <a href="#ketpal">📦 KET 대기건 · 파렛트</a>
  <a href="#today">🌅 오늘 메일 정리</a>
  <a href="#ketcheck">🔍 KET 출하 ↔ 입고 대조</a>
+ <a href="#week">🗓 주차 출하 사이클</a>
  <a href="#pallet">🧱 파렛트 수량 취합</a>
  <a href="#match">🔎 업체 미납 대사</a>
  <a href="#tools">🧰 작은 도구</a>
@@ -244,7 +246,7 @@ code{background:#EEF3FA;color:var(--navy);border-radius:4px;padding:1px 7px;font
  </ul>
  <div class="box tip"><b>업체가 수량을 안 적고 "요청대로 보냈습니다"라고만 했다면</b><span class="btn">빈칸을 요청 수량대로</span>를 누르면 전부 요청 수량으로 채워집니다. 그다음 다른 줄만 고치세요. <b>안 들어온 품목은 칸을 지워 비워 둡니다.</b></div>
  <div class="box tip"><b>업체가 엑셀 없이 메일 본문으로만 답했다면</b>주간 리스트 엑셀을 넣으세요. 업체별로 나눠서 보여 주니, 해당 업체의 입고수량만 적으면 됩니다.</div>
- <div class="box tip"><b>JST 출하 리스트(메일 본문 표)라면</b><span class="btn">JST 출하 리스트 붙여넣기</span>를 열고, 메일의 표를 CODE 칸부터 수량 칸까지 복사해 붙여넣은 뒤 <span class="btn pri">입고 목록에 넣기</span>를 누릅니다. JST 8자리 CODE가 M코드·품명으로 바뀝니다(공장 기본 F2). "84000미정"처럼 미정인 줄은 입고수량이 비어 있으니 확정 수량을 적고 받으세요. 새 품목이 생기면 <span class="btn">코드표 바꾸기</span>로 최신 jst_코드 엑셀을 넣습니다.<br><b>JST가 보낼 수량을 미리 보려면</b> 같은 칸의 <span class="btn">주간 리스트 엑셀 넣기</span>에 선박 및 에어리스트를 넣습니다. 부족일정(AIR → ETD 순서로 재고를 넘는 곳)이 빠른 품목부터 박스 단위로 올린 예상 출하가 나오고, JST 출하를 붙여넣으면 차이가 노란 줄로 보입니다.</div>
+ <div class="box tip"><b>JST 출하 리스트(메일 본문 표)라면</b><span class="btn">JST 입고</span>를 열고, 메일의 표를 CODE 칸부터 수량 칸까지 복사해 붙여넣은 뒤 <span class="btn pri">입고 목록에 넣기</span>를 누릅니다. JST 8자리 CODE가 M코드·품명으로 바뀝니다(공장 기본 F2, 주간 리스트를 먼저 넣으면 자동). "84000미정"처럼 미정인 줄은 입고수량이 비어 있으니 확정 수량을 적고 받으세요. 새 품목이 생기면 맨 아래 <span class="btn">도움말 · 코드표</span>를 열고 <span class="btn">코드표 바꾸기</span>로 최신 jst_코드 엑셀을 넣습니다.<br><b>JST가 보낼 수량을 미리 보려면</b> 같은 칸 1번 <span class="btn">엑셀 넣기</span>에 선박 및 에어리스트를 넣습니다. 부족일정(AIR → ETD 순서로 재고를 넘는 곳)이 빠른 품목부터 박스 단위로 올린 예상 출하가 나오고, JST 출하를 붙여넣으면 차이가 노란 줄로 보입니다.</div>
  <div class="box warn"><b>"업체코드가 없습니다"라고 나오면</b>기성전선, 명보케이블, 동성폴리머는 아직 코드가 들어 있지 않습니다. 그 칸에 코드를 직접 적으면 이 PC가 기억합니다.</div>
 </section>
 
@@ -341,6 +343,19 @@ code{background:#EEF3FA;color:var(--navy);border-radius:4px;padding:1px 7px;font
  결과가 이상하면 <b>python inbox_router.py --days 3 --dry-run</b>으로 저장 없이 분류 결과 CSV만 뽑아 확인할 수 있습니다.</p>
 </section>
 
+<section id="shipreply"><h2>✈ 태국 PO·REQUEST 선적 가능일 회신</h2>
+ <p class="lead">태국 NEW PO·REQUEST 메일에 "Received. Thanks. It can be shipped by air ETD 18-Dec." 같은 회신을 품목별 날짜까지 채워 초안으로 만듭니다. <a href="ship-reply.html">ship-reply.html</a></p>
+ <ol class="steps">
+  <li>태국 주문서 엑셀(Order No·Item cd·Qty·Delivery date)이나 REQUEST AIR/SEA 파일을 넣습니다. 표를 복사해 붙여넣어도 됩니다.
+   아침 메일 정리를 했다면 <span class="btn">📧 아침 메일 정리에서 태국 메일 고르기</span> 또는 오늘 메일 정리 화면의 "✈ 선적 가능일 회신" 링크로 첨부가 바로 들어갑니다.</li>
+  <li>이번 주 <b>주간 리스트</b>(선박 및 에어리스트 엑셀)를 넣으면 STOCK이 있는 품목은 다음 에어/선박으로, 없으면 준비 기간(기본 7일, Maker별로 바꿀 수 있음) 뒤로 계산합니다. BALANCE 1도 모자라면 추가 발주 기간(기본 21일)으로 봅니다. 선박 ETD는 주간 리스트의 ETD 칸 날짜를 씁니다.</li>
+  <li>에어는 air-confirm과 같은 규칙: <b>화요일 에어</b>는 월요일 리스트까지, <b>금요일 에어</b>는 수요일 REMAIN까지 준비된 품목. 에어 요청은 에어, 선박 요청은 선박, PO는 선박으로 납기 안에 닿으면 선박·아니면 에어(바꿀 수 있음).</li>
+  <li>빨간 줄(납기보다 늦음·날짜 없음)은 방법을 바꾸거나 준비일을 직접 넣습니다. 재고가 일부만 있으면 나눠서 회신합니다.</li>
+  <li><span class="btn ok">📨 Outlook 회신 초안에 넣기</span>: 아침에 만든 "Received. Thanks." 초안이 있으면 그 초안을 이 글로 바꾸고(초안이 두 통 생기지 않음), 없으면 원 메일 전체 회신 초안을 만듭니다. 메일 작성기 프로그램이 없으면 <span class="btn ok">📧 .eml 초안 받기</span>.</li>
+ </ol>
+ <p class="lead">메일은 보내지 않습니다. 날짜는 계산 기준에 따른 예상이니 보내기 전에 꼭 확인하세요.</p>
+</section>
+
 <section id="ketcheck"><h2>🔍 KET 출하내역 ↔ 입고 대조</h2>
  <p class="lead">KET 출하내역 메일 첨부와 전산 입고 엑셀을 같이 넣어 입고가 안 맞는 품번을 찾습니다. <a href="ket-check.html">ket-check.html</a></p>
  <ol class="steps">
@@ -349,6 +364,42 @@ code{background:#EEF3FA;color:var(--navy);border-radius:4px;padding:1px 7px;font
   <li>빨간 줄 = 입고 누락 · 입고 적음, 노란 줄 = 입고 많음 · 입고만 있음. 칸이 잘못 잡히면 선택 칸에서 바꿉니다.</li>
   <li><span class="btn ok">📥 대조 결과 엑셀 받기</span> → "안 맞는 내역", "전체 대조" 시트.</li>
  </ol>
+</section>
+<section id="week"><h2>🗓 주차 출하 사이클</h2>
+ <p class="lead">한 주에 쓰는 파일(주간 리스트, REMAIN, 주문서, 업체 회신, KET 출하내역, 전산 입고·출고, 인보이스, 수출필증)을 주차별로 한곳에 모아, 화면마다 같은 파일을 다시 찾아 올리지 않게 합니다. <a href="week.html">week.html</a></p>
+ <ol class="steps">
+  <li>평소처럼 각 화면에 파일을 넣으면, 화면 위 띠에 보이는 주차(예: 51주차)에 저절로 모입니다. ◀ ▶로 주를 바꿀 수 있습니다.</li>
+  <li>다른 화면의 파일 칸에 <span class="btn">📂 51주차 파일 넣기</span> 단추가 생깁니다. 누르면 그 파일을 칸에 넣은 것과 똑같이 동작합니다(리스트 → 출하 요청 메일 · 입고 파일 · 출고 점검, 전산 입고 → KET 대조 · 인보이스 대조).</li>
+  <li>🗓 주차 출하 사이클 화면에서 단계별로 어떤 파일이 모였는지 보고, 메일 첨부로 받은 파일(필증 등)을 바로 끌어다 넣을 수 있습니다.</li>
+  <li>인보이스와 수출필증을 넣으면 인보이스 번호(예: F1DAE261212-ADT(D))로 맞춰 <b>필증이 아직 안 온 인보이스</b>를 빨간 줄로 보여 줍니다. 필증 파일 이름에 번호가 없으면 PDF 글자에서 찾습니다.</li>
+  <li><span class="btn">📦 이 주 묶음 받기</span>로 파일 하나에 담아 다른 PC에서 불러올 수 있습니다. 파일은 이 PC 브라우저에만 두고 어디에도 보내지 않습니다. 최근 16주만 보관합니다.</li>
+  <li>메일 작성기 첫 화면(계장님 화면)은 모양이 그대로입니다. 남효주 화면에서만 📂 단추가 보입니다.</li>
+ </ol>
+</section>
+
+<section id="wireprice"><h2>🧮 전선 연동단가 계산</h2>
+ <p class="lead">동(구리) 시세로 매달 바뀌는 전선 단가를 내수동가 하나로 한 번에 계산합니다. <a href="wire-price.html">wire-price.html</a></p>
+ <ol class="steps">
+  <li>매월 초 김의정 부장님 「○월 적용 LME 및 환율공지의 건」 메일 첨부 <b>동가표지_양식</b>에서 <b>내수동가</b>를 보고 적용 월과 함께 넣습니다(12월 = 18,384). 동가표지가 없으면 LME 평균·TT/S 평균으로 계산할 수 있습니다: (LME + 415) × TT/S ÷ 1000, 반올림.</li>
+  <li>LS·BIT E&amp;M 품목은 기준단가 + (내수동가 − 7,000) × 동량 ÷ 1000 + 주석량 × 주석가 ÷ 1000, 명보는 100원 구간표 값으로 계산합니다. 전월 동가를 넣어 둔 달은 전월 단가와 차이도 보입니다.</li>
+  <li><span class="btn ok">📋 당월 단가 복사</span>로 업체·품명·규격·비고·단위·단가를 복사해 엑셀이나 전산 표에 붙여 넣거나, 엑셀로 받습니다.</li>
+  <li>거래명세서 단가를 "명세서 단가" 칸에 넣으면 다를 때 빨간 줄로 표시하고, 명보처럼 구간표면 명세서 값이 어느 구간 값인지 알려 줍니다(예: 339 = 18,200~18,299 구간).</li>
+  <li>업체가 기준단가나 구간표를 새로 보내면 그 엑셀을 3번 칸에 넣습니다. 같은 업체 품목이 새 표로 바뀝니다.</li>
+  <li><b>4번 칸</b>에 전산 입고현황 엑셀(비아이티·경신 입고 .xls)을 넣으면 단가 0원 줄마다 넣을 단가를 붙여 입고번호·순번과 함께 보여 주고, 복사하거나 엑셀로 받을 수 있습니다. 비아이티는 단가표 줄로 계산합니다(UL1015 #18·#20·#22, UL1007 #24는 지금까지처럼 LS VN 줄, VSF 0.5SQ는 KS IEC06). 연결은 목록에서 바꿀 수 있습니다.</li>
+  <li>경신전선은 단가표가 없어 같은 마감월(26일~다음 달 25일) 다른 입고 단가나 지난 마감월 단가를 <b>참고값</b>으로 보여 줍니다. 동가 변동이 반영되지 않으니 거래명세서와 확인하세요.</li>
+   <li><b>5번 칸 LS 출고단가(태국 USD)</b>: 매월 1일 3번 칸에 그달 LS(비아이티) 단가표를 넣고(내수동가가 비어 있으면 표의 값으로 채움) 공지 환율(예: 1,340)을 넣습니다. 비아이티 입고 파일이나 태국 출고 파일을 넣으면 품목마다 출고단가 = 당월 원화 단가 × 1.06 ÷ 환율(소수 5자리 반올림)을 보여 주고, 출고 파일이면 전산 출고단가가 계산과 같은지 확인합니다. 환율은 달마다 기억합니다.</li>
+</ol>
+</section>
+
+<section id="requestcheck"><h2>📨 태국 Request · Forecast 검증</h2>
+ <p class="lead">태국이 보내는 선박 Request(F1·F2)와 FORECAST DAE-A HOLDINGS(F1·F2)를 같이 넣으면 요청이 이상한 품목을 찾고, Ms. Nit 앞 영문 질의 메일 초안까지 만듭니다. <a href="request-check.html">request-check.html</a></p>
+ <ol class="steps">
+  <li>파일 네 개를 한꺼번에 넣습니다(🌅 오늘 메일 정리에서 "태국 REQUEST" 메일 첨부를 바로 넣어도 됩니다). 파일 이름의 F1·F2로 공장을 나눕니다.</li>
+  <li>기준일(보통 오늘)부터 <b>가까운 선박 3척 중 마지막 ETD + 10일</b>(태국 도착)까지 쓸 양을 월 FC로 날짜 비율 계산하고, 현지재고(Stock+Over Out)를 빼서 순부족을 냅니다. 각 ETD 시트의 <b>마지막 차수</b>를 지금 요청으로 봅니다.</li>
+  <li>요청누락(순부족 1,000개·1팩 이상인데 요청 0) · 요청과소(순부족 5,000 이상인데 가까운 선박 요청이 절반 미만) · 과다요청(재고로 다다음 달 말까지 충분한데 요청) · FC미등록 · SUMMARY 중복 행 · 팩 단위 배수 · 재고기준차이(PRICE 재고 &gt; FC 재고)를 보여 줍니다. 기준 숫자는 화면에서 바꿀 수 있습니다.</li>
+  <li><span class="btn ok">📥 검증 결과 엑셀 받기</span> → 요약 + 항목별 시트. <span class="btn">✉ 메일 초안 받기</span> → 결과 엑셀을 첨부한 .eml(보내지 않음).</li>
+ </ol>
+ <p class="lead">2026-12-10 손으로 만든 검증(누락 92 · 과소 112 · 과다 10 · FC미등록 22 · 중복 15 · 팩 2)과 같은 입력에서 같은 건수가 나옵니다.</p>
 </section>
 
 <section id="stmtcheck"><h2>🧮 거래명세서 수량·단가 대조</h2>

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """아침 메일 정리 테스트용 가짜 메일함(JSON). Outlook 없이 inbox_router.py / today.html 을 확인할 때 쓴다.
-사용: python tests/make_inbox_fixture.py 출력.json [기준날짜 2026-12-15]"""
+사용: python tests/make_inbox_fixture.py 출력.json [기준날짜 2026-12-15] [주문서 납기 기준날짜]"""
 import base64, io, json, sys, datetime as dt
 import openpyxl
 
@@ -13,13 +13,17 @@ def xlsx(rows):
     return base64.b64encode(b.getvalue()).decode()
 
 
-def build(day):
+def build(day, po_day=None):
     d0 = dt.datetime.fromisoformat(day)
+    p0 = dt.datetime.fromisoformat(po_day or day)      # 태국 주문서 납기 기준일 (화면 시험은 2026-12-15로 고정)
     t = lambda days, h, m=0: (d0 + dt.timedelta(days=days, hours=h, minutes=m)).isoformat()
     ket = xlsx([["판매처명", "납품번호", "자재번호", "PO번호", "출고일", "수량", "단가", "금액", "납기요청일"],
                 ["대아홀딩스 주식회사", "D1", "610455T-002", "태국1(12/09~12/30)", d0.strftime("%Y.%m.%d"), 4000, 10, 40000, ""],
                 ["대아홀딩스 주식회사", "D2", "685432", "태국1(12/09~12/30)", d0.strftime("%Y.%m.%d"), 1000, 10, 10000, ""]])
     inv = xlsx([["ITEM CD", "ITEM NM", "QTY"], ["A-1", "PHR-8", 100]])
+    po = xlsx([["Order No", "Seq", "Item cd", "Item nm", "Item spec", "Maker Nm", "Unit", "Qty", "Delivery date"],   # 태국 주문서 (선적 가능일 회신 시험)
+               ["F1DTP261214-007", 1, "M010-000101", "PHR-8", "", "JST", "PCS", 2000, (p0 + dt.timedelta(days=5)).strftime("%Y-%m-%d")],
+               ["F1DTP261214-007", 2, "M020-000202", "MG610455T", "", "KET", "PCS", 5000, (p0 + dt.timedelta(days=60)).strftime("%Y-%m-%d")]])
     pdf = base64.b64encode(b"%PDF-1.4\n% fake\n").decode()
     logo = base64.b64encode(b"\x89PNG" + b"0" * 100).decode()
     me = "me@kdaea.com"
@@ -27,7 +31,7 @@ def build(day):
         {"entry_id": "in-ket", "conv_id": "c-ket", "subject": f"[한국단자]_(대아홀딩스 주식회사)_({d0:%Y%m%d}) 출하내역", "sender_name": "RPA1", "sender_addr": "rpa1@ket.com",
          "received": t(0, 8, 40), "body": "출하내역 송부", "attachments": [{"name": f"대아홀딩스 주식회사_{d0:%Y%m%d}.xlsx", "b64": ket}]},
         {"entry_id": "in-po", "conv_id": "c-po", "subject": "NEW PO HOLDINGS>>F1DTP261214-007", "sender_name": "Ning", "sender_addr": "purchase05@kdaea.com",
-         "received": t(0, 2, 2), "body": "Please see new PO", "attachments": [{"name": "F1DTP261214-007.xlsx", "b64": inv}]},
+         "received": t(0, 2, 2), "body": "Please see new PO", "attachments": [{"name": "F1DTP261214-007.xlsx", "b64": po}]},
         {"entry_id": "in-inv", "conv_id": "c-inv", "subject": "Report Invoice : F2DAE261127DT-EX(D)", "sender_name": "Ying", "sender_addr": "pu-a.k.aun@kdaea.com",
          "received": t(0, 6, 47), "body": "invoice report", "attachments": [{"name": "F2DAE261127DT-EX(D).xlsx", "b64": inv}, {"name": "image001.png", "b64": logo}]},
         {"entry_id": "in-cus", "conv_id": "c-cus", "subject": "12-15 대아홀딩스 MS2612006 수입필증/우진 RE: [무브맥스] 대아홀딩스/ 방콕-부산/ LCL", "sender_name": "WOOJIN CUSTOMS BROKER", "sender_addr": "woojin@example.com",
@@ -67,5 +71,5 @@ if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "inbox_fixture.json"
     day = sys.argv[2] if len(sys.argv) > 2 else "2026-12-15"
     with open(out, "w", encoding="utf-8") as f:
-        json.dump(build(day), f, ensure_ascii=False, indent=1)
+        json.dump(build(day, sys.argv[3] if len(sys.argv) > 3 else None), f, ensure_ascii=False, indent=1)
     print(out)

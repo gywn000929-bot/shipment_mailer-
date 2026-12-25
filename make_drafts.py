@@ -326,6 +326,15 @@ def html_table(headers, rows, highlight_cols=()):
             f"<tr>{th}</tr>{''.join(trs)}</table>")
 
 
+def sig_line_html(line, esc):
+    """서명 한 줄 → HTML. "-----"만 있는 줄은 Outlook 서명처럼 밑줄 실선(____), **글자**는 굵게 (js/mail.js sigLine과 같은 규칙)"""
+    t = line.strip()
+    if len(t) >= 10 and set(t) <= {"-"}:
+        return '<p style="margin:0">' + "_" * len(t) + "</p>"
+    m = re.fullmatch(r"\*\*(.+)\*\*", t)
+    return '<p style="margin:0">' + (f"<b>{esc(m.group(1))}</b>" if m else esc(line)) + "</p>"
+
+
 def build_body(vendor, air_df, ship_df, etd_sel, month, week, air_date, ship_date, settings, with_sig, attached):
     """남효주 담당자 기존 메일 양식 (필룩스/태양기전 메일 기준)."""
     p = lambda s: f'<p style="margin:0">{s}</p>'
@@ -341,11 +350,16 @@ def build_body(vendor, air_df, ship_df, etd_sel, month, week, air_date, ship_dat
     # 안내 줄: 설정 "안내문구" (브라우저 메일 문구 고치기 화면과 같은 칸). {첨부하기}=첨부/하기, {리스트}=선박 리스트/에어 리스트
     guide = settings.get("안내문구")
     guide = "{첨부하기} 내용으로 금주 {리스트} 송부 드립니다." if guide is None else str(guide)
-    guide = guide.replace("{첨부하기}", "첨부" if has_ship and attached else "하기").replace("{리스트}", "선박 리스트" if has_ship else "에어 리스트")
+    # 설정 "선박에어리스트이름"이 있으면 첨부 없이 선박·에어 표가 다 들어가는 업체는 그 이름으로 (브라우저와 같음)
+    both_name = clean(settings.get("선박에어리스트이름"))
+    list_name = both_name if both_name and has_ship and has_air and not attached else ("선박 리스트" if has_ship else "에어 리스트")
+    guide = guide.replace("{첨부하기}", "첨부" if has_ship and attached else "하기").replace("{리스트}", list_name)
     if guide.strip():
         out.append(p(html.escape(guide)))
 
-    # 에어리스트를 선박리스트 위에 (브라우저 버전 출하요청본문과 같은 순서)
+    # 에어리스트를 선박리스트 위에 (브라우저 버전 출하요청본문과 같은 순서).
+    # 설정 "첨부업체선박먼저"가 Y이면 엑셀 첨부 업체는 선박(첨부 안내)을 먼저
+    main_out, out = out, []
     if has_air:
         out.append(p(f"에어리스트 (노란색 수량, <b>{short_date(air_date)}</b> 입고 요망)"))
         qty_label = air_df.iloc[0]["_qty_col"] if "_qty_col" in air_df.columns else "Purchase request"
@@ -362,6 +376,7 @@ def build_body(vendor, air_df, ship_df, etd_sel, month, week, air_date, ship_dat
             rows.append(row)
         out += [html_table(hdr, rows, highlight_cols=(qty_label,)), br]
 
+    air_part, out = out, []
     if has_ship:
         out.append(p(f"선박리스트 (노란색 수량, <b>{short_date(ship_date)}</b> 입고 요망)"))
         if attached:
@@ -372,12 +387,16 @@ def build_body(vendor, air_df, ship_df, etd_sel, month, week, air_date, ship_dat
                     for _, r in ship_df.iterrows()]
             out.append(html_table(hdr, rows, highlight_cols=(etd_sel[0],)))
         out.append(br)
+    ship_part = out
+    ship_first = attached and has_ship and clean(settings.get("첨부업체선박먼저")).upper() in ("Y", "YES", "O", "1")
+    out = main_out + (ship_part + air_part if ship_first else air_part + ship_part)
 
     out.append(p("감사합니다."))
     if with_sig:
         sig = settings.get("서명", "")
         if sig:
-            out += [br] + [p(html.escape(line)) for line in sig.split("\n")]
+            sig_size = clean(settings.get("서명크기")) or clean(settings.get("본문크기")) or "10"
+            out += [br, f'<div style="font-size:{sig_size}pt">' + "".join(sig_line_html(line, html.escape) for line in sig.split("\n")) + "</div>"]
     size = clean(settings.get("본문크기")) or "10"
     bold = clean(settings.get("본문굵게")).upper() in ("Y", "YES", "O", "1")
     return (f'<div style="font-family:맑은 고딕,Malgun Gothic,sans-serif;font-size:{size}pt{";font-weight:bold" if bold else ""}">'
@@ -446,7 +465,7 @@ def write_unmapped(path, ship_df, air_df, etd_sel):
                    " / ".join(f"{c}: {fmt_num(r[c])}" for c in etd_sel if to_num(r[c]) > 0),
                    "config.xlsx 업체 시트의 MAKER 또는 품목지정 시트에 추가하세요"])
     for _, r in air_df.iterrows():
-        ws.append(["에어", r["FAC"], r["Item cd"], r["Maker"], r["Part Name"], fmt_num(r["Purchase request"]), ""])
+        ws.append(["에어", r["FAC"], r["Item cd"], r["Maker"], r["Part Name"], fmt_num(r["Purchase request"]), None])   # 빈칸은 진짜 빈칸으로 (js/xlsblank.js 와 같게)
     _style_ws(ws)
     wb.save(path)
 
@@ -494,7 +513,7 @@ def create_draft(app, to, cc, subject, body_html, attachments, settings):
     else:
         has_sig = False
         fallback = settings.get("서명", "")
-        extra = "".join(f'<p style="margin:0">{html.escape(l)}</p>' for l in fallback.split("\n")) if fallback else ""
+        extra = "".join(sig_line_html(l, html.escape) for l in fallback.split("\n")) if fallback else ""
         mail.HTMLBody = body_html + ('<p style="margin:0">&nbsp;</p>' + extra if extra else "")
     for a in attachments:
         mail.Attachments.Add(os.path.abspath(a))
