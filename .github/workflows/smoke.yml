@@ -79,3 +79,7 @@ jobs:
         env:
           LC_ALL: C.UTF-8
         run: node tests/ket_order_e2e.js
+      - name: 주차 데이터 확인 (파일 다시 쓰기 · 필증 대조 · 계장님 화면 그대로)
+        env:
+          LC_ALL: C.UTF-8
+        run: node tests/week_cycle_e2e.js
