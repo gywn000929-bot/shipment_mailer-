@@ -158,7 +158,7 @@ async function wkChips() {
       chip.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); });   // 칸을 눌러 파일 고르기 창이 뜨지 않게
       if (sp.zone) anchor.appendChild(chip); else anchor.insertAdjacentElement("afterend", chip);
     }
-    const offers = [sp.role, ...(sp.listToo ? ["list"] : [])].filter((role) => !(sp.wf && role === "list" && window.WeekFile)).map((role) => {
+    const offers = [sp.role, ...(sp.listToo ? ["list"] : [])].filter((role) => !(sp.wf && role === "list")).map((role) => {
       const mine = rs.filter((r) => r.role === role); return { role, use: sp.multi ? mine : mine.slice(0, 1) };
     }).filter((o) => o.use.length);
     chip.hidden = !offers.length; chip.innerHTML = "";

@@ -26,7 +26,7 @@ const LIST = path.join(__dirname, "fixtures", "etd_now.xlsx");
 
     // 메일 작성기: 리스트 칸 단추는 「↺ 이번 주 리스트」 하나만, 계장님 화면에는 📂 단추 없음
     await go("index.html?me=1"); await p.setInputFiles("#ship", LIST); await p.waitForFunction(() => WeekFile.info()); await p.waitForTimeout(700); await go("index.html?me=1");
-    ok(await p.locator("#dropShip .wfUse").count() === 1 && await chip("ship").count() === 0, "리스트 단추가 두 개 나오지 않음");
+    { const n = [await p.locator("#dropShip .wfUse").count(), await chip("ship").count()]; ok(n[0] === 1 && n[1] === 0, `리스트 단추가 두 개 나오지 않음 (${n})`); }
     await go("chulgo.html"); ok(/etd_now/.test(await chip("cgAir").innerText()), "출고 점검에는 📂 리스트 단추");
     await go("week.html"); ok(await p.locator('.role[data-role="list"] li').count() === 1, "주차 화면 리스트 칸 1개(겹치지 않음)");
 
