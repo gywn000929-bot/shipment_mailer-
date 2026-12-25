@@ -1,8 +1,8 @@
 // 선적 가능일 회신 화면 확인 (가짜 메일함 + 시험 엑셀). 먼저 가짜 메일함으로 메일 작성기 프로그램을 켠다:
-//   python tests/make_inbox_fixture.py fx.json 2026-12-15
+//   python tests/make_inbox_fixture.py fx.json $(date +%F) 2026-12-15
 //   INBOX_FAKE=fx.json INBOX_SAVE_ROOT=/tmp/root python web_app.py --no-browser
 //   node tests/ship_reply_e2e.js [http://127.0.0.1:8765] [시험 엑셀 폴더] [스크린샷 폴더]
-//   시험 엑셀 폴더: 주간리스트.xlsx, "REQUEST AIR ETD 18-DEC-26.xlsx" (tests 안의 설명 참고)
+//   시험 엑셀 폴더: python tests/make_ship_fixture.py <폴더> 로 만든다
 const { chromium } = require("playwright");
 const BASE = process.argv[2] || "http://127.0.0.1:8765";
 const DIR = process.argv[3] || ".";
@@ -81,6 +81,12 @@ const must = (cond, msg) => { if (!cond) throw new Error(msg); };
   await sr.evaluate(() => { const dt = new DataTransfer(); dt.setData("text/plain", "Item cd\tPart Name\tMaker\tQty\tNEED ETD\nM010-000101\tPHR-8\tJST\t300\t30-Dec-26"); document.getElementById("srPaste").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true })); });
   text = await sr.inputValue("#srText");
   must(text.includes("It can be shipped by vessel ETD 19-Dec."), "붙여넣기 요청 자동(NEED ETD 30-Dec, 선박 19-Dec로 충분)… " + text);
+
+  // 같은 품목이 여러 줄: 재고 3,000을 납기 빠른 줄부터 나눠 쓰고, BALANCE 1(3,000)을 넘는 몫은 추가 발주
+  await sr.click("#btnSrClear");
+  await sr.evaluate(() => { const dt = new DataTransfer(); dt.setData("text/plain", "Item cd\tPart Name\tMaker\tQty\tNEED ETD\nM010-000101\tPHR-8\tJST\t2000\t30-Jan-27\nM010-000101\tPHR-8\tJST\t2000\t30-Dec-26"); document.getElementById("srPaste").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); });
+  const plans = await sr.evaluate(() => SR.rows.map((r) => r.plan.map((p) => p.qty + ":" + p.why).join(" / ")));
+  must(plans[1] === "2000:재고 3,000" && plans[0].startsWith("1000:재고 3,000 중 남은 1,000 / 1000:BALANCE 1 3,000 부족"), "같은 품목 재고 나눠 쓰기: " + plans.join(" | "));
 
   await sr.screenshot({ path: SHOT + "/ship-reply-request.png", fullPage: true });
   if (errs.length) throw new Error("페이지 오류: " + errs.join(" / "));

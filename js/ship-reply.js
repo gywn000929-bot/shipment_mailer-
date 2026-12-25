@@ -134,18 +134,23 @@ function srVessel(o) {
 /** 납기와 견줄 날짜: PO의 Delivery date는 태국 도착일이라 운송 일수를 더하고, REQUEST의 NEED ETD는 ETD 그대로 */
 const srArrive = (r, etd, mode, o) => (r.src === "PO" ? addDays(etd, mode === "air" ? 2 : +o.transit) : etd);
 /** 줄 하나 → [{qty, mode, etd, why}] (재고 일부만 있으면 두 덩어리로) */
-function srPlan(r, o, vessel, lead) {
+function srPlan(r, o, vessel, lead, used = new Map()) {
   const t = srToday(), st = SR.stock && (SR.stock.get(`${r.fac}|${r.cd}`) || SR.stock.get(`|${r.cd}`));
   const mk = Object.keys(lead).find((k) => r.maker.toUpperCase().includes(k)), onOrder = mk ? lead[mk] : +o.leadOnOrder;
   const parts = [];
   if (r.ready) parts.push({ qty: r.qty, ready: parseISO(r.ready), why: "준비일 직접 입력" });
   else if (!st) parts.push({ qty: r.qty, ready: addDays(t, onOrder), why: SR.stock ? `주간 리스트에 없음 → 준비 ${onOrder}일` : `재고 정보 없음 → 준비 ${onOrder}일` });
-  else if (st.stock >= r.qty) parts.push({ qty: r.qty, ready: t, why: `재고 ${fmtNum(st.stock)}` });
   else {
-    const rest = r.qty - Math.max(0, st.stock), coverd = st.bal1 == null || st.bal1 >= r.qty;
-    const lt = coverd ? onOrder : +o.leadNew, why = coverd ? `입고 대기 → 준비 ${lt}일` : `BALANCE 1 ${fmtNum(st.bal1)} 부족 → 추가 발주 ${lt}일`;
-    if (st.stock > 0 && o.split) { parts.push({ qty: st.stock, ready: t, why: `재고 ${fmtNum(st.stock)}` }); parts.push({ qty: rest, ready: addDays(t, lt), why }); }
-    else parts.push({ qty: r.qty, ready: addDays(t, lt), why: (st.stock > 0 ? `재고 ${fmtNum(st.stock)} 부족, ` : "") + why });
+    // 같은 품목이 여러 줄이면 앞줄이 쓴 재고를 빼고 남은 것만 쓴다
+    const u = used.get(st) || 0, left = Math.max(0, st.stock - u), stTxt = `재고 ${fmtNum(st.stock)}${u ? ` 중 남은 ${fmtNum(left)}` : ""}`;
+    used.set(st, u + r.qty);
+    if (left >= r.qty) parts.push({ qty: r.qty, ready: t, why: stTxt });
+    else {
+      const rest = r.qty - left, coverd = st.bal1 == null || st.bal1 >= u + r.qty;
+      const lt = coverd ? onOrder : +o.leadNew, why = coverd ? `입고 대기 → 준비 ${lt}일` : `BALANCE 1 ${fmtNum(st.bal1)} 부족 → 추가 발주 ${lt}일`;
+      if (left > 0 && o.split) { parts.push({ qty: left, ready: t, why: stTxt }); parts.push({ qty: rest, ready: addDays(t, lt), why }); }
+      else parts.push({ qty: r.qty, ready: addDays(t, lt), why: (st.stock > 0 ? `${stTxt} 부족, ` : "") + why });
+    }
   }
   return parts.map((p) => {
     let mode = r.mode;
@@ -165,7 +170,10 @@ function srPlan(r, o, vessel, lead) {
 }
 function srCompute() {
   const o = srOpt(), vessel = srVessel(o), lead = srMakerLead(o);
-  SR.rows.forEach((r) => { r.plan = srPlan(r, o, vessel, lead); });
+  // 재고는 납기가 빠른 줄부터 나눠 쓴다(납기 없는 줄은 뒤). 체크를 끈 줄은 재고를 쓰지 않는다
+  const used = new Map(), due = (r) => (r.need ? +r.need : Infinity);
+  SR.rows.map((r, i) => ({ r, i })).sort((a, b) => (due(a.r) === due(b.r) ? a.i - b.i : due(a.r) - due(b.r)))
+    .forEach(({ r }) => { r.plan = srPlan(r, o, vessel, lead, r.skip ? new Map(used) : used); });
   return { o, vessel };
 }
 const srModeEn = (m) => (m === "air" ? "air" : "vessel");
@@ -292,17 +300,21 @@ async function srPickMail() {
     if (want) { const k = ms.findIndex((m) => m.id === want); if (k >= 0) box.querySelector(`[data-m="${k}"]`).click(); }
   } catch (e) { box.innerHTML = `<span class="warn">⚠ ${esc(e.message || e)}</span>`; }
 }
-async function srWeekButtons() {   // 주차 데이터(js/week.js)가 있으면 이번 주 파일을 바로 넣는 단추
-  if (typeof wkList !== "function") return;
+// 주간 리스트 칸은 주차 데이터(week.js)에 등록한다. week.js가 먼저 붙이기(wkInit)를 끝내므로 한 번 더 붙인다
+if (typeof WK_PAGES !== "undefined" && !WK_PAGES["ship-reply.html"]) {
+  WK_PAGES["ship-reply.html"] = [{ inp: "srList", zone: "dropSrList", role: "list" }];
+  if (typeof wkInit === "function") wkInit();
+}
+/** 이번 주 태국 요청 파일을 넣는 단추. 이 칸에는 NEW PO도 들어오므로 저장은 하지 않고 꺼내 쓰기만 한다 */
+async function srWeekButtons() {
+  if (typeof wkList !== "function" || wkIsKim()) return;
   let rs = []; try { rs = await wkList(wkCur()); } catch (e) { return; }
-  const mk = (role, zone, kind) => {
-    const use = rs.filter((r) => r.role === role); if (!use.length) return;
-    const b = document.createElement("button"); b.type = "button"; b.className = "sm"; b.style.marginTop = "8px";
-    b.textContent = `📂 ${wkLabel(wkCur())} ${WK_ROLES[role].label} 넣기 · ${use[0].name}${use.length > 1 ? ` 외 ${use.length - 1}개` : ""}`;
-    b.onclick = (e) => { e.stopPropagation(); srAddFiles((kind === "list" ? use.slice(0, 1) : use).map(wkFile), kind); };
-    $(zone).appendChild(b);
-  };
-  mk("list", "dropSrList", "list"); mk("request", "dropSrReq", "req");
+  const old = $("srWkReq"); if (old) old.remove();
+  const use = rs.filter((r) => r.role === "request"); if (!use.length) return;
+  const b = document.createElement("button"); b.type = "button"; b.id = "srWkReq"; b.className = "sm"; b.style.marginTop = "8px";
+  b.textContent = `📂 ${wkLabel(wkCur())} ${WK_ROLES.request.label} 넣기 · ${use[0].name}${use.length > 1 ? ` 외 ${use.length - 1}개` : ""}`;
+  b.onclick = (e) => { e.stopPropagation(); srAddFiles(use.map(wkFile), "req"); };
+  $("dropSrReq").appendChild(b);
 }
 function initShipReply() {
   const o = srOpt();
@@ -329,6 +341,6 @@ function initShipReply() {
   $("btnSrOutlook").addEventListener("click", srOutlook);
   $("btnSrMail").addEventListener("click", srPickMail);
   if (new URLSearchParams(location.search).get("mail")) srPickMail();
-  srWeekButtons();
+  srWeekButtons(); ["wk:cur", "wk:changed"].forEach((k) => document.addEventListener(k, srWeekButtons));
   srRender();
 }

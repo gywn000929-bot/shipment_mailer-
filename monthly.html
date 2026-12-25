@@ -11,7 +11,8 @@
 #mrMail table{border-collapse:collapse}#mrMail th,#mrMail td{border:1px solid #808080;padding:3px 8px;font-size:13px}
 </style>
 <link rel="stylesheet" href="css/plain.css?v=5">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="css/font.css?v=1"></head><body>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="css/font.css?v=1"><script src="js/homelink.js?v=1" defer></script>
+</head><body>
 <header><h1>📈 차월 선박 요청 현황</h1><span class="hint">주간 리스트를 만들 때마다 자동으로 쌓인 기록으로 월말 보고 표를 만듭니다</span><span class="sp"></span>
 <a class="btn" data-nav href="list.html">📋 주간 리스트 만들기</a><a class="btn" data-nav href="gj/index.html">🏠 홈</a></header>
 <main>
@@ -28,6 +29,6 @@
 <section class="card full"><details><summary>쌓인 기록 보기 · 지우기</summary><div id="mrLog"></div>
  <div class="btns"><button id="btnMrDel">기록 모두 지우기</button></div></details></section>
 </main><div class="toast" id="toast"></div>
-<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" defer></script><script src="js/xlsblank.js?v=1" defer></script>
 <script>window.addEventListener("DOMContentLoaded", () => { document.querySelectorAll("a[data-nav]").forEach((a) => { a.href += location.search; }); initMonthly(); });</script>
 </body></html>

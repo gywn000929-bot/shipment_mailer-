@@ -1,11 +1,31 @@
 /* 업무 도우미 화면(gj/) 공통 — 홈(gj/index.html)은 남효주·계장님이 같이 쓴다: 위쪽 메뉴, 날짜·주차, 복사, 저장, 설정 파일 읽기 */
 "use strict";
 const GJ_PAGES = [
-  ["index.html", "🏠 홈"], ["today.html", "✅ 오늘 할 일"], ["sent.html", "📨 보낸 메일"], ["replies.html", "💬 회신 추적"], ["look.html", "🔍 업체별 품목"], ["diff.html", "🔀 리스트 비교"],
+  ["index.html", "🏠 홈"], ["usage.html", "📘 사용법"], ["today.html", "✅ 오늘 할 일"], ["sent.html", "📨 보낸 메일"], ["replies.html", "💬 회신 추적"], ["track.html", "🧾 요청·입고 대조"], ["look.html", "🔍 업체별 품목"], ["diff.html", "🔀 리스트 비교"],
   ["mails.html", "✉ 메일 문안"], ["vendors.html", "🏢 업체 카드"], ["notes.html", "📝 업체 메모"],
   ["calendar.html", "📅 달력"], ["closing.html", "📋 월말 마감"], ["calc.html", "🧮 계산기"], ["words.html", "📖 용어"],
   ["report.html", "📊 주간 보고"], ["away.html", "🏖 부재 인수인계"], ["help.html", "🆘 막힐 때"], ["print.html", "🖨 한 장 요약"],
 ];
+/* 누구 PC인지(주소 ?who=kim|nam → 아니면 메일 작성기에서 고른 설정 파일). 계장님 PC는 위쪽 메뉴를 자주 쓰는 것만(홈 · 내 대시보드 · 오늘 할 일 · 회신 · 업체 · 막힐 때) */
+/* 주소로 한 번 들어오면(?who=) 기억해서 who 없는 화면으로 넘어가도 그대로(gj_who_v1). 처음 쓰는 PC면 메일 작성기 설정도 같은 사람으로 맞춤.
+   이미 고른 메일 작성기 설정은 바꾸지 않고, 나중에 메일 작성기에서 설정을 바꾸면 그쪽을 따른다 */
+const GJ_WHO = (() => {
+  const q = new URLSearchParams(location.search).get("who"), CFG = { kim: "config_kim.xlsx", nam: "config.xlsx" };
+  try {
+    let cfg = localStorage.getItem("mailmaker_cfg");
+    if (CFG[q]) {
+      if (!cfg) { cfg = CFG[q]; localStorage.setItem("mailmaker_cfg", cfg); }
+      localStorage.setItem("gj_who_v1", JSON.stringify({ who: q, cfg })); return q;
+    }
+    const m = JSON.parse(localStorage.getItem("gj_who_v1") || "null");
+    if (m && CFG[m.who] && m.cfg === cfg) return m.who;
+    return cfg === CFG.kim ? "kim" : "nam";
+  } catch (e) { return CFG[q] ? q : "nam"; }
+})();
+const GJ_NAV_KIM = ["index.html", "kdash.html", "today.html", "replies.html", "vendors.html", "help.html"];
+/* 남효주 PC 위쪽 메뉴: 홈 · 내 대시보드 · 자주 여는 화면만(나머지는 홈의 「더 보기」) */
+const GJ_NAV_NAM = ["index.html", "dash.html", "sent.html", "replies.html", "vendors.html", "help.html"];
+const GJ_NAV_TITLE = { "dash.html": "📊 내 대시보드", "kdash.html": "📊 내 대시보드" };   // kdash = 계장님 대시보드
 const TOOL = (p) => "../" + p;   // 실제 메일·엑셀을 만드는 화면(한 단계 위 폴더)
 const $g = (id) => document.getElementById(id);
 const escG = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -35,7 +55,9 @@ function gjHeader(title, sub) {
   const top = document.createElement("div"); top.className = "top";
   top.innerHTML = `<div class="in"><h1>${escG(title)}</h1><span class="sub">${escG(sub || "")}</span><span class="sp"></span><a class="home" href="index.html">🏠 홈</a></div>`;
   const nav = document.createElement("nav"); nav.className = "gn";
-  nav.innerHTML = `<div class="in">${GJ_PAGES.map(([h, t]) => `<a href="${h}" class="${h === here ? "on" : ""}">${t}</a>`).join("")}</div>`;
+  const LIST = GJ_WHO === "kim" ? GJ_NAV_KIM : GJ_NAV_NAM, titleOf = (h) => GJ_NAV_TITLE[h] || (GJ_PAGES.find(([x]) => x === h) || [h, ""])[1];
+  const NAV = LIST.concat(LIST.includes(here) ? [] : [here]).map((h) => [h, titleOf(h)]).filter(([, t]) => t);
+  nav.innerHTML = `<div class="in">${NAV.map(([h, t]) => `<a href="${h}" class="${h === here ? "on" : ""}">${t}</a>`).join("")}</div>`;
   document.body.prepend(nav); document.body.prepend(top);
   const f = document.createElement("footer"); f.className = "gf";
   f.innerHTML = "이 화면은 이 PC의 브라우저 안에서만 동작합니다. 체크·메모는 이 PC에 저장됩니다. 고칠 점은 화면을 캡처해서 남효주에게 알려 주세요.";
@@ -98,17 +120,13 @@ const GJ_ROUTINE = {
     ["월요일 메일에 회신이 없는 업체를 확인합니다."],
     ["에어 인보이스가 나오면 검토 메일을 보냅니다."],
     ["KET 입고·출고를 확인합니다."]]],
-  3: ["금요일 에어 메일 보내는 날", [
-    ["남효주의 「금주 금요일 에어 REMAIN 리스트」 메일을 엽니다."],
-    ["본문 표를 맨 윗줄(FAC, Item cd …)부터 끝까지 복사 → 수요일 메일 화면에서 Ctrl+V.", "wed"],
-    ["제목 끝 「(금요일 에어)」, 입고 요망일이 금요일인지 보고 보냅니다."],
-    ["KET 입고·출고, 대기건 정리.", "ket"]]],
+  3: ["정해진 메일 없는 날", [
+    ["월요일 메일에 아직 회신이 없는 업체가 있으면 챙깁니다."],
+    ["나온 주문서 PDF가 있으면 주문서 메일을 보냅니다.", "po"]]],
   4: ["빠진 것 챙기는 날", [
-    ["금요일 에어 메일에 회신이 없는 업체를 확인합니다."],
     ["나온 주문서 PDF가 있으면 주문서 메일을 보냅니다. (한국단자·연호·경신은 자동으로 빠짐)", "po"],
     ["KET 입고·출고를 확인합니다."]]],
   5: ["금요일 에어 입고 · 에어 컨펌", [
     ["에어 컨펌 도우미로 에어 컨펌을 합니다.", "air"],
-    ["KET 파렛트 번호를 최종 점검합니다.", "ket"],
     ["다음 주 할 일이 남았는지 홈에서 한 번 봅니다."]]],
 };
