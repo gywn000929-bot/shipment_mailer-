@@ -75,6 +75,10 @@ jobs:
         env:
           LC_ALL: C.UTF-8
         run: node tests/poprint_e2e.js
+      - name: KET 발주서 만들기 · 검사 확인 (중복 · 최소 수량 · 납품요청일)
+        env:
+          LC_ALL: C.UTF-8
+        run: node tests/ket_order_e2e.js
       - name: 주차 데이터 확인 (파일 다시 쓰기 · 필증 대조 · 계장님 화면 그대로)
         env:
           LC_ALL: C.UTF-8

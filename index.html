@@ -15,7 +15,7 @@
 <script src="js/run.js?v=29" defer></script>
 <script src="js/mailtext.js?v=10" defer></script>
 <script src="js/internal.js?v=1" defer></script>
-<script src="js/order.js?v=18" defer></script>
+<script src="js/order.js?v=19" defer></script>
 <script src="js/ui.js?v=37" defer></script>
 <script src="js/weekfile.js?v=4" defer></script>
 <style>
@@ -287,7 +287,7 @@ document.querySelectorAll("#tabs a").forEach(function(a){if(a.dataset.tab===t)a.
   <div class="drop" id="dropOrdWait"><b>④ ERP 출고 대기</b> (선택)<small id="ordWaitName">아직 없음 — ket 대기 .xls (출고 등록된 다음 선적분). 넣으면 그만큼 이미 확보된 걸로 보고 덜 발주</small></div>
  </div>
  <input type="file" id="ordList" accept=".xlsx,.xls" hidden><input type="file" id="ordErp" accept=".xlsx,.xls" multiple hidden><input type="file" id="ordSoo" accept=".xlsx,.xls" hidden><input type="file" id="ordWait" accept=".xlsx,.xls" hidden>
- <div class="btns"><button class="pri big" id="btnOrd">점검하기 ▶</button><label class="hint" style="align-self:center;margin:0"><input type="checkbox" id="ordOnlyShort" checked> 부족 품목만 보기</label><label class="ordUntil">📅 발주 기준: 선박리스트 ETD <input type="date" id="ordUntil"> 까지 <small id="ordUntilInfo">리스트를 넣으면 마지막 ETD로 잡혀요</small></label></div>
+ <div class="btns"><button class="pri big" id="btnOrd">점검하기 ▶</button><label class="hint" style="align-self:center;margin:0"><input type="checkbox" id="ordOnlyShort" checked> 부족 품목만 보기</label><label class="ordUntil">📅 발주 기준: 선박리스트 ETD <input type="date" id="ordUntil"> 까지 <small id="ordUntilInfo">리스트를 넣으면 마지막 ETD로 잡혀요</small></label><a class="btn sm" id="ordKetLink" href="ket-order.html" target="_blank" rel="noopener" style="align-self:center">KET 발주서 검사</a></div>
  <div id="ordOut"></div>
  <div class="hint">두 파일을 넣으면 바로 점검합니다. 품목(공장+M코드)마다 달별 필요량(ETD 월) · 기발주(ERP 납기월 — 엑셀에 있는 납기 달이 모두 열로 나옵니다) · 재고를 맞춰 모자라는 달에 <b>추가 발주</b> 수량을 추천합니다. 결과 아래 메일 목록에 업체로 보낼 <b>발주 잔량 일정 확인 메일</b>도 만들어집니다. ERP가 없는 PC에서도 됩니다.</div>
 </section>
