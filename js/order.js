@@ -311,7 +311,7 @@ function ordPickHtml() {
   return `<section class="sooBox">
     <div class="sHead"><div><h3>수주→발주처리 체크</h3>
       <p>넣은 엑셀을 ERP처럼 <b>품목명 → 수주일자 → 납기일자</b> 순으로 정렬했어요. 체크된 줄을 ERP에서도 똑같이 체크하면 됩니다.</p></div>
-      <button type="button" class="ok" id="sooXls">체크 목록 엑셀 받기</button></div>
+      <div class="btns" style="margin:0">${ORD.vends[0] === "KET" ? `<button type="button" class="pri" id="sooKet">KET 발주서 만들기</button>` : ""}<button type="button" class="ok" id="sooXls">체크 목록 엑셀 받기</button></div></div>
     <div class="sFacts"><span><b>${need.length}</b>품목</span><span><b>${nOn}</b>줄 체크</span><span>발주 <b>${fmtNum(ordTot)}</b></span>${ps.some((p) => p.take.length && p.diff < 0) || miss.length ? `<span class="warnTxt">확인 필요 <b>${ps.filter((p) => !p.take.length || p.diff < 0).length}</b>건</span>` : ""}</div>
     <table class="sSum"><thead><tr><th>품목명</th><th>공장·납기</th><th class="r">추가 발주</th><th class="r">클릭</th><th>No</th><th>상태</th></tr></thead><tbody>
       ${sumRows.map((p) => `<tr${p.take.length ? ` data-go="soo-g-${esc(p.take[0].pos)}" tabindex="0"` : ""}><td>${esc(p.ename)}</td><td>${esc(p.r.fac)} ${monthLabel(p.m)}</td><td class="r">${fmtNum(p.q)}</td><td class="r big">${p.take.length || "–"}</td><td class="no">${esc(ordNoRange(p.take.map((x) => x.pos)).replace("No.", ""))}</td><td>${pill(p)}</td></tr>`).join("")}
@@ -328,6 +328,22 @@ function ordPickHtml() {
     <p class="hint">미리 체크 기준: 공장·품목마다 납기일자가 빠른 줄부터 수주수량을 더해 추가 발주수량이 찰 때까지 고릅니다. 같은 품목의 1월납은 12월납이 쓴 줄 다음부터 이어지고, 다른 공장 줄은 체크하지 않습니다. 추가 발주 칸을 고치면 체크도 다시 계산됩니다.</p></section>`;
 }
 // 엑셀 쓰기 + 틀 고정: 시트에 __freeze(고정할 줄 수)가 있으면 JSZip으로 그 시트 XML에 고정 창을 넣는다(라이브러리가 지원 안 함)
+// 체크한 줄 → KET 발주서 화면(ket-order.html). 이 PC 브라우저 안에서만 넘긴다. 태양단자처럼 다른 업체로 발주할 품목은 빼고 알려 준다
+function ordKetPick() {
+  const { on } = ordSooState(), main = ORD.vends[0], lines = [], skip = [], ask = [];
+  for (const x of ORD.soo.filter(on)) {
+    const r = ORD.rows.find((y) => y.cd === x.cd), v = r ? r.vendor : ordRowVendor({ cd: x.cd, name: x.name, maker: "" }, "");
+    if (v && v !== main) { skip.push({ name: x.name, vendor: v }); continue; }
+    if (!v) ask.push(x.name);
+    lines.push({ fac: x.fac, name: x.name, qty: x.qty, so: x.so, seq: x.seq });
+  }
+  return { at: new Date().toISOString(), lines, skip, ask };
+}
+function ordKetOpen() {
+  const p = ordKetPick(); if (!p.lines.length) { toast("체크한 KET 수주가 없습니다."); return; }
+  try { localStorage.setItem("ket_order_pick_v1", JSON.stringify(p)); } catch (e) { toast("이 PC 브라우저에 넘기지 못했습니다."); return; }
+  window.open("ket-order.html" + location.search, "ketOrder");
+}
 async function ordXlsxBlob(wb) {
   const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
   const fz = wb.SheetNames.map((n, i) => [i, wb.Sheets[n].__freeze]).filter((x) => x[1]);
@@ -429,7 +445,7 @@ function ordBind() {
   });
   const sooGo = (e) => { const tr = e.target.closest && e.target.closest("tr[data-go]"); if (!tr || (e.type === "keydown" && e.key !== "Enter")) return false; const g = document.getElementById(tr.dataset.go); if (g) { g.scrollIntoView({ block: "start" }); g.classList.add("flash"); setTimeout(() => g.classList.remove("flash"), 1200); } return true; };
   $("ordOut").addEventListener("keydown", sooGo);
-  $("ordOut").addEventListener("click", (e) => { if (sooGo(e)) return; if (e.target.id === "sooXls") ordXlsxBlob(ordSooXls()).then((b) => download(b, safeName(`수주 체크 ${fmtDate(new Date()).slice(5).replace("-", "")}.xlsx`))); });
+  $("ordOut").addEventListener("click", (e) => { if (sooGo(e)) return; if (e.target.id === "sooKet") ordKetOpen(); if (e.target.id === "sooXls") ordXlsxBlob(ordSooXls()).then((b) => download(b, safeName(`수주 체크 ${fmtDate(new Date()).slice(5).replace("-", "")}.xlsx`))); });
   $("ordOnlyShort").addEventListener("change", renderOrder);
   if ($("ordUntil")) $("ordUntil").addEventListener("change", ordReUntil);
   $("btnOrd").onclick = runOrder;
