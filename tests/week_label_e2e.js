@@ -43,6 +43,7 @@ const WEEKS = [["2026-11-23", "11,4"], ["2026-11-30", "12,1"], ["2026-12-14", "1
     const subj = await p.evaluate(() => RESULT.mails.map((m) => m.subject));
     must(subj.length && subj.every((s) => /1월 1째주/.test(s)), "메일 제목이 1월 1째주: " + subj[0]);
     must(!(await p.isVisible(".dupTbl")) && /겹침 2품목 확인 필요/.test(await p.innerText(".dupWarn > summary")), "겹침 칸은 접혀 있고 건수만 보임");
+    must(await p.evaluate(() => getComputedStyle(document.querySelector(".dupWarn")).backgroundColor) === "rgb(255, 255, 255)", "겹침 칸은 빨간색이 아님");
     if (SHOTS) await p.locator("#resultCard").screenshot({ path: path.join(SHOTS, "dup_closed.png") });
     await p.click(".dupWarn > summary"); must(await p.isVisible(".dupTbl"), "누르면 펼쳐짐");
     await p.waitForFunction(() => RESULT.dupOpen === true);
