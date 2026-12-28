@@ -12,11 +12,11 @@
 <script src="js/vendor_table.js?v=7" defer></script>
 <script src="js/lists.js?v=19" defer></script>
 <script src="js/mail.js?v=29" defer></script>
-<script src="js/run.js?v=29" defer></script>
+<script src="js/run.js?v=30" defer></script>
 <script src="js/mailtext.js?v=10" defer></script>
 <script src="js/internal.js?v=1" defer></script>
 <script src="js/order.js?v=19" defer></script>
-<script src="js/ui.js?v=39" defer></script>
+<script src="js/ui.js?v=40" defer></script>
 <script src="js/weekfile.js?v=4" defer></script>
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--line:#e3e7ee;--txt:#1f2937;--mut:#6b7280;--pri:#2563eb;--pri2:#1d4ed8;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--chip:#eef2ff}
@@ -144,7 +144,7 @@ ol li{margin:4px 0}
 .chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:12px;color:var(--mut);background:#fff}.chip.on{border-color:#86efac;background:#f0fdf4;color:#166534}
 button:disabled{opacity:.5;cursor:not-allowed}
 a.btn{display:inline-block;border-radius:10px;padding:6px 10px;font-size:13px;background:#e5e7eb;color:var(--txt);text-decoration:none}
-.tag.red{background:#fee2e2;color:#b91c1c}.mail.dup{border-color:#fca5a5;background:#fef2f2}
+.tag.red{background:#fee2e2;color:#b91c1c}
 .alt{background:#f8fafc;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}.alt>*{margin-right:6px}.sent{font-size:13px}
 #pendingBar{background:#fffbeb;border:1px solid #fcd34d;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#pendingText{flex:1;min-width:260px}
 #uploadGuide{background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px 16px}
@@ -347,7 +347,7 @@ document.querySelectorAll("#tabs a").forEach(function(a){if(a.dataset.tab===t)a.
   <li>선박리스트·에어리스트가 들어 있는 주간 엑셀(또는 주문서 PDF)을 끌어다 놓고 <b>미리보기 · 메일 만들기</b>를 누릅니다.</li>
   <li>업체별 메일이 아래에 나옵니다. "본문 보기"로 확인하고 <b>📦 전부 받기 (ZIP)</b> 또는 메일마다 "메일 파일 받기"를 누릅니다.</li>
   <li>받은 ZIP의 압축을 풀고 <b>.eml 파일을 더블클릭</b> → Outlook 새 메일 창 → 내용 확인 → <b>보내기</b>. 보낸 메일은 목록의 "Outlook에서 보냈음"에 체크해 둡니다.</li>
-  <li><b>같은 메일을 또 만들면</b> 빨간 테두리로 알려 주고 "포함"이 꺼진 채로 나옵니다(두 번 보내기 방지). 주문서는 PO 번호, 출하 요청은 업체와 기준 주로 구분합니다.</li>
+  <li><b>같은 메일을 또 만들면</b> 「이미 메일 파일을 받았습니다」 글로 알려 주고 "포함"이 꺼진 채로 나옵니다(두 번 보내기 방지). 주문서는 PO 번호, 출하 요청은 업체와 기준 주로 구분합니다.</li>
   <li><b>메일 문구를 고치려면</b> 위쪽 <b>✉ 메일 문구 고치기</b>(Outlook 새 메일 창처럼 바로 고침), <b>업체 메일 주소는</b> <b>🏢 업체 주소</b>. 고친 뒤 "저장하고 설정 파일 받기"를 누르면 올리는 방법이 화면에 나옵니다. 올리기 전까지는 이 PC에서만 적용됩니다(위쪽 노란 알림).</li>
   <li>"업체를 모르는 품목"이 나오면 미지정 업체 지정하기에서 업체를 골라 저장하고 미리보기를 다시 누릅니다. "받는 사람 없음" 업체는 그 칸에 메일 주소를 적고 저장하면 됩니다.</li>
   <li><b>제일 빠른 방법</b>: 엑셀이나 주문서 PDF를 화면 <b>아무 곳에나</b> 끌어다 놓으면 메일 종류를 알아서 고르고 바로 만듭니다(선박 표가 있으면 월요일, 출고수량·Remain 열만 있으면 수요일 REMAIN, PDF는 주문서). REMAIN 메일 본문의 표는 화면 아무 곳에서나 Ctrl+V 해도 됩니다. 기준 주는 리스트의 NEED ETD 날짜로 자동으로 잡힙니다.</li>
