@@ -197,7 +197,7 @@ python make_drafts.py --ship sample/ship_sample.xlsx --air sample/air_sample.xls
 ### 주간 파렛트 수량 취합 (`pallet.html`, `js/pallet.js`)
 - 「2026년 파렛트 갯수 기입 양식」과 같은 모양(시트 이름 = 월요일 yyyymmdd, 위 묶음 28곳 · TTL · 아래 묶음 11곳). 칸: `3`(P/T) · `3B` · `8R` · `0.5`.
 - 합계는 단위별로 따로(양식의 SUM은 3B·8R을 0으로 셈). 계장님께 보내는 「○월 ○주 선박 파렛트 수량의 건」 본문(주차는 메일 작성기와 같은 weekLabel).
-- 이번 주 파렛트 예상(`js/pallet-est.js`, 계장님 화면에서는 숨김): 양식의 이전 기록과 `weeklist/history` 리스트를 견줘, 이번 주 첫 ETD 품목이 모두 올 때의 업체별 파렛트 수. 둘 다 있는 주가 있으면 품목 1개당 파렛트 × 품목 수, 없으면 최근 8번의 가운데 값 × 물량 비교(0.5~2배). 기록 없는 업체는 합계에서 빼고 알림. 기록은 localStorage `pallet_hist_v1` · `pallet_vol_v1`에만 저장(저장소에 안 넣음).
+- 이번 주 파렛트 예상(`js/pallet-est.js`, 계장님 화면에서는 숨김): 양식의 이전 기록과 `weeklist/history` 리스트를 견줘, 이번 주 첫 ETD 품목이 모두 올 때의 남효주 업체별 파렛트 수(계장님 업체는 안 보임). 둘 다 있는 주가 있으면 품목 1개당 파렛트 × 품목 수, 없으면 최근 8번의 가운데 값 × 물량 비교(0.5~2배). 기록 없는 업체는 합계에서 빼고 알림. 기록은 localStorage `pallet_hist_v1` · `pallet_vol_v1`에만 저장(저장소에 안 넣음).
 - 이번 주 시트만 받기 / 양식 파일 맨 앞에 넣은 새 파일 받기 / 양식 파일에서 그 주 불러오기.
 
 ### 업체 미납 대사 (`match.html`, `js/match.js`)

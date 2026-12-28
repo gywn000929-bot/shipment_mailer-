@@ -1,5 +1,5 @@
 /* 이번 주 파렛트 예상 (pallet.html 맨 위 칸, 남효주 화면에만)
-   이번 주 「선박 및 에어리스트」의 첫 ETD 품목이 모두 온다고 보고, 업체별로 몇 파렛트쯤일지 대략 계산한다.
+   이번 주 「선박 및 에어리스트」의 첫 ETD 품목이 모두 온다고 보고, 업체별로 몇 파렛트쯤일지 대략 계산한다. 남효주 업체만 보인다(계장님 업체는 뺌).
    - 이전 파렛트 수: 「파렛트 갯수 기입 양식」의 주별 시트 + 이 화면에 적은 주. 이 PC 브라우저에만 저장(저장소·서버로 보내지 않음)
    - 이전 물량: weeklist/history 의 주별 리스트. 리스트를 넣을 때마다 그 주 물량도 이 PC에 기억
    계산 (2026-12-28, 12월 3주치로 견줘 보고 정함. 수량만 쓰면 품목마다 크기가 달라 오차가 두 배였음)
@@ -101,8 +101,8 @@ function peHist() {   // 양식에서 읽은 기록 + 이 화면에 적은 주
 }
 function peRows() {
   const hist = peHist(), vol = store.get(PE_VOL, {}), g2 = new Set(PV.g2.map(peName));
-  return Object.entries(PE.v).map(([name, now]) => ({ name, now, mine: g2.has(name), e: peCalc(name, now, PE.wk, hist, vol), real: (hist[PE.wk] || {})[name] }))
-    .sort((a, b) => b.mine - a.mine || !a.e - !b.e || a.name.localeCompare(b.name, "ko"));
+  return Object.entries(PE.v).filter(([name]) => g2.has(name)).map(([name, now]) => ({ name, now, e: peCalc(name, now, PE.wk, hist, vol), real: (hist[PE.wk] || {})[name] }))
+    .sort((a, b) => !a.e - !b.e || a.name.localeCompare(b.name, "ko"));
 }
 const peTotal = (rows) => { const s = (u) => rows.filter((r) => r.e && r.e.u === u).reduce((a, r) => a + r.e.n, 0); return [s("p") ? `약 ${round(s("p"))} P/T` : "", s("r") ? `${s("r")}롤` : ""].filter(Boolean).join(" + ") || "-"; };
 function peRender() {
@@ -112,14 +112,14 @@ function peRender() {
   const rows = peRows(), has = rows.some((r) => r.real), no = rows.filter((r) => !r.e);
   const real = (x) => (x ? [x.p ? `${round(x.p)} P/T` : "", x.r ? `${x.r}R` : ""].filter(Boolean).join(" + ") : "");
   const line = (r) => `<tr><td>${esc(r.name)}</td><td class="c">${r.now[0]}</td><td class="c">${fmtNum(r.now[1])}</td><td class="c"><b>${r.e ? esc(peTxt(r.e.n, r.e.u)) : "기록 없음"}</b></td><td class="c">${r.e && r.e.lo !== r.e.hi ? `${round(r.e.lo)} ~ ${round(r.e.hi)}` : ""}</td>${has ? `<td class="c">${esc(real(r.real))}</td>` : ""}<td>${r.e ? esc(r.e.why) + (r.e.few ? " · 기록이 적어 참고만" : "") : ""}</td></tr>`;
-  const part = (t, a) => (a.length ? `<tr><td colspan="${has ? 7 : 6}" class="hint" style="padding:6px">${t}: <b>${esc(peTotal(a))}</b></td></tr>` + a.map(line).join("") : "");
-  $("peOut").innerHTML = `<div class="box" id="peSum"><b>${esc(PE.etd)}</b> · 모두 오면 전체 <b>${esc(peTotal(rows))}</b>${no.length ? ` · 파렛트 기록이 없어 합계에서 뺀 업체 ${no.length}곳` : ""}<div class="hint">${esc(PE.name)}</div></div>
-   <div class="gwrap"><table class="grid" id="peGrid"><tr><th>업체</th><th>품목 수</th><th>수량</th><th>예상</th><th>범위</th>${has ? "<th>적은 값</th>" : ""}<th>근거</th></tr>${part("남효주 업체", rows.filter((r) => r.mine))}${part("계장님 업체", rows.filter((r) => !r.mine))}</table></div>`;
+  if (!rows.length) { $("peOut").innerHTML = `<div class="box" id="peSum"><b>${esc(PE.etd)}</b> · 이번 주 리스트에 내 업체 품목이 없습니다<div class="hint">${esc(PE.name)}</div></div>`; $("btnPeCopy").hidden = true; return; }
+  $("peOut").innerHTML = `<div class="box" id="peSum"><b>${esc(PE.etd)}</b> · 모두 오면 내 업체 <b>${esc(peTotal(rows))}</b>${no.length ? ` · 파렛트 기록이 없어 합계에서 뺀 업체 ${no.length}곳` : ""}<div class="hint">${esc(PE.name)}</div></div>
+   <div class="gwrap"><table class="grid" id="peGrid"><tr><th>업체</th><th>품목 수</th><th>수량</th><th>예상</th><th>범위</th>${has ? "<th>적은 값</th>" : ""}<th>근거</th></tr>${rows.map(line).join("")}</table></div>`;
   $("btnPeCopy").hidden = false;
 }
 function peText() {
-  const rows = peRows().filter((r) => r.e), part = (t, a) => (a.length ? `[${t}] ${peTotal(a)}\n` + a.map((r) => `${r.name}  ${peTxt(r.e.n, r.e.u)}`).join("\n") : "");
-  return [`${PE.etd} 선박 예상 파렛트 (모든 품목이 올 때, 대략): ${peTotal(rows)}`, part("남효주 업체", rows.filter((r) => r.mine)), part("계장님 업체", rows.filter((r) => !r.mine))].filter(Boolean).join("\n\n");
+  const rows = peRows().filter((r) => r.e);
+  return [`${PE.etd} 선박 예상 파렛트 (모든 품목이 올 때, 대략): ${peTotal(rows)}`, "", ...rows.map((r) => `${r.name}  ${peTxt(r.e.n, r.e.u)}`)].join("\n");
 }
 const peBook = async (f) => XLSX.read(await f.arrayBuffer(), { type: "array" });
 function peKeep(L, at) { const vol = store.get(PE_VOL, {}), m = store.get(PE_VOL + "_at", {}); vol[L.wk] = L.v; m[L.wk] = at; store.set(PE_VOL, vol); store.set(PE_VOL + "_at", m); }
