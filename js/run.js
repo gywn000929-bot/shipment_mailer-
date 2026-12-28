@@ -23,7 +23,7 @@ function urgentItems(airRows, shipAll, weekEnd) {
 // ---------------------------------------------------------------- 🚨 에어·선박 겹침 점검
 // 같은 업체·같은 품목이 이번 주 에어(Purchase request>0)와 이번 주 선박(첫 ETD 수량>0)에 함께 있으면,
 // 긴급 에어 건이 선박 일자로 전산에 잡히거나 실물이 선박으로 실려 갈 수 있다 (2026-12 실제 사고).
-// 결과 화면 맨 위에 빨간 칸으로 보이고, 품목마다 "확인함"을 체크해야 사라진다(이 PC에 주별로 저장).
+// 결과 화면 맨 위에 접힌 칸(건수만)으로 보이고, 품목마다 "확인함"을 체크한다(이 PC에 주별로 저장).
 function airShipOverlap(vendor, airRows, shipRows, etd) {
   const sh = new Map();
   for (const r of shipRows) { const q = toNum(r[etd]); if (q > 0) { const k = norm(r["ITEM CD"]); sh.set(k, (sh.get(k) || 0) + q); } }
