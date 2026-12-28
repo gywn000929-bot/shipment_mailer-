@@ -59,9 +59,10 @@ function nextMonday(today = new Date()) {
   const wd = (today.getDay() + 6) % 7; // 월=0
   return addDays(today, (7 - wd) % 7 || 7);
 }
+// 그 주 금요일(ETD 날)이 속한 달과 ceil(일/7). 예: 12/28 주 → ETD 1/1 → 1월 1째주
 function weekLabel(monday) {
-  const thu = addDays(monday, 3);
-  return [thu.getMonth() + 1, Math.ceil(thu.getDate() / 7)];
+  const fri = addDays(monday, 4);
+  return [fri.getMonth() + 1, Math.ceil(fri.getDate() / 7)];
 }
 // "02-Dec-26" 같은 글자 또는 날짜 셀 → Date (아니면 null)
 function toDate(v) {

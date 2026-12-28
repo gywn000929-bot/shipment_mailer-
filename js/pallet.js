@@ -46,7 +46,7 @@ function renderPal() {
 }
 function palMail() {
   const wk = week(), R = rowsOf(wk), mon = new Date(+wk.slice(0, 4), +wk.slice(4, 6) - 1, +wk.slice(6));
-  const [mm, wn] = weekLabel(mon);   // 메일 작성기와 같은 주차(그 주 목요일 기준)
+  const [mm, wn] = weekLabel(mon);   // 메일 작성기와 같은 주차(그 주 금요일 기준)
   const who = $("palWho").value === "g1" ? PV.g1 : $("palWho").value === "g2" ? PV.g2 : allVendors();
   const fmtV = (v) => DAYS.map((_, k) => { const p = parseCell((R[v] || [])[k]); return p && !p.bad && p.n ? `${DAYS_KO[k]}:${round(p.n)}${p.u || "P/T"}` : ""; }).filter(Boolean).join(" ");
   const lines = who.map((v) => `${v}  ${fmtV(v)}`.trimEnd());
