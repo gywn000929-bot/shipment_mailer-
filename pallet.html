@@ -4,7 +4,8 @@
 <script src="js/xlsfix.js?v=1"></script>
 <link rel="stylesheet" href="css/base.css?v=3">
 <script src="js/core.js?v=17" defer></script>
-<script src="js/pallet.js?v=2" defer></script>
+<script src="js/vendor_table.js?v=7" defer></script><script src="js/weekfile.js?v=4" defer></script>
+<script src="js/pallet.js?v=2" defer></script><script src="js/pallet-est.js?v=1" defer></script>
 <link rel="stylesheet" href="css/plain.css?v=5">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="css/font.css?v=1"><script src="js/homelink.js?v=1" defer></script>
 </head><body>
@@ -12,6 +13,14 @@
 <a class="btn" href="guide.html#pallet" target="_blank" rel="noopener">📖 사용 안내</a><a class="btn" data-nav href="ket.html">📦 KET 대기건</a><a class="btn" data-nav href="index.html">📮 메일 작성기</a></header>
 <main>
 <div class="full"><div class="steps"><span>1. 주 고르기</span><span>2. 업체 회신대로 칸 채우기 (3 · 3B · 8R · 0.5)</span><span>3. 메일 본문 복사 / 엑셀 받기</span></div></div>
+<section class="card full" id="peCard" hidden><h2>이번 주 파렛트 예상</h2>
+ <div class="hint">이번 주 선박 리스트를 넣으면, 첫 ETD 품목이 <b>모두 온다고 보고</b> 업체별로 몇 파렛트쯤일지 이전 기록으로 대략 계산합니다.</div>
+ <div class="drop" id="dropPe">이번 주 「선박 및 에어리스트」 엑셀 넣기 <small id="peListName">아직 없음</small></div><input type="file" id="peList" accept=".xlsx,.xls" hidden>
+ <div class="row"><label class="btn" style="cursor:pointer;font-size:13px">이전 파렛트 기록(양식 파일) 넣기<input type="file" id="peForm" accept=".xlsx,.xls" hidden></label><span class="hint" id="peHistInfo"></span></div>
+ <div id="peOut"></div>
+ <div class="btns"><button class="sm" id="btnPeCopy" hidden>📋 예상 복사</button></div>
+ <div class="hint">범위는 품목 수로 계산한 값과 수량까지 섞은 값의 차이입니다. 40박스 = 1 P/T, 숫자 없는 B = 0.25 P/T로 셉니다. 넣은 기록은 이 PC에만 저장됩니다.</div>
+</section>
 <section class="card full"><h2><span class="step">1</span> 이번 주 파렛트 수량</h2>
  <div class="row"><label>주 (월요일)</label><input type="date" id="palWeek">
   <button class="sm" id="btnPalVendors">업체 목록 고치기</button><button class="sm" id="btnPalReset">원래 목록으로</button><button class="sm" id="btnPalClear">이 주 비우기</button>
@@ -31,5 +40,5 @@
   다른 시트의 색·글꼴 일부가 단순해질 수 있으니, 원본에 시트만 옮기려면 "이번 주 시트만 받기"를 받아 엑셀에서 시트 이동/복사를 쓰세요.</div>
 </section>
 </main><div class="toast" id="toast"></div>
-<script>window.addEventListener("DOMContentLoaded", () => { document.querySelectorAll("a[data-nav]").forEach((a) => { a.href += location.search; }); initPal(); });</script>
+<script>window.addEventListener("DOMContentLoaded", () => { document.querySelectorAll("a[data-nav]").forEach((a) => { a.href += location.search; }); initPal(); initPalEst(); });</script>
 </body></html>

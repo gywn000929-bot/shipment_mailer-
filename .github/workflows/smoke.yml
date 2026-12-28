@@ -87,3 +87,7 @@ jobs:
         env:
           LC_ALL: C.UTF-8
         run: node tests/week_label_e2e.js
+      - name: 이번 주 파렛트 예상 확인
+        env:
+          LC_ALL: C.UTF-8
+        run: node tests/pallet_est_e2e.js
