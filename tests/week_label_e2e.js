@@ -51,6 +51,12 @@ const WEEKS = [["2026-11-23", "11,4"], ["2026-11-30", "12,1"], ["2026-12-14", "1
     await p.locator(".dupchk").first().click();
     must(await p.isVisible(".dupTbl") && /1품목 확인 필요/.test(await p.innerText(".dupWarn > summary")), "체크해도 펼친 채로 남은 건수만 줄어듦");
     await p.click(".dupWarn > summary"); must(!(await p.isVisible(".dupTbl")), "다시 누르면 접힘");
+    // 같은 메일을 이미 받았어도 메일 칸은 붉지 않고 글로만 알림
+    await p.evaluate(() => { recordDownload(RESULT.mails); return runShip(false); });
+    await p.waitForFunction(() => /이미/.test(($("mails").querySelector(".meta") || {}).textContent || ""), null, { timeout: 8000 });
+    const card = await p.evaluate(() => { const m = document.querySelector("#mails .mail"); return { bg: getComputedStyle(m).backgroundColor, warn: m.querySelectorAll(".meta .warn").length, t: m.querySelector(".meta").textContent }; });
+    must(card.bg === "rgba(0, 0, 0, 0)" && !card.warn && /겹침 2품목/.test(card.t) && !/🚨|⚠/.test(card.t), "이미 받은 메일 칸도 붉은색 · 주황색 없이 글로만 안내");
+    if (SHOTS) await p.locator("#resultCard").screenshot({ path: path.join(SHOTS, "again.png") });
     must(!errs.length, "화면 오류 없음 " + errs.join(" / "));
   } finally { await browser.close(); srv.kill(); }
 })().catch((e) => { console.error("✗ " + e.message); process.exit(1); });
