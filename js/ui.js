@@ -445,15 +445,17 @@ window.addEventListener("DOMContentLoaded", () => {
 
 // 🚨 에어·선박 겹침 점검 칸 (run.js airShipOverlap). 품목마다 "확인함" 체크는 이 PC에 주별로 저장
 const DUPCHK = "mailmaker_airship_checked";
+// 평소에는 접어 두고 제목 줄을 누르면 펼침. 체크할 때 다시 그려도 펼친 상태를 지킴
 function airShipDupHtml() {
   const list = RESULT.airShipDup || []; if (!list.length) return "";
   const done = store.get(DUPCHK, {}), wk = RESULT.weekKey || "";
   const left = list.filter((d) => !done[dupChkKey(wk, d)]).length;
   const rows = list.map((d) => { const k = dupChkKey(wk, d); return `<tr class="${done[k] ? "zero" : ""}"><td><input type="checkbox" class="dupchk" data-k="${esc(k)}" ${done[k] ? "checked" : ""}></td><td>${esc(d.vendor)}</td><td>${esc(d.cd)}</td><td>${esc(d.name)}</td><td class="r">${fmtNum(d.air)}</td><td class="r">${fmtNum(d.ship)}</td></tr>`; }).join("");
-  return `<div class="dupWarn${left ? "" : " ok"}"><b>${left ? `🚨 에어·선박 겹침 ${left}품목 확인 필요` : "✅ 에어·선박 겹침 모두 확인함"}</b> — 같은 품목이 이번 주 <b>에어</b>와 <b>선박</b>에 함께 있습니다. 긴급 에어 건이 <b>선박 일자로 전산에 잡히거나 실물이 선박으로 실려 가지 않도록</b> 아래를 확인하고 체크하세요.
+  return `<details class="dupWarn${left ? "" : " ok"}"${RESULT.dupOpen ? " open" : ""}><summary><b>${left ? `🚨 에어·선박 겹침 ${left}품목 확인 필요` : "✅ 에어·선박 겹침 모두 확인함"}</b> <span class="hint">(눌러서 펼치기 · 접기)</span></summary>같은 품목이 이번 주 <b>에어</b>와 <b>선박</b>에 함께 있습니다. 긴급 에어 건이 <b>선박 일자로 전산에 잡히거나 실물이 선박으로 실려 가지 않도록</b> 아래를 확인하고 체크하세요.
     <ol style="margin:4px 0 4px 18px;padding:0"><li>전산: 에어 수량이 에어 입고 일자로 잡혀 있는지 (선박 입고 파일에 같은 품목이 같이 올라가지 않는지)</li><li>업체: 에어 수량은 에어로 따로 출하한다고 회신 받았는지</li><li>담당이 다른 품목(계장님 담당 등)이면 담당자에게 공유했는지</li></ol>
-    <table class="dupTbl"><tr><th>확인함</th><th>업체</th><th>ITEM CD</th><th>품명</th><th>에어</th><th>선박(이번 주)</th></tr>${rows}</table></div>`;
+    <table class="dupTbl"><tr><th>확인함</th><th>업체</th><th>ITEM CD</th><th>품명</th><th>에어</th><th>선박(이번 주)</th></tr>${rows}</table></details>`;
 }
+document.addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("dupWarn")) RESULT.dupOpen = e.target.open; }, true);
 document.addEventListener("change", (e) => {
   const t = e.target; if (!t.classList || !t.classList.contains("dupchk")) return;
   const done = store.get(DUPCHK, {}); if (t.checked) done[t.dataset.k] = new Date().toISOString(); else delete done[t.dataset.k];

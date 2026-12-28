@@ -36,8 +36,8 @@ const mondayG = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0,
 const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const koMD = (d) => `${d.getMonth() + 1}/${d.getDate()}(${KO_DAY[d.getDay()]})`;
 const koFull = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일(${KO_DAY[d.getDay()]})`;
-/* 주차: 메일 작성기와 같은 규칙(그 주 목요일이 속한 달, 목요일 날짜 ÷ 7 올림) */
-const weekOf = (d) => { const thu = addD(mondayG(d), 3); return [thu.getMonth() + 1, Math.ceil(thu.getDate() / 7)]; };
+/* 주차: 메일 작성기와 같은 규칙(그 주 금요일(ETD 날)이 속한 달, 금요일 날짜 ÷ 7 올림) */
+const weekOf = (d) => { const fri = addD(mondayG(d), 4); return [fri.getMonth() + 1, Math.ceil(fri.getDate() / 7)]; };
 const weekText = (d) => { const [m, w] = weekOf(d); return `${m}월 ${w}주`; };
 const lsG = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },

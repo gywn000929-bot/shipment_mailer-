@@ -1,6 +1,6 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><title>막힐 때</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="gj.css?v=4"><script src="gj.js?v=13"></script>
+<link rel="stylesheet" href="gj.css?v=4"><script src="gj.js?v=14"></script>
 <style>details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0;background:#fff}details summary{cursor:pointer;font-weight:700}details[open] summary{color:var(--navy2);margin-bottom:6px}details ol,details ul{margin:6px 0;padding-left:20px}</style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="../css/font.css?v=1"></head><body>
 <main>
@@ -17,7 +17,7 @@ const H = [
   ["메일", ".eml이 Outlook 새 메일 창으로 안 열려요", ["메일 작성기 ☰ 더보기 → 🔰 처음 확인을 해 봅니다.", "그래도 안 되면 각 메일의 「다른 방법」(새 메일 창 + 본문 복사 + 첨부 개별 받기)을 씁니다.", "새 Outlook이면 .eml이 읽기 창으로 열릴 수 있습니다. 이때도 「다른 방법」이 편합니다."]],
   ["메일", "「받는 사람 없음」이 나와요", ["그 줄의 빈칸에 메일 주소를 적고 저장하면 다음부터 기억합니다.", "계속 쓰려면 🏢 업체 메일 주소에서 고치고 「저장하고 설정 파일 받기」 → 남효주에게 전달."]],
   ["메일", "업체를 모르는 품목(미지정)이 나와요", ["결과 아래 「미지정 업체 지정하기」에서 업체를 고르고 저장한 뒤 다시 만듭니다.", "자주 나오면 업체 시트의 MAKER 칸에 그 MAKER를 더해야 합니다(남효주에게)."]],
-  ["메일", "기준 주(○월 ○째주)가 틀려요", ["리스트의 NEED ETD 날짜로 자동으로 맞춥니다.", "다른 주로 만들려면 기준 주 날짜를 직접 바꾸고 다시 누르세요.", "주차는 그 주 목요일이 속한 달 기준입니다(계산기 화면에서 확인)."]],
+  ["메일", "기준 주(○월 ○째주)가 틀려요", ["리스트의 NEED ETD 날짜로 자동으로 맞춥니다.", "다른 주로 만들려면 기준 주 날짜를 직접 바꾸고 다시 누르세요.", "주차는 그 주 금요일(ETD)이 속한 달 기준입니다(계산기 화면에서 확인)."]],
   ["메일", "같은 메일을 두 번 보낼까 걱정돼요", ["이미 만든 메일은 기본으로 빠집니다(중복 방지 기록).", "보낸 뒤 목록에서 「Outlook에서 보냈음」을 체크해 두면 다음에 확실히 빠집니다."]],
   ["메일", "주문서 메일에 한국단자·연호·경신이 없어요", ["정상입니다. 세 곳은 주문서 메일을 보내지 않도록 설정돼 있습니다(KET·경신은 엑셀 발주서 별도)."]],
   ["엑셀", "리스트 엑셀을 넣었는데 아무것도 안 나와요", ["선박 및 에어리스트 원본 엑셀인지 확인합니다(다른 사람이 고쳐 저장한 파일이면 시트 이름이 바뀌었을 수 있음).", "수요일 REMAIN은 엑셀 대신 메일 본문 표를 복사해 붙여넣어도 됩니다."]],

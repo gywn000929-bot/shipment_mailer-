@@ -299,9 +299,9 @@ def next_monday(today=None):
 
 
 def week_label(monday):
-    """해당 주 월요일+3일(목요일)이 속한 달과 ceil(일/7)."""
-    thu = monday + dt.timedelta(days=3)
-    return thu.month, math.ceil(thu.day / 7)
+    """해당 주 월요일+4일(금요일, ETD 날)이 속한 달과 ceil(일/7)."""
+    fri = monday + dt.timedelta(days=4)
+    return fri.month, math.ceil(fri.day / 7)
 
 
 def ko_date(d):
