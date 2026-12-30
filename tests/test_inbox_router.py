@@ -95,6 +95,18 @@ class T(unittest.TestCase):
         r3 = ir.run(ir.FakeSource(self.fix), self.rules, now=self.now + dt.timedelta(days=1), log=q)
         self.assertEqual(r3["since"], "2026-12-15 18:55"); self.assertEqual(r3["mails"], [])  # 다음 날: 지난번 정리 뒤로
 
+    def test_recent_mails_kept(self):
+        # 다음 날 정리해도 어제 첨부 목록이 남고(주차 데이터용), 3주가 지나면 빠짐
+        q = lambda *a: None
+        run = lambda d: ir.run(ir.FakeSource(self.fix), self.rules, now=self.now + dt.timedelta(days=d), log=q)
+        r1 = run(0); self.assertEqual(r1["recent"], [])
+        want = {m["id"] for m in r1["mails"] if m["files"]}
+        self.assertEqual({m["id"] for m in run(0)["recent"]}, set())              # 같은 날 다시: 겹치지 않음
+        r2 = run(1); self.assertEqual(r2["mails"], []); self.assertEqual({m["id"] for m in r2["recent"]}, want)
+        self.assertEqual({m["id"] for m in run(2)["recent"]}, want)               # 이틀 뒤에도
+        self.assertEqual(ir.load_today(self.rules)["recent"], r2["recent"])
+        self.assertEqual(run(30)["recent"], [])
+
     def test_followup_drafts(self):
         src = ir.FakeSource(self.fix)
         res = ir.followup_drafts([{"key": "s-th", "subject": "F2 air request qty"}, {"key": "s-ship-b", "subject": "미입고 자재 출하 요청의 건"}],

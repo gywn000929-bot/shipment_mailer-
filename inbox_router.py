@@ -214,6 +214,20 @@ def save_state(root, st):
 
 
 # ---------------------------------------------------------------- 실행
+RECENT_DAYS = 21
+
+
+def recent_mails(prev, mails, now):
+    """지난 정리에서 첨부가 있던 메일(최근 3주). today.json 은 정리할 때마다 새로 쓰므로,
+    주차 데이터(week.html)를 며칠 만에 열어도 그 사이 첨부를 찾을 수 있게 이어서 남긴다."""
+    cut, have, out = (now - dt.timedelta(days=RECENT_DAYS)).strftime("%Y-%m-%d"), {m["id"] for m in mails}, []
+    for m in (prev.get("mails") or []) + (prev.get("recent") or []):
+        if m.get("files") and m["id"] not in have and m["received"] >= cut:
+            have.add(m["id"])
+            out.append({k: m.get(k) for k in ("id", "received", "vendor", "subject", "type", "files")})
+    return out
+
+
 def skip_attachment(att, rules):
     sk = rules.get("skip_attachments", {})
     name = (att.get("name") or "").lower()
@@ -357,6 +371,11 @@ def run(source, rules=None, days=None, make_drafts=False, dry_run=False, now=Non
     else:
         st["last_run"] = now.isoformat(timespec="seconds")
         save_state(root, st)
+        try:
+            prev = load_today(rules) or {}
+        except (OSError, ValueError):
+            prev = {}   # 지난 결과가 깨졌어도 오늘 정리는 계속
+        result["recent"] = recent_mails(prev, result["mails"], now)
         with open(os.path.join(root, "today.json"), "w", encoding="utf-8") as f:
             json.dump(result, f, ensure_ascii=False, indent=1)
         write_html(result, os.path.join(root, "오늘할일.html"))
