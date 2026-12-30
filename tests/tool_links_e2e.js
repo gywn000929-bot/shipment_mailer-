@@ -55,7 +55,7 @@ const waitCfg = (p) => p.waitForFunction(() => typeof CONFIG !== "undefined" && 
     await p.evaluate(() => { INB.items.length = 0; renderInbound(); document.getElementById("bpBox").open = true; });
     await p.fill("#bpPaste", tsv);
     await p.waitForFunction(() => /표 1:/.test(document.getElementById("bpMsg").textContent), null, { timeout: 5000 });
-    await p.click("#btnBpAdd");
+    await p.click("#btnBpAdd"); await p.waitForFunction(() => INB.items.length > 0, null, { timeout: 5000 });
     const got = await p.evaluate(() => INB.items.map((it) => ({ v: it.vendor, req: it.rows[0].req, recv: it.rows[0].recv, n: it.rows.length })));
     must(got.length === 1 && got[0].v === "태양기전", `품목으로 업체를 짐작: ${got[0] && got[0].v}`);
     must(got[0].recv === got[0].req - 100, `회신 수량 읽음: 요청 ${got[0].req} · 회신 ${got[0].recv}`);

@@ -87,8 +87,13 @@ jobs:
         env:
           LC_ALL: C.UTF-8
         run: |
+          python -m pip install -q openpyxl
           python -m unittest tests.test_inbox_router
           node tests/week_mail_e2e.js
+      - name: 주차 데이터 수량 자동 대조 확인
+        env:
+          LC_ALL: C.UTF-8
+        run: node tests/week_check_e2e.js
       - name: 주차 이름 · 에어·선박 겹침 칸 접기 확인
         env:
           LC_ALL: C.UTF-8

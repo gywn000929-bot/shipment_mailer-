@@ -33,7 +33,7 @@ async function whRender() {
       + `<div class="add" data-add="${role}">＋ 여기에 끌어다 놓거나 눌러서 넣기</div>`
       + `<div class="go">${(p.go[role] || []).map(([h, t]) => `<a class="btn" href="${esc(whQ(h))}">${esc(t)} →</a>`).join("")}</div></div>`;
   }).join("")}</div></section>`).join("");
-  whWeeks(); whPermit();
+  whWeeks(); whPermit(); wcRender();
 }
 
 async function whWeeks() {
