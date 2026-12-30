@@ -72,7 +72,7 @@ const waitCfg = (p) => p.waitForFunction(() => typeof CONFIG !== "undefined" && 
       const ta = document.getElementById("bpPaste"); ta.value = "Fac\tITEM CD"; ta.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true }));
     });
     await p.waitForFunction(() => /표 2:/.test(document.getElementById("bpMsg").textContent), null, { timeout: 5000 });
-    await p.click("#btnBpAdd");
+    await p.click("#btnBpAdd"); await p.waitForFunction(() => INB.items.length > 1, null, { timeout: 5000 });
     const two = await p.evaluate(() => INB.items.map((it) => ({ v: it.vendor, r: it.rows.map((x) => [x.req, x.recv]) })));
     must(two.length === 2 && two[0].v === "필룩스" && two[0].r[0][1] === 800, "Outlook 표: 선박 표 회신 800");
     must(two[1].r[0][0] === 1200 && two[1].r[0][1] === null, "Outlook 표: 에어 표 「불가」는 빈칸으로");
