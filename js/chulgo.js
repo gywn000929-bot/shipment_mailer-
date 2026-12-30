@@ -466,8 +466,35 @@ const NAVY = "1F3864", C_LINE = "BFC5CF", C_DOT = "A6A6A6", C_SUB = "595959", C_
 const tw = (t) => [...String(t)].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2e80 ? 1.8 : 1), 0);   // 한글은 두 칸 가까이
 
 // ---------------------------------------------------------------- 엑셀 (.xlsx) — 가로 A4 한 장 너비에 맞춰 인쇄
+const REST_MIN = 30;   // 「적게 출고 · 출고 안 됨」이 이보다 많으면 보고서 표에 다 싣지 않고 둘째 시트에 한 줄씩
+/** 둘째 시트: 적게 출고 · 출고 안 됨 품목을 한 줄에 하나씩. 거르기 · 틀 고정 */
+function restSheet(rest) {
+  const cols = [["No", 6], ["상태", 20], ["ITEM CD", 15], ["자사 코드", 15], ["품명", 34], ["업체", 22], ["입고 합계", 14], ["출고 합계", 14], ["차이", 14], ["마지막 입고", 22], ["입고 내역", 60], ["출고 내역", 60]];
+  const ln = { style: "thin", color: { rgb: "D9D9D9" } }, bd = { top: ln, bottom: ln, left: ln, right: ln }, ws = {};
+  const put = (r, c, v, s) => { ws[XLSX.utils.encode_cell({ r, c })] = { v, t: typeof v === "number" ? "n" : "s", s }; };
+  cols.forEach(([h], c) => put(0, c, h, { border: bd, font: { name: "맑은 고딕", sz: 10, bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: NAVY } }, alignment: { horizontal: "center", vertical: "center" } }));
+  rest.forEach((r, i) => {
+    const li = r.ins[r.ins.length - 1];
+    [i + 1, QST[r.st][0], r.cd, r.own !== r.cd ? r.own || "" : "", r.nm, r.vend, r.inQ, r.outQ, r.diff, li ? qInLine({ ...li, ord: "" }) : "", r.ins.map(qInLine).join(", "), r.outs.map(qOutLine).join(", ")].forEach((v, c) => {
+      const [fc, bg] = c === 1 ? ST_CLR[r.st] : ["1F1F1F", "FFFFFF"];
+      put(i + 1, c, v, { border: bd, font: { name: "맑은 고딕", sz: 10, bold: c === 1 || c === 2, color: { rgb: fc } }, fill: { fgColor: { rgb: bg } }, alignment: { vertical: "center", horizontal: c < 2 ? "center" : c >= 6 && c <= 8 ? "right" : "left" } });
+    });
+  });
+  ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rest.length, c: cols.length - 1 } });
+  ws["!cols"] = cols.map(([, w]) => ({ wch: w })); ws["!rows"] = [{ hpt: 24 }, ...rest.map(() => ({ hpt: 18 }))];
+  ws["!autofilter"] = { ref: ws["!ref"] }; ws["!margins"] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.25 };
+  return ws;
+}
 async function downloadXlsx() {
-  const D = reportData(), M = reportModel(D);
+  const D = reportData(), M = reportModel(D), Q = D.qty;
+  const rest = Q ? Q.res.filter((r) => r.st === "qLess" || r.st === "qNo") : [], split = rest.length > REST_MIN, REST = "적게 출고·출고 안 됨";
+  if (split) {   // 보고서에는 바로 볼 것(많이 출고 · 단위 다름)만
+    const x = M.secs.find((s) => s.key === "qty"), hot = Q.res.length - rest.length;
+    x.tbl.rows = x.tbl.rows.slice(0, hot);   // Q.res는 많이 출고 · 단위 다름이 먼저
+    x.msg = `입고 ${Q.items}품목 중 많이 출고 · 단위 다름 ${hot}건`; x.cap = "입고보다 많이 출고 · 단위 다른 품목"; x.empty = "입고보다 많이 출고됐거나 단위가 다른 품목은 없습니다.";
+    x.notes.push(`적게 출고 · 출고 안 됨 ${rest.length}건은 「${REST}」 시트에 한 줄씩 있다.`);
+    x.pt.subs.push(`적게 출고 · 출고 안 됨은 입고 파일 기간(${Q.inSpan}) 전체 합계와 견준 것이라, 지난 출고분이 섞이면 많게 나온다. 이번 출고분 입고만 뽑아 넣으면 줄어든다`);
+  }
   const W = Math.max(...M.secs.map((x) => x.tbl.cols.length), 4);
   const widths = Array.from({ length: W }, (_, i) => Math.max(...M.secs.map((x) => x.tbl.w[i] || 0)) || 14);
   const totW = widths.reduce((a, b) => a + b, 0);
@@ -563,16 +590,22 @@ async function downloadXlsx() {
   ws["!cols"] = widths.map((w) => ({ wch: w })); ws["!merges"] = merges; ws["!rows"] = hts;
   ws["!margins"] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.25 };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "출고 점검 보고");
+  if (split) {
+    XLSX.utils.book_append_sheet(wb, restSheet(rest), REST);
+    wb.Workbook = { Names: [{ Name: "_xlnm.Print_Titles", Sheet: 1, Ref: `'${REST}'!$1:$1` }, { Name: "_xlnm.Print_Area", Sheet: 1, Ref: `'${REST}'!$A$1:$J$${rest.length + 1}` }] };
+  }
   let bytes = XLSX.write(wb, { type: "array", bookType: "xlsx" });
   try {   // 인쇄 설정(가로 A4, 너비 1쪽, 눈금선 숨김, 쪽 번호) — SheetJS 가 쓰지 않아 직접 넣는다
-    const z = await JSZip.loadAsync(bytes), f = "xl/worksheets/sheet1.xml";
+    const z = await JSZip.loadAsync(bytes);
+    for (const [f, brks, pane] of [["xl/worksheets/sheet1.xml", breaks, ""], ...(split ? [["xl/worksheets/sheet2.xml", [], '<pane xSplit="3" ySplit="1" topLeftCell="D2" activePane="bottomRight" state="frozen"/>']] : [])]) {
     let x = await z.file(f).async("string");
     x = x.replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
-      .replace(/<sheetView([^>]*?)(\/?)>/, (m, a, sl) => `<sheetView${a.replace(/\s*showGridLines="[^"]*"/, "")} showGridLines="0"${sl}>`)
+      .replace(/<sheetViews>.*?<\/sheetViews>/s, `<sheetViews><sheetView showGridLines="0" workbookViewId="0">${pane}</sheetView></sheetViews>`)   // 통째로 바꾼다. 태그를 덧붙이면 두 번 들어가 엑셀이 「복구」를 묻는다
       .replace(/(<pageMargins[^>]*\/>)/, '$1<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;9&lt; &amp;P / &amp;N &gt;</oddFooter></headerFooter>'
-        + (breaks.length ? `<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">${breaks.map((b) => `<brk id="${b}" max="16383" man="1"/>`).join("")}</rowBreaks>` : ""));
-    if (!/<sheetViews>/.test(x)) x = x.replace("</sheetPr>", '</sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>');
-    z.file(f, x); bytes = await z.generateAsync({ type: "uint8array" });
+        + (brks.length ? `<rowBreaks count="${brks.length}" manualBreakCount="${brks.length}">${brks.map((b) => `<brk id="${b}" max="16383" man="1"/>`).join("")}</rowBreaks>` : ""));
+    z.file(f, x);
+    }
+    bytes = await z.generateAsync({ type: "uint8array" });
   } catch (e) { /* 인쇄 설정을 못 넣어도 내용은 그대로 받는다 */ }
   download(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${stamp()} 출고 점검 보고.xlsx`);
 }
