@@ -29,7 +29,7 @@ async function whRender() {
   $("whPhases").innerHTML = WH_PHASES.map((p, pi) => `<section class="card ph"><h2>${esc(p.t)} <small>${esc(p.d)}</small></h2><div class="roles">${p.roles.map((role) => {
     const R = WK_ROLES[role], fs = by(role);
     return `<div class="role ${fs.length ? "has" : ""}" data-role="${role}"><h3>${R.icon} ${esc(R.label)}<span class="n">${fs.length ? fs.length + "개" : "없음"}</span></h3><div class="d">${esc(R.desc)}</div>`
-      + (fs.length ? `<ul>${fs.map((r) => `<li><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><small>${esc(koStamp(r.at))} · ${wkSize(r.size)}</small><button data-dl="${esc(r.id)}" title="받기">받기</button><button data-del="${esc(r.id)}" title="이 주에서 빼기">✕</button></li>`).join("")}</ul>` : "")
+      + (fs.length ? `<ul>${fs.map((r) => `<li><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><small>${r.from === "메일" ? "📧 메일 · " : ""}${esc(koStamp(r.at))} · ${wkSize(r.size)}</small><button data-dl="${esc(r.id)}" title="받기">받기</button><button data-del="${esc(r.id)}" title="이 주에서 빼기">✕</button></li>`).join("")}</ul>` : "")
       + `<div class="add" data-add="${role}">＋ 여기에 끌어다 놓거나 눌러서 넣기</div>`
       + `<div class="go">${(p.go[role] || []).map(([h, t]) => `<a class="btn" href="${esc(whQ(h))}">${esc(t)} →</a>`).join("")}</div></div>`;
   }).join("")}</div></section>`).join("");

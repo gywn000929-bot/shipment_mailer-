@@ -6,7 +6,9 @@
 <script src="js/core.js?v=17" defer></script>
 <script src="js/week.js?v=1" defer></script>
 <script src="js/weekfile.js?v=4" defer></script>
-<script src="js/week-hub.js?v=1" defer></script>
+<script src="js/inbox-pick.js?v=2" defer></script>
+<script src="js/week-hub.js?v=2" defer></script>
+<script src="js/week-mail.js?v=1" defer></script>
 <style>
 header .hint{color:#fff}
 .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 4px}@media(max-width:800px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -31,6 +33,7 @@ table.grid th{background:#2E5C8A;color:#fff}tr.bad td{background:#FFE5E5}tr.warn
 <header><h1>🗓 주차 출하 사이클</h1><span class="hint">리스트 → 출하요청 → 입고 → 인보이스 → 필증까지, 한 주에 쓰는 파일을 한곳에 모아 화면마다 다시 올리지 않게 합니다</span><span class="sp"></span>
 <a class="btn" data-nav href="gj/index.html">🏠 홈</a><a class="btn" data-nav href="index.html">📮 메일 작성기</a></header>
 <main style="display:block">
+<div id="wmBar" hidden><b>📧 메일 첨부</b> <span id="wmMsg" class="hint" role="status"></span> <button type="button" class="sm" id="wmBtn">다시 확인</button></div>
 <section class="card ph"><h2>이번 주 흐름 <small>파일이 있는 단계는 초록, 다음에 할 단계는 주황</small></h2><div class="flow" id="whFlow"></div></section>
 <div id="whPhases"></div>
 <section class="card ph"><h2>🛃 인보이스 ↔ 수출필증 <small>인보이스 번호(예: F1DAE261212-ADT(D))로 맞춰 필증이 아직 안 온 인보이스를 찾습니다</small></h2>
