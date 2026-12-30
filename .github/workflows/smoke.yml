@@ -98,6 +98,10 @@ jobs:
         env:
           LC_ALL: C.UTF-8
         run: node tests/chulgo_xlsx_e2e.js
+      - name: 필증 요청 메일 초안 확인
+        env:
+          LC_ALL: C.UTF-8
+        run: node tests/permit_mail_e2e.js
       - name: 주차 이름 · 에어·선박 겹침 칸 접기 확인
         env:
           LC_ALL: C.UTF-8

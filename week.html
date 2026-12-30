@@ -9,8 +9,9 @@
 <script src="js/inbox-pick.js?v=2" defer></script>
 <script src="js/ket-rpa.js?v=3" defer></script>
 <script src="js/invoice.js?v=1" defer></script>
-<script src="js/week-hub.js?v=3" defer></script>
+<script src="js/week-hub.js?v=4" defer></script>
 <script src="js/week-check.js?v=1" defer></script>
+<script src="js/week-permit-mail.js?v=1" defer></script>
 <script src="js/week-mail.js?v=1" defer></script>
 <style>
 header .hint{color:#fff}
@@ -30,6 +31,7 @@ header .hint{color:#fff}
 table.grid{border-collapse:collapse;width:100%;font-size:13px}table.grid th,table.grid td{border:1px solid #c3d0de;padding:4px 8px;text-align:left}
 table.grid th{background:#2E5C8A;color:#fff}tr.bad td{background:#FFE5E5}tr.warn td{background:#FFF6D5}
 .wc{border:1px solid #c3d0de;padding:10px 12px;background:#fff;min-width:0}.wc.good{border-color:#16a34a}.wc.bad{border-color:#C00000}.wc.warn{border-color:#d97706}.wc h3{margin:0 0 4px;font-size:15px}.wc p{margin:4px 0}.wc details{margin:6px 0}#wcOut{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+#pmBox{margin:10px 0}#pmBox summary{cursor:pointer;font-weight:700}#pmBox label{display:block;margin:6px 0;max-width:720px}#pmBox input,#pmBox textarea{display:block;width:100%;box-sizing:border-box}
 .wks{display:flex;gap:6px;flex-wrap:wrap;font-size:13px}.wks button{padding:4px 10px;font-size:13px}.wks button.on{background:#2E5C8A;color:#fff}
 </style>
 <link rel="stylesheet" href="css/plain.css?v=5">
@@ -43,6 +45,14 @@ table.grid th{background:#2E5C8A;color:#fff}tr.bad td{background:#FFE5E5}tr.warn
 <div id="whPhases"></div>
 <section class="card ph"><h2>🛃 인보이스 ↔ 수출필증 <small>인보이스 번호(예: F1DAE261212-ADT(D))로 맞춰 필증이 아직 안 온 인보이스를 찾습니다</small></h2>
  <div id="whPermit" class="hint">인보이스와 필증을 넣으면 여기에 나옵니다.</div>
+ <details id="pmBox" hidden><summary id="pmTitle">📧 필증 요청 메일 초안 만들기</summary>
+  <p class="hint">메일은 보내지 않고 초안만 만듭니다. 받는 사람 · 제목 · 문구는 이 PC에만 기억합니다. <b id="pmWarn"></b></p>
+  <label>받는 사람 <input type="text" id="pmTo" placeholder="관세사 메일 주소 (여러 명은 쉼표)"></label>
+  <label>참조 <input type="text" id="pmCc"></label>
+  <label>제목 <input type="text" id="pmSubject"></label>
+  <label>본문 <textarea id="pmBody" rows="10"></textarea></label>
+  <div class="btns"><button type="button" class="pri" id="btnPmOutlook">📥 Outlook 임시 보관함에 넣기</button><button type="button" id="btnPmEml">📩 메일 파일 받기</button><button type="button" id="btnPmReset">처음 문구로</button></div>
+ </details>
  <div class="row"><label>인보이스 번호 직접 더하기 <input type="text" id="whInvExtra" placeholder="F1DAE261212-ADT(D), F2DAE261212-SEA" style="min-width:320px"></label></div>
 </section>
 <section class="card ph"><h2>📦 다른 PC로 옮기기 · 지난 주</h2>
