@@ -81,7 +81,7 @@ async function whPermitText(r) {
 async function whPermit() {
   const invs = WH_RECS.filter((r) => r.role === "invoice"), pms = WH_RECS.filter((r) => r.role === "permit");
   const extra = whNos($("whInvExtra").value);
-  if (!invs.length && !pms.length && !extra.length) { $("whPermit").textContent = "인보이스와 필증을 넣으면 여기에 나옵니다."; return; }
+  if (!invs.length && !pms.length && !extra.length) { $("whPermit").textContent = "인보이스와 필증을 넣으면 여기에 나옵니다."; pmShow([], 0); return; }
   $("whPermit").textContent = "읽는 중…";
   const inv = {}, pm = {};   // 번호(기본형) → [파일 이름]
   const add = (m, no, name) => { const k = whBase(no); (m[k] = m[k] || { no, files: [] }).files.push(name); };
@@ -95,7 +95,8 @@ async function whPermit() {
     const st = a && b ? ["", "✓ 필증 있음"] : a ? ["bad", "⚠ 필증 아직 없음"] : ["warn", "인보이스 없음 (필증만)"];
     return `<tr class="${st[0]}"><td>${esc((a || b).no)}</td><td>${esc(a ? uniq(a.files).join(", ") : "-")}</td><td>${esc(b ? uniq(b.files).join(", ") : "-")}</td><td>${st[1]}</td></tr>`;
   });
-  const miss = keys.filter((k) => inv[k] && !pm[k]).length;
+  const missNos = keys.filter((k) => inv[k] && !pm[k]).map((k) => inv[k].no), miss = missNos.length;
+  pmShow(missNos, pmNoNum.length);
   const noInvFound = invs.filter((r) => !whNos(WH_TXT[r.id] || "").length).map((r) => r.name);
   $("whPermit").innerHTML = (keys.length ? `<p><b>${miss ? `필증이 아직 없는 인보이스 ${miss}건` : "모든 인보이스에 필증이 있습니다"}</b> · 인보이스 ${Object.keys(inv).length}건 · 필증 ${Object.keys(pm).length}건</p>`
     + `<table class="grid"><thead><tr><th>인보이스 번호</th><th>인보이스 파일</th><th>필증 파일</th><th>상태</th></tr></thead><tbody>${rows.join("")}</tbody></table>` : "")
