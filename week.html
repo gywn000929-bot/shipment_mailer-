@@ -7,7 +7,10 @@
 <script src="js/week.js?v=1" defer></script>
 <script src="js/weekfile.js?v=4" defer></script>
 <script src="js/inbox-pick.js?v=2" defer></script>
-<script src="js/week-hub.js?v=2" defer></script>
+<script src="js/ket-rpa.js?v=3" defer></script>
+<script src="js/invoice.js?v=1" defer></script>
+<script src="js/week-hub.js?v=3" defer></script>
+<script src="js/week-check.js?v=1" defer></script>
 <script src="js/week-mail.js?v=1" defer></script>
 <style>
 header .hint{color:#fff}
@@ -26,6 +29,7 @@ header .hint{color:#fff}
 .role .add{border:1px dashed #9db2c9;padding:6px;text-align:center;font-size:12px;cursor:pointer;color:#2b2f36}.role .add.over{background:#EAF1F8}
 table.grid{border-collapse:collapse;width:100%;font-size:13px}table.grid th,table.grid td{border:1px solid #c3d0de;padding:4px 8px;text-align:left}
 table.grid th{background:#2E5C8A;color:#fff}tr.bad td{background:#FFE5E5}tr.warn td{background:#FFF6D5}
+.wc{border:1px solid #c3d0de;padding:10px 12px;background:#fff;min-width:0}.wc.good{border-color:#16a34a}.wc.bad{border-color:#C00000}.wc.warn{border-color:#d97706}.wc h3{margin:0 0 4px;font-size:15px}.wc p{margin:4px 0}.wc details{margin:6px 0}#wcOut{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .wks{display:flex;gap:6px;flex-wrap:wrap;font-size:13px}.wks button{padding:4px 10px;font-size:13px}.wks button.on{background:#2E5C8A;color:#fff}
 </style>
 <link rel="stylesheet" href="css/plain.css?v=5">
@@ -35,6 +39,7 @@ table.grid th{background:#2E5C8A;color:#fff}tr.bad td{background:#FFE5E5}tr.warn
 <main style="display:block">
 <div id="wmBar" hidden><b>📧 메일 첨부</b> <span id="wmMsg" class="hint" role="status"></span> <button type="button" class="sm" id="wmBtn">다시 확인</button></div>
 <section class="card ph"><h2>이번 주 흐름 <small>파일이 있는 단계는 초록, 다음에 할 단계는 주황</small></h2><div class="flow" id="whFlow"></div></section>
+<section class="card ph" id="wcSec" hidden><h2>🔍 수량 자동 대조 <small>이 주에 모인 파일로 저절로 맞춰 봅니다</small></h2><div class="roles" id="wcOut"></div></section>
 <div id="whPhases"></div>
 <section class="card ph"><h2>🛃 인보이스 ↔ 수출필증 <small>인보이스 번호(예: F1DAE261212-ADT(D))로 맞춰 필증이 아직 안 온 인보이스를 찾습니다</small></h2>
  <div id="whPermit" class="hint">인보이스와 필증을 넣으면 여기에 나옵니다.</div>

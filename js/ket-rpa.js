@@ -169,10 +169,9 @@ function renderCmpCols() {
   const h = box("rpaIn", "출하내역") + box("inb", "입고 파일");
   $("cmpCols").innerHTML = h ? `<div class="hint">칸을 자동으로 골랐습니다. 틀리면 여기서 바꾸세요.</div>${h}` : "";
 }
-function cmpData() {
-  const ship = (RPA.rpaIn || []).flatMap(tableRows);
-  let inb = (RPA.inb || []).flatMap(tableRows);
-  const onlyKet = $("cmpOnlyKet").checked && inb.some((x) => isKetVendor(x.vendor));
+const cmpData = () => cmpCalc((RPA.rpaIn || []).flatMap(tableRows), (RPA.inb || []).flatMap(tableRows), $("cmpOnlyKet").checked);
+function cmpCalc(ship, inb, ketOnly) {   // 주차 화면의 수량 자동 대조(week-check.js)도 같이 쓴다
+  const onlyKet = ketOnly && inb.some((x) => isKetVendor(x.vendor));
   if (onlyKet) inb = inb.filter((x) => !x.vendor || isKetVendor(x.vendor));
   const m = new Map(), get = (k) => { if (!m.has(k)) m.set(k, { key: k, codes: new Set(), names: new Set(), s: 0, i: 0, sd: new Set(), id: new Set(), sn: 0, inN: 0, dlv: new Set() }); return m.get(k); };
   for (const x of ship) { const g = get(x.key); g.s += x.qty; g.sn++; g.codes.add(x.code); if (x.date) g.sd.add(x.date); if (x.dlv) g.dlv.add(x.dlv); }
