@@ -27,6 +27,8 @@ const mail = (type, received, subject, names, vendor = "업체") => ({ id: type 
         if (u.pathname === "/api/ping") return r.fulfill({ json: { ok: true, app: "mailmaker" } });
         if (u.pathname === "/api/inbox/today") return r.fulfill({ json: { ok: true, today } });
         const id = u.searchParams.get("id"); return id === broken ? r.fulfill({ status: 404, json: {} }) : r.fulfill({ body: "내용 " + id }); });
+      // 점검용 옛 크롬은 이 표시(loopback)를 몰라 요청을 거절한다. tool_links_e2e.js와 같이 점검에서만 뺀다
+      await c.addInitScript(() => { const f = window.fetch.bind(window); window.fetch = (u, o) => { if (o && "targetAddressSpace" in o) { o = { ...o }; delete o.targetAddressSpace; } return f(u, o); }; });
       const p = await c.newPage(); p.on("pageerror", (e) => errs.push(e.message)); p.on("dialog", (d) => d.accept()); return p;
     };
     const done = async (p) => { await p.waitForFunction(() => document.getElementById("wmMsg").textContent && !document.getElementById("wmBtn").disabled); return p.innerText("#wmMsg"); };
