@@ -199,10 +199,16 @@ const ST = { sea: ["🚨 선박으로만 출고", "bad"], mix: ["✅ 에어·선
 // 입고·출고 수량 대조 — 입고 파일의 품목별 합계와 출고 파일의 품목별 합계 비교 (에어 품목과 상관없이 전체)
 const QST = { qMore: ["⚠ 입고보다 많이 출고", "bad"], qUnit: ["단위 다름 — 확인", "mid"], qLess: ["입고보다 적게 출고", "mid"], qNo: ["입고됨 · 출고 안 됨", "info"] };
 const qSum = (q) => Object.entries(q).map(([u, v]) => `${fmtNum(v) || 0}${u ? " " + u : ""}`).join(" + ") || "0";
+/** 입고가 여러 번인 품목에서 마지막 입고일 수량(단위별 합)이 출고 합계와 같은가. 한 달치 입고를 넣으면 이미 나간 물량까지 더해지기 때문 */
+function lastInSame(rows, outQ) {
+  const last = rows.map((o) => o.day).sort().pop(), q = {}; if (!last) return false;
+  for (const o of rows) if (o.day === last) q[o.unit || ""] = (q[o.unit || ""] || 0) + (o.qty || 0);
+  return [...new Set([...Object.keys(q), ...Object.keys(outQ)])].every((u) => Math.abs((q[u] || 0) - (outQ[u] || 0)) < 0.0005);
+}
 function qtyCheck() {
   if (!CG.out.length || !CG.inb.length) return null;
   const group = (a) => { const m = new Map(); for (const o of a) { let x = m.get(o.key); if (!x) m.set(o.key, (x = { q: {}, rows: [] })); const u = o.unit || ""; x.q[u] = (x.q[u] || 0) + (o.qty || 0); x.rows.push(o); } return m; };
-  const I = group(CG.inb), O = group(CG.out), res = [], c = { eq: 0, qMore: 0, qUnit: 0, qLess: 0, qNo: 0, onlyOut: 0 }, onlyOut = [];
+  const I = group(CG.inb), O = group(CG.out), res = [], c = { eq: 0, eqLast: 0, qMore: 0, qUnit: 0, qLess: 0, qNo: 0, onlyOut: 0 }, onlyOut = [], lastSame = [];
   for (const [k, x] of I) {
     const y = O.get(k); let st, diff = "";
     if (!y) st = "qNo";
@@ -213,6 +219,9 @@ function qtyCheck() {
         const d = Object.keys(x.q).map((u) => [u, Math.round(((y.q[u] || 0) - x.q[u]) * 1000) / 1000]).filter(([, v]) => v);
         if (!d.length) { c.eq++; continue; }
         st = d.some(([, v]) => v > 0) ? "qMore" : "qLess";
+        if (st === "qLess" && lastInSame(x.rows, y.q)) {   // 사용자 결정(2026-12-31): 맞음으로 본다
+          c.eqLast++; lastSame.push({ cd: y.rows[0].cust || x.rows[0].cust || x.rows[0].own, nm: x.rows[0].nm || y.rows[0].nm || "", inQ: qSum(x.q), outQ: qSum(y.q), day: dayLabel(x.rows.map((o) => o.day).sort().pop()) }); continue;
+        }
         diff = d.map(([u, v]) => `${v > 0 ? "+" : "−"}${fmtNum(Math.abs(v))}${u ? " " + u : ""}`).join(", ");
       }
     }
@@ -226,14 +235,14 @@ function qtyCheck() {
   const ord = { qMore: 0, qUnit: 1, qLess: 2, qNo: 3 };
   res.sort((a, b) => ord[a.st] - ord[b.st] || a.cd.localeCompare(b.cd));
   const span = (a) => { const d = a.map((r) => r.day).sort(); return d.length ? (d[0] === d[d.length - 1] ? dayLabel(d[0]) : `${dayLabel(d[0])} ~ ${dayLabel(d[d.length - 1])}`) : ""; };
-  return { res, c, onlyOut, inSpan: span(CG.inb), outSpan: span(CG.out), items: I.size };
+  return { res, c, onlyOut, lastSame, inSpan: span(CG.inb), outSpan: span(CG.out), items: I.size };
 }
 const qInLine = (o) => `${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.ord ? " / " + o.ord : ""}`;
 const qOutLine = (o) => `${CG.mode[o.day] === "sea" ? "선박" : CG.mode[o.day] === "air" ? "에어" : ""} ${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.plt ? " / PLT " + o.plt : ""}`.trim();
 function qtyHtml(Q) {
   const n = Q.res.length, c = Q.c;
   const head = `<h3 class="cfH">📦 입고·출고 수량 대조 <span class="${n ? "cfBad" : "cfOk"}">${n}건</span>
-    <span class="hint">입고 ${Q.items}품목 중 수량 같음 ${c.eq} · 많이 출고 ${c.qMore} · 단위 다름 ${c.qUnit} · 적게 출고 ${c.qLess} · 출고 안 됨 ${c.qNo}</span></h3>
+    <span class="hint">입고 ${Q.items}품목 중 수량 같음 ${c.eq + c.eqLast}${c.eqLast ? ` (마지막 입고분 기준 ${c.eqLast} 포함)` : ""} · 많이 출고 ${c.qMore} · 단위 다름 ${c.qUnit} · 적게 출고 ${c.qLess} · 출고 안 됨 ${c.qNo}</span></h3>
     <div class="hint">입고 파일 ${Q.inSpan} / 출고 파일 ${Q.outSpan} 기준 — 두 파일의 날짜 범위가 다르면 다음 주에 나갈 물량이 '출고 안 됨'으로 보일 수 있어요.</div>`;
   const body = n ? `<div class="tw"><table class="cgTbl"><thead><tr><th>상태</th><th>ITEM CD</th><th>품명</th><th>입고 (${esc(Q.inSpan)})</th><th>출고 (${esc(Q.outSpan)})</th><th>차이</th></tr></thead><tbody>${Q.res.map((r) =>
     `<tr class="${QST[r.st][1]}"><td class="st">${QST[r.st][0]}</td><td><b>${esc(r.cd)}</b>${r.own && r.own !== r.cd ? `<div class="hint">${esc(r.own)}</div>` : ""}</td><td>${esc(r.nm)}${r.vend ? `<div class="hint">${esc(r.vend)}</div>` : ""}</td>
@@ -242,7 +251,8 @@ function qtyHtml(Q) {
      <td><b>${esc(r.diff)}</b></td></tr>`).join("")}</tbody></table></div>`
     : `<div class="sumOk">✅ 입고된 품목은 모두 입고 수량 그대로 출고됐습니다.</div>`;
   const only = Q.onlyOut.length ? `<details class="hint" style="margin-top:6px"><summary>입고 파일에 없는데 출고된 품목 ${Q.onlyOut.length}건 (이전 재고일 수 있음)</summary>${Q.onlyOut.map((o) => `<div>${esc(o.cd)} · ${esc(o.nm)} · ${esc(o.outQ)}</div>`).join("")}</details>` : "";
-  return head + body + only;
+  const last = Q.lastSame.length ? `<details class="hint" style="margin-top:6px"><summary>마지막 입고분이 출고 수량과 같아 맞음으로 본 품목 ${Q.lastSame.length}건</summary>${Q.lastSame.map((o) => `<div>${esc(o.cd)} · ${esc(o.nm)} · ${esc(o.day)} 입고분 = 출고 ${esc(o.outQ)} (입고 합계 ${esc(o.inQ)})</div>`).join("")}</details>` : "";
+  return head + body + last + only;
 }
 const inTxt = (r) => r.ins.map((o) => `${dayLabel(o.day)} ${fmtNum(o.qty) || 0}${o.unit ? " " + o.unit : ""}${o.ord ? " / " + o.ord : ""}`);
 function render() {
@@ -376,7 +386,7 @@ function reportData() {
        ...(hasIn ? [["inOnly", "입고됐지만 출고가 안 잡힌 에어·긴급 품목", "에어 출고일로 출고 처리"]] : [])]
     : [["in", "입고된 에어·긴급 품목", "전산 출고를 잡을 때 에어 출고일로 처리"], ["noIn", "입고 안 된 에어·긴급 품목", "업체에 입고 일정 확인"]])
     .map(([st, title, todo]) => ({ st, title, todo, rows: all.filter((r) => r.st === st).map(row) }));
-  const qRows = Q ? [["입고·출고 수량 같음", Q.c.eq], ["입고보다 많이 출고 · 단위 다름 (조치 필요)", Q.c.qMore + Q.c.qUnit], ["입고보다 적게 출고 · 출고 안 됨 (확인 필요)", Q.c.qLess + Q.c.qNo]] : [];
+  const qRows = Q ? [["입고·출고 수량 같음", Q.c.eq + Q.c.eqLast], ["입고보다 많이 출고 · 단위 다름 (조치 필요)", Q.c.qMore + Q.c.qUnit], ["입고보다 적게 출고 · 출고 안 됨 (확인 필요)", Q.c.qLess + Q.c.qNo]] : [];
   const airRows = hasOut
     ? [["에어·긴급 품목", all.length], ["선박 출고일자로 잡힘 (조치 필요)", c.sea], ...(hasIn && c.inOnly ? [["입고됨 · 출고 안 됨 (조치 필요)", c.inOnly]] : []), ["에어로 출고 (정상, 에어·선박 나눔 포함)", c.air + c.mix], ["출고 내역 없음", c.none]]
     : [["에어·긴급 품목", all.length], ["입고됨 → 에어 출고일로 출고", c.in], ["입고 안 됨", c.noIn]];
@@ -454,7 +464,7 @@ function reportModel(D) {
     msg: D.need ? `조치가 필요한 품목 ${D.need}건` : "조치가 필요한 품목 없음", cap: "조치 필요 품목", empty: "조치가 필요한 품목이 없습니다.",
     notes: ["에어·선박 나눠 출고와 에어로 출고된 품목은 정상이라 표에서 뺐다.", ...(D.hasOut ? [`출고일자 구분: ${D.info.find((x) => x[0] === "출고일자 구분")[1]}`] : [])] });
   if (Q) secs.push({ key: "qty", title: "입고·출고 수량 대조", pt: pts.qty, tbl: qt, msg: `입고 ${Q.items}품목 중 수량이 다른 품목 ${Q.res.length}건`, cap: "입고·출고 수량이 다른 품목",
-    empty: "입고된 품목은 모두 입고 수량 그대로 출고됐습니다.", notes: ["품목별 입고 합계와 출고 합계를 비교했다.", "두 파일의 날짜 범위가 다르면 다음 주에 나갈 물량이 '출고 안 됨'으로 보일 수 있다.",
+    empty: "입고된 품목은 모두 입고 수량 그대로 출고됐습니다.", notes: ["품목별 입고 합계와 출고 합계를 비교했다.", ...(Q.c.eqLast ? [`합계는 달라도 마지막 입고일 수량이 출고 수량과 같은 ${Q.c.eqLast}품목은 맞음으로 봤다.`] : []), "두 파일의 날짜 범위가 다르면 다음 주에 나갈 물량이 '출고 안 됨'으로 보일 수 있다.",
       ...(Q.onlyOut.length ? [`입고 파일에 없는데 출고된 품목 ${Q.onlyOut.length}건은 이전 재고일 수 있어 표에서 뺐다.`] : [])] });
   if (D.hasConf) secs.push({ key: "conf", title: "에어 컨펌 자재 입고·출고 점검", pt: pts.conf, tbl: cf, msg: `컨펌 날짜가 지났는데 ${D.confWhat} 안 된 자재 ${D.conf.length}건`, cap: `${D.confWhat} 안 된 컨펌 자재 (기준일 ${D.confCut})`,
     empty: "해당 자재가 없습니다.", notes: ["컨펌 날짜가 기준일 이전인 자재만 봤다."] });
